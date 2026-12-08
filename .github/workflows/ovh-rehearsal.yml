@@ -40,7 +40,8 @@ jobs:
           echo "QUALIFICATION_KEY=$key" >> "$GITHUB_ENV"
           rm /tmp/keys.txt
       - name: étape 2 — installation Ultra-Lite + inférence réelle mesurée
-        env: { CONFIRM_OVH: "yes", RUNS: "1" }
+        # Le runner privé n'a que 2 vCPU : dérogation journalisée, propre à la répétition.
+        env: { CONFIRM_OVH: "yes", RUNS: "1", PREFLIGHT_MIN_CPUS: "2" }
         run: bash scripts/24-ovh-qualification.sh
       - name: le SaaS tiers a survécu, aucun volume supprimé
         if: always()

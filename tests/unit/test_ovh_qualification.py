@@ -196,7 +196,8 @@ def test_watchdog_recovery_resets_counter_and_psi_triggers(watchdog_env):
     _sample(env, tmp, 0.8)
     _sample(env, tmp, 5.0)                               # retour à la normale : compteur remis à 0
     assert _sample(env, tmp, 0.8).returncode == 0 and _stops(calls) == []
-    _sample(env, tmp, 5.0, psi_full=25)
+    _sample(env, tmp, 5.0)                               # remise à 0 avant le cas PSI
+    assert _sample(env, tmp, 5.0, psi_full=25).returncode == 0
     assert _sample(env, tmp, 5.0, psi_full=25).returncode == 3
 
 

@@ -44,7 +44,6 @@ set +e
 python3 scripts/measure.py inference --stats "$dir/stats.txt" --meminfo "$dir/meminfo.txt" \
   --before "$dir/before.json" --after "$dir/after.json" --qualify "$dir/qualify.json" \
   --reserve-mib "$reserve" > "$dir/summary.json"
-rc=$?
 set -e
 python3 - "$dir/summary.json" "$kernel_oom" "state/inference-$ts.json" <<'EOF'
 import json, sys

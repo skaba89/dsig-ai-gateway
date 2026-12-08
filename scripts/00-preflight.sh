@@ -18,7 +18,11 @@ disk_kib=$(df -Pk . | awk 'END{print $4}')
 cpus=$(nproc)
 log "profil=$PROFILE cpu=$cpus mem_dispo=$((mem_kib/1024)) Mio disque_libre=$((disk_kib/1024/1024)) Gio"
 grep -qw avx2 /proc/cpuinfo && log "AVX2 : present" || log "ATTENTION : AVX2 absent, inference tres lente"
-(( cpus >= 4 )) || die "moins de 4 vCPU"
+# 4 vCPU exigés sur le VPS. PREFLIGHT_MIN_CPUS ne sert qu'à la répétition CI
+# (runner 2 vCPU) : la dérogation est journalisée et ne qualifie pas OVH.
+MIN_CPUS="${PREFLIGHT_MIN_CPUS:-4}"
+(( MIN_CPUS < 4 )) && log "DÉROGATION : minimum vCPU abaissé à $MIN_CPUS (répétition hors VPS uniquement)"
+(( cpus >= MIN_CPUS )) || die "moins de $MIN_CPUS vCPU"
 budget=$(bash scripts/20-memory-budget.sh) || die "budget mémoire NO-GO : $budget"
 log "budget mémoire GO : $budget"
 (( disk_kib >= MIN_DISK_GIB*1024*1024 )) || die "moins de ${MIN_DISK_GIB} Gio de disque libre"
