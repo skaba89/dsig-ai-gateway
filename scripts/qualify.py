@@ -35,7 +35,7 @@ def key() -> str:
 
 def call(url: str, k: str, prompt: str) -> tuple[int, dict, float]:
     body = json.dumps({"prompt": prompt, "max_tokens": 48}).encode()
-    req = urllib.request.Request(url, data=body, headers={
+    req = urllib.request.Request(url, data=body, headers={  # noqa: S310 - URL fixe en 127.0.0.1
         "Authorization": "Bearer " + k, "Content-Type": "application/json"})
     t = time.monotonic()
     try:

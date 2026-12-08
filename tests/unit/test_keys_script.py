@@ -7,7 +7,6 @@ import sys
 from pathlib import Path
 
 import pytest
-
 from gateway.auth import AuthError, KeyStore
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "keys.py"

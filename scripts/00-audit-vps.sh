@@ -3,7 +3,7 @@
 # Ne demarre, n'arrete, ne supprime et ne modifie rien. Ne touche pas Caddy.
 # Usage : bash scripts/00-audit-vps.sh > audit-$(date +%F).txt 2>&1
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 section() { printf '\n===== %s =====\n' "$1"; }
 section "Hote";        date -u; uname -srm; nproc; grep -m1 -o 'avx2' /proc/cpuinfo || echo "avx2 absent"
 section "Memoire";     free -h; grep -E 'MemAvailable|SwapTotal' /proc/meminfo

@@ -55,7 +55,7 @@ jobs:
             --ignore-packages pip-licenses prettytable wcwidth
       - name: secrets (gitleaks)
         run: |
-          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner -v
 
   deploy-assets:
     name: compose + scripts + image

@@ -6,4 +6,5 @@ ts=$(date -u +%Y%m%dT%H%M%SZ)
 bash scripts/05-security.sh
 GATEWAY_PORT="$GATEWAY_PORT" python3 scripts/qualify.py --runs "${RUNS:-3}" --out "state/qualification-$ts.json"
 compose ps
-docker stats --no-stream $(compose ps -q)
+mapfile -t ids < <(compose ps -q)
+docker stats --no-stream "${ids[@]}"
