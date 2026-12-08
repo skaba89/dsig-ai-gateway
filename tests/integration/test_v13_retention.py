@@ -37,7 +37,7 @@ def db():
         for slug in ("r-kora", "r-gt"):
             ids[slug] = c.execute(text("INSERT INTO tenants (slug, name) VALUES (:s, :s) RETURNING id"),
                                   {"s": slug}).scalar_one()
-    for slug, tid in ids.items():
+    for tid in ids.values():
         with tenant_tx(owner, tid) as c:
             for age, sha in ((400, "1"), (5, "2")):
                 c.execute(text("INSERT INTO documents (tenant_id, filename, mime_type, size_bytes, sha256, "
