@@ -46,6 +46,29 @@ services:
         condition: service_healthy
       valkey:
         condition: service_healthy
+  worker:
+    # V04 : meme image que la passerelle, un seul job a la fois.
+    image: dsig-ai-gateway:${GATEWAY_TAG:-local}
+    command: ["python", "-m", "gateway.worker"]
+    restart: unless-stopped
+    user: "${DSIG_UID:-1000}:${DSIG_GID:-1000}"
+    environment:
+      REDIS_URL: redis://valkey:6379/0
+      WORKER_MIN_MEM_MIB: ${WORKER_MIN_MEM_MIB:-768}
+      OLLAMA_URL: http://ollama:11434
+    volumes:
+      - ./secrets:/run/dsig:ro
+    networks: [private]
+    mem_limit: ${WORKER_MEM_LIMIT:-1g}
+    cpus: 1.0
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    stop_grace_period: 60s
+    depends_on:
+      valkey:
+        condition: service_healthy
 secrets:
   postgres_owner_password:
     file: ./secrets/postgres_owner_password
