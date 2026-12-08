@@ -55,6 +55,12 @@ jobs:
           cp "$ARCHIVE" /tmp/tampered.tar.age
           printf '\x00\x01\x02' | dd of=/tmp/tampered.tar.age bs=1 seek=200 conv=notrunc status=none
           ! BACKUP_AGE_IDENTITY=/tmp/backup-identity.txt bash scripts/18-restore-test.sh /tmp/tampered.tar.age
+          # Avec son empreinte : refus dès le contrôle SHA-256 (avant tout déchiffrement).
+          mkdir -p /tmp/t && cp "$ARCHIVE.sha256" /tmp/t/ && cp /tmp/tampered.tar.age "/tmp/t/$(basename "$ARCHIVE")"
+          ! BACKUP_AGE_IDENTITY=/tmp/backup-identity.txt bash scripts/18-restore-test.sh "/tmp/t/$(basename "$ARCHIVE")" 2> /tmp/t/err
+          grep -q "empreinte de l'archive invalide" /tmp/t/err
+          # L'empreinte intacte se vérifie depuis le dossier de l'archive (comme après téléchargement).
+          (cd "$(dirname "$ARCHIVE")" && sha256sum -c "$(basename "$ARCHIVE").sha256")
       - name: restauration isolée + mesure RTO/RPO
         run: |
           BACKUP_AGE_IDENTITY=/tmp/backup-identity.txt bash scripts/18-restore-test.sh "$ARCHIVE" | tee /tmp/restore.json

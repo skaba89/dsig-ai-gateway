@@ -80,7 +80,9 @@ if [[ -n "${BACKUP_AGE_RECIPIENTS:-}" ]]; then
 else
   log "ATTENTION : archive NON chiffrée (BACKUP_AGE_RECIPIENTS absent) : contient des secrets, ne jamais l'exporter"
 fi
-sha256sum "$archive" > "$archive.sha256"
+# Nom nu (sans répertoire) : vérifiable avec `sha256sum -c` depuis le dossier de
+# l'archive, localement comme après téléchargement depuis le stockage distant.
+(cd "$(dirname "$archive")" && sha256sum "$(basename "$archive")") > "$archive.sha256"
 log "sauvegarde $archive ($(du -h "$archive" | cut -f1))"
 
 if [[ -n "${BACKUP_REMOTE:-}" ]]; then
