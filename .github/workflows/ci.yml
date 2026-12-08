@@ -114,6 +114,13 @@ jobs:
       - name: scan image (Trivy, HIGH/CRITICAL corrigeables)
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0             image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --no-progress dsig-ai-gateway:ci
+      - name: SBOM CycloneDX de l'image (V13)
+        run: |
+          mkdir -p reports
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/reports:/out" aquasec/trivy:0.77.0             image --format cyclonedx --output /out/sbom-gateway.cdx.json --no-progress dsig-ai-gateway:ci
+          python3 -c "import json;d=json.load(open('reports/sbom-gateway.cdx.json'));n=len(d.get('components',[]));print(n,'composants');assert n>50"
+      - uses: actions/upload-artifact@v7.0.2
+        with: { name: sbom-gateway, path: reports/sbom-gateway.cdx.json }
       - name: smoke conteneur (non-root, read-only, healthz, readyz 503 sans Ollama)
         run: |
           mkdir -p /tmp/keys && python3 -c "import json,hashlib;json.dump({'version':2,'credentials':[{'id':'c','tenant':'ci-tenant','app':'ci-app','scopes':['chat'],'sha256':hashlib.sha256(b'k'*48).hexdigest()}]},open('/tmp/keys/keys.json','w'))"

@@ -69,7 +69,7 @@ class RecordingQuotas:
         self.released: list[Reservation] = []
 
     @asynccontextmanager
-    async def guard(self, principal, kind, units=1, idempotency_key=None):
+    async def guard(self, principal, kind, units=1, idempotency_key=None, estimate_tokens=0):
         if self.refuse:
             raise QuotaExceeded("requests_per_day", 3600)
         res = Reservation(kind=kind, units=units)
@@ -79,6 +79,15 @@ class RecordingQuotas:
             self.released.append(res)
             raise
         self.committed.append(res)
+
+    def priority_floor(self, principal):
+        return 0
+
+    def max_document_bytes(self, principal):
+        return None
+
+    def usage(self, principal):
+        return None
 
 
 def test_quota_refusal_is_429_with_retry_after_and_no_inference(tmp_path, fake_ollama):

@@ -27,7 +27,12 @@ async def create_job(body: JobCreate, request: Request, response: Response,
                      q: JobQueue = Depends(queue)) -> JobView:
     if body.type in DISABLED_TYPES:
         raise HTTPException(400, "job_type_disabled")
-    async with request.app.state.quotas.guard(
+    quotas = request.app.state.quotas
+    # Le plan fixe la priorité la plus urgente autorisée (0 = la plus urgente).
+    floor = quotas.priority_floor(principal)
+    if body.priority < floor:
+        body = body.model_copy(update={"priority": floor})
+    async with quotas.guard(
             principal, f"job:{body.type.value}", idempotency_key=body.idempotency_key) as reservation:
         try:
             job, created = await run_in_threadpool(q.enqueue, principal.tenant, body)

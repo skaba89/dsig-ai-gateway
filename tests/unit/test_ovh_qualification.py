@@ -1,0 +1,211 @@
+"""V11-A : budget mémoire, synthèse des mesures, garde-fou mémoire.
+
+Les valeurs d'hôte utilisées ici reproduisent le VPS décrit par DSIG
+(11,4 Gio, ~5,6 Gio disponibles). Elles testent la LOGIQUE, pas le VPS.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+import measure  # noqa: E402
+import membudget  # noqa: E402
+
+GIB = 1024 * 1024  # kB par Gio
+
+
+def meminfo(total_gib: float, avail_gib: float) -> dict[str, int]:
+    return {"MemTotal": int(total_gib * GIB), "MemAvailable": int(avail_gib * GIB)}
+
+
+def ultra_lite():
+    return membudget.limits_from_compose({}, "ultra-lite")
+
+
+def test_units():
+    assert membudget.to_mib("3g") == 3072
+    assert membudget.to_mib("512m") == 512
+    assert membudget.to_mib("3221225472") == 3072
+    assert membudget.to_mib(805306368) == 768
+    with pytest.raises(membudget.BudgetError):
+        membudget.to_mib("beaucoup")
+
+
+def test_ultra_lite_on_current_vps_is_go_with_stated_margin():
+    r = membudget.compute(meminfo(11.4, 5.6), ultra_lite())
+    # 3072 + 512 (limites) + 2 × 64 (surcoût) + max(1024, 10 % de 11673) = 4879 Mio
+    assert (r["ai_budget_mib"], r["overhead_mib"], r["reserve_mib"]) == (3584, 128, 1167)
+    assert r["required_mib"] == 4879
+    assert r["verdict"] == "GO" and r["margin_mib"] == 5734 - 4879
+
+
+def test_enterprise_on_current_vps_is_no_go():
+    r = membudget.compute(meminfo(11.4, 5.6), membudget.limits_from_compose({}, "enterprise"))
+    assert r["verdict"] == "NO-GO" and r["required_mib"] > 5734
+
+
+def test_compose_limits_override_defaults():
+    cfg = {"services": {"ollama": {"mem_limit": "4294967296"}, "gateway": {"mem_limit": "512m"}}}
+    assert membudget.limits_from_compose(cfg, "ultra-lite") == {"ollama": 4096, "gateway": 512}
+
+
+def test_running_ai_services_are_given_back_before_comparison():
+    # Les services IA tournent déjà et consomment 1,5 Gio : un redémarrage n'est
+    # pas refusé à cause de leur propre consommation.
+    tight = meminfo(11.4, 4.0)
+    assert membudget.compute(tight, ultra_lite())["verdict"] == "NO-GO"
+    assert membudget.compute(tight, ultra_lite(), running_mib=1536)["verdict"] == "GO"
+
+
+def test_thresholds_can_be_raised_never_lowered(monkeypatch):
+    monkeypatch.setenv("DSIG_RESERVE_MIN_MIB", "2048")
+    assert membudget.compute(meminfo(11.4, 5.6), ultra_lite())["reserve_mib"] == 2048
+    monkeypatch.setenv("DSIG_RESERVE_MIN_MIB", "256")
+    with pytest.raises(membudget.BudgetError):
+        membudget.compute(meminfo(11.4, 5.6), ultra_lite())
+    monkeypatch.delenv("DSIG_RESERVE_MIN_MIB")
+    monkeypatch.setenv("DSIG_RESERVE_PCT", "0.01")
+    with pytest.raises(membudget.BudgetError):
+        membudget.compute(meminfo(11.4, 5.6), ultra_lite())
+
+
+def test_cli_exit_codes(tmp_path):
+    p = tmp_path / "meminfo"
+    p.write_text(f"MemTotal: {int(11.4 * GIB)} kB\nMemAvailable: {int(5.6 * GIB)} kB\n")
+    assert membudget.main(["--meminfo", str(p)]) == 0
+    assert membudget.main(["--meminfo", str(p), "--profile", "enterprise"]) == 1
+    p.write_text("rien\n")
+    assert membudget.main(["--meminfo", str(p)]) == 2
+
+
+def test_mem_usage_parsing():
+    assert measure.mem_usage_mib("1.5GiB / 3GiB") == 1536
+    assert measure.mem_usage_mib("512MiB / 3GiB") == 512
+    assert round(measure.mem_usage_mib("2048KiB / 1GiB"), 1) == 2.0
+
+
+PASSING = {"verdict": "PASS", "cases": 9, "passed": 9, "latency_s": {"median": 3.1}}
+
+
+def test_inference_summary_pass_and_peaks():
+    s = measure.summarize_inference(
+        ["dsig-ai-gateway-ollama-1 900MiB / 3GiB", "dsig-ai-gateway-ollama-1 1.2GiB / 3GiB"],
+        [5_000_000, 4_200_000], {"o": {"oom": False, "restarts": 0}},
+        {"o": {"oom": False, "restarts": 0}}, PASSING, reserve_mib=1167)
+    assert s["verdict"] == "PASS"
+    assert s["peak_mem_mib"] == {"dsig-ai-gateway-ollama-1": 1228.8}
+    assert s["min_mem_available_mib"] == 4101
+
+
+@pytest.mark.parametrize("after,mem,qualify,expected", [
+    ({"o": {"oom": True, "restarts": 0}}, [5_000_000], PASSING, "OOMKilled"),
+    ({"o": {"oom": False, "restarts": 1}}, [5_000_000], PASSING, "redémarré"),
+    ({"o": {"oom": False, "restarts": 0}}, [900_000], PASSING, "réserve"),
+    ({"o": {"oom": False, "restarts": 0}}, [5_000_000], {"verdict": "PARTIAL"}, "PARTIAL"),
+    ({"o": {"oom": False, "restarts": 0}}, [5_000_000], None, "absente"),
+])
+def test_inference_summary_failures(after, mem, qualify, expected):
+    s = measure.summarize_inference([], mem, {"o": {"oom": False, "restarts": 0}}, after, qualify,
+                                    reserve_mib=1167)
+    assert s["verdict"] == "FAIL" and any(expected in p for p in s["problems"])
+
+
+def test_saas_diff():
+    before = {"endpoints": {"kora": {"code": 200, "seconds": 0.2}, "gt": {"code": 200, "seconds": 0.3}},
+              "containers": {"kora-api": {"running": True, "restarts": 0, "oom": False}}}
+    same = json.loads(json.dumps(before))
+    assert measure.saas_diff(before, same)["verdict"] == "PASS"
+    down = json.loads(json.dumps(before))
+    down["endpoints"]["kora"]["code"] = 502
+    assert "kora: HTTP 200 -> 502" in measure.saas_diff(before, down)["problems"]
+    slow = json.loads(json.dumps(before))
+    slow["endpoints"]["gt"]["seconds"] = 2.5
+    d = measure.saas_diff(before, slow)
+    assert d["verdict"] == "PASS" and d["warnings"]
+    restarted = json.loads(json.dumps(before))
+    restarted["containers"]["kora-api"]["restarts"] = 1
+    assert measure.saas_diff(before, restarted)["verdict"] == "FAIL"
+    oom = json.loads(json.dumps(before))
+    oom["containers"]["kora-api"].update(running=False, oom=True)
+    assert len(measure.saas_diff(before, oom)["problems"]) == 2
+
+
+# --- garde-fou : exécuté avec un faux "docker" qui consigne ses arguments ---
+
+needs_bash = pytest.mark.skipif(os.name == "nt" or shutil.which("bash") is None,
+                                reason="script bash exécuté sous Linux (CI)")
+
+
+@pytest.fixture
+def watchdog_env(tmp_path):
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    calls = tmp_path / "docker.calls"
+    fake = bindir / "docker"
+    # "compose ps --services" annonce ollama en cours ; tout appel est consigné.
+    fake.write_text(f"""#!/usr/bin/env bash
+echo "$*" >> {calls}
+if [[ "$*" == *"ps --status running --services"* ]]; then echo ollama; fi
+""")
+    fake.chmod(0o755)
+    env = dict(os.environ, PATH=f"{bindir}:{os.environ['PATH']}", STATE_DIR=str(tmp_path / "state"),
+               MEMINFO_FILE=str(tmp_path / "meminfo"), PSI_FILE=str(tmp_path / "psi"))
+    return env, tmp_path, calls
+
+
+def _sample(env, tmp_path, avail_gib, psi_full=0.0):
+    (tmp_path / "meminfo").write_text(
+        f"MemTotal: {int(11.4 * GIB)} kB\nMemAvailable: {int(avail_gib * GIB)} kB\n")
+    (tmp_path / "psi").write_text(
+        f"some avg10=0.00 avg60=0.00 avg300=0.00 total=0\nfull avg10={psi_full:.2f} avg60=0.00 avg300=0.00 total=0\n")
+    return subprocess.run(["bash", str(ROOT / "scripts/21-ai-watchdog.sh"), "--once"], env=env,
+                          capture_output=True, text=True, timeout=30)
+
+
+def _stops(calls: Path) -> list[str]:
+    return [line for line in calls.read_text().splitlines() if " stop " in f" {line} "] \
+        if calls.exists() else []
+
+
+@needs_bash
+def test_watchdog_stops_only_ai_services_after_consecutive_breaches(watchdog_env):
+    env, tmp, calls = watchdog_env
+    assert _sample(env, tmp, 5.0).returncode == 0
+    assert _sample(env, tmp, 0.8).returncode == 0      # 1re alerte : pas encore d'arrêt
+    assert _stops(calls) == []
+    r = _sample(env, tmp, 0.8)                          # 2e alerte consécutive : arrêt
+    assert r.returncode == 3, r.stderr
+    stops = _stops(calls)
+    assert len(stops) == 1 and stops[0].endswith("stop ollama")
+    assert "-p dsig-ai-gateway" in stops[0]              # jamais un autre projet
+    event = json.loads((tmp / "state/watchdog.log").read_text().splitlines()[-1])
+    assert event["stopped"] == "ollama" and "reserve" in event["reason"]
+
+
+@needs_bash
+def test_watchdog_recovery_resets_counter_and_psi_triggers(watchdog_env):
+    env, tmp, calls = watchdog_env
+    _sample(env, tmp, 0.8)
+    _sample(env, tmp, 5.0)                               # retour à la normale : compteur remis à 0
+    assert _sample(env, tmp, 0.8).returncode == 0 and _stops(calls) == []
+    _sample(env, tmp, 5.0)                               # remise à 0 avant le cas PSI
+    assert _sample(env, tmp, 5.0, psi_full=25).returncode == 0
+    assert _sample(env, tmp, 5.0, psi_full=25).returncode == 3
+
+
+@needs_bash
+def test_watchdog_dry_run_never_stops(watchdog_env):
+    env, tmp, calls = watchdog_env
+    env["DRY_RUN"] = "1"
+    _sample(env, tmp, 0.5)
+    _sample(env, tmp, 0.5)
+    assert _stops(calls) == []
+    assert json.loads((tmp / "state/watchdog.log").read_text())["dry_run"] == 1

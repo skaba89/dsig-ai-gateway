@@ -37,7 +37,14 @@ class Reservation:
 
 class QuotaBackend(Protocol):
     def guard(self, principal: Principal, kind: str, units: int = 1,
-              idempotency_key: str | None = None): ...  # -> AsyncContextManager[Reservation]
+              idempotency_key: str | None = None,
+              estimate_tokens: int = 0): ...  # -> AsyncContextManager[Reservation]
+
+    def priority_floor(self, principal: Principal) -> int: ...
+
+    def max_document_bytes(self, principal: Principal) -> int | None: ...
+
+    def usage(self, principal: Principal): ...
 
 
 class Unlimited:
@@ -47,8 +54,15 @@ class Unlimited:
 
     @asynccontextmanager
     async def guard(self, principal: Principal, kind: str, units: int = 1,
-                    idempotency_key: str | None = None) -> AsyncIterator[Reservation]:
+                    idempotency_key: str | None = None,
+                    estimate_tokens: int = 0) -> AsyncIterator[Reservation]:
         yield Reservation(kind=kind, units=units)
+
+    def priority_floor(self, principal: Principal) -> int:
+        return 0
+
+    def max_document_bytes(self, principal: Principal) -> int | None:
+        return None
 
     def usage(self, principal: Principal):
         return None
