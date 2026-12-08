@@ -28,7 +28,7 @@ def mem_usage_mib(text: str) -> float:
 
 
 def summarize_inference(stats_lines: list[str], meminfo_kib: list[int], before: dict, after: dict,
-                        qualify: dict | None, reserve_mib: int) -> dict:
+                        qualify: dict | list[dict] | None, reserve_mib: int) -> dict:
     """stats_lines : '<conteneur> <MemUsage>' ; before/after : {conteneur: {oom, restarts}}."""
     peaks: dict[str, float] = {}
     for line in stats_lines:
@@ -46,17 +46,24 @@ def summarize_inference(stats_lines: list[str], meminfo_kib: list[int], before: 
             problems.append(f"{name}: redémarré pendant la mesure")
     if min_avail is not None and min_avail < reserve_mib:
         problems.append(f"MemAvailable minimal {min_avail} Mio < réserve {reserve_mib} Mio")
-    if qualify is None:
+    reports = [] if qualify is None else ([qualify] if isinstance(qualify, dict) else qualify)
+    if not reports:
         problems.append("qualification fonctionnelle absente")
-    elif qualify.get("verdict") != "PASS":
-        problems.append(f"qualification fonctionnelle {qualify.get('verdict')}")
+    for q in reports:
+        if q.get("verdict") != "PASS":
+            label = q.get("model") or "?"
+            problems.append(f"qualification fonctionnelle {label} {q.get('verdict')} "
+                            f"({q.get('passed')}/{q.get('cases')})")
+    first = reports[0] if reports else {}
     return {
         "peak_mem_mib": {k: round(v, 1) for k, v in sorted(peaks.items())},
         "min_mem_available_mib": min_avail,
         "reserve_mib": reserve_mib,
         "samples": len(meminfo_kib),
-        "latency_s": (qualify or {}).get("latency_s"),
-        "functional": {k: (qualify or {}).get(k) for k in ("cases", "passed", "verdict")},
+        "latency_s": first.get("latency_s"),
+        "functional": {q.get("model") or f"#{i}": {k: q.get(k) for k in
+                       ("cases", "passed", "passed_by_case", "latency_s", "verdict")}
+                       for i, q in enumerate(reports)},
         "problems": problems,
         "verdict": "PASS" if not problems else "FAIL",
     }
@@ -103,14 +110,14 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--meminfo", required=True, help="une valeur MemAvailable (kB) par ligne")
     i.add_argument("--before", required=True)
     i.add_argument("--after", required=True)
-    i.add_argument("--qualify")
+    i.add_argument("--qualify", action="append", default=[])
     i.add_argument("--reserve-mib", type=int, required=True)
     s = sub.add_parser("saas-diff")
     s.add_argument("before")
     s.add_argument("after")
     a = ap.parse_args(argv)
     if a.cmd == "inference":
-        q = a.qualify and Path(a.qualify).exists() and _load(a.qualify) or None
+        q = [_load(f) for f in a.qualify if Path(f).exists()] or None
         mem = [int(x) for x in Path(a.meminfo).read_text().split() if x.strip().isdigit()]
         out = summarize_inference(Path(a.stats).read_text().splitlines(), mem, _load(a.before),
                                   _load(a.after), q, a.reserve_mib)

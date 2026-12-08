@@ -26,8 +26,15 @@ start_epoch=$(date +%s)
 sampler=$!
 trap 'kill "$sampler" 2>/dev/null || true' EXIT
 
+# Modèles qualifiés : QUALIFY_MODELS (ex. "qwen3:0.6b qwen3:1.7b"), défaut AI_MODEL.
+read -r -a models <<< "${QUALIFY_MODELS:-$AI_MODEL}"
+qualify_args=()
 set +e
-GATEWAY_PORT="$GATEWAY_PORT" python3 scripts/qualify.py --runs "${RUNS:-3}" --out "$dir/qualify.json"
+for m in "${models[@]}"; do
+  out="$dir/qualify-${m//[:\/]/_}.json"
+  GATEWAY_PORT="$GATEWAY_PORT" python3 scripts/qualify.py --runs "${RUNS:-3}" --model "$m" --out "$out"
+  qualify_args+=(--qualify "$out")
+done
 set -e
 kill "$sampler" 2>/dev/null || true
 wait "$sampler" 2>/dev/null || true
@@ -42,7 +49,7 @@ fi
 
 set +e
 python3 scripts/measure.py inference --stats "$dir/stats.txt" --meminfo "$dir/meminfo.txt" \
-  --before "$dir/before.json" --after "$dir/after.json" --qualify "$dir/qualify.json" \
+  --before "$dir/before.json" --after "$dir/after.json" "${qualify_args[@]}" \
   --reserve-mib "$reserve" > "$dir/summary.json"
 set -e
 python3 - "$dir/summary.json" "$kernel_oom" "state/inference-$ts.json" <<'EOF'

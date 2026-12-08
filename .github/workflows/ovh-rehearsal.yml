@@ -1,8 +1,13 @@
 name: ovh-rehearsal
 # Répétition générale de scripts/24-ovh-qualification.sh sur un runner GitHub
-# (4 vCPU, 16 Gio, sans GPU) : Ollama 0.40.21 et qwen3:0.6b RÉELS, mesures
-# mémoire réelles, un faux SaaS tiers pour prouver la non-régression.
-# Ce n'est PAS le VPS OVH : les chiffres de ce job ne qualifient pas OVH.
+# (2 vCPU, ~8 Gio, sans GPU) : Ollama 0.40.21, qwen3:0.6b et qwen3:1.7b RÉELS,
+# mesures mémoire réelles, un faux SaaS tiers pour prouver la non-régression.
+# Ce n'est PAS le VPS OVH : ces chiffres ne qualifient pas OVH.
+#
+# Ce job ÉCHOUE si la mécanique échoue (installation, sécurité HTTP, garde-fou,
+# non-régression, OOM, mémoire). La QUALITÉ des réponses du modèle est une
+# mesure publiée dans le résumé du job (verdict GO/NO-GO du modèle) : elle ne
+# dépend pas du code et n'est pas masquée.
 on:
   pull_request:
     paths: ["scripts/**", "compose*.yaml", "app/**", ".github/workflows/ovh-rehearsal.yml"]
@@ -16,7 +21,7 @@ concurrency:
 jobs:
   rehearsal:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v7.0.1
       - name: hôte du runner (pour situer les mesures)
@@ -31,7 +36,7 @@ jobs:
         run: |
           bash scripts/24-ovh-qualification.sh
           test -z "$(docker ps -q --filter label=com.docker.compose.project=dsig-ai-gateway)"
-      - name: clés éphémères du runner
+      - name: clés éphémères et .env du runner
         run: |
           mkdir -p secrets && chmod 700 secrets
           python3 scripts/keys.py init > /tmp/keys.txt
@@ -39,21 +44,39 @@ jobs:
           echo "::add-mask::$key"
           echo "QUALIFICATION_KEY=$key" >> "$GITHUB_ENV"
           rm /tmp/keys.txt
-      - name: étape 2 — installation Ultra-Lite + inférence réelle mesurée
-        # Le runner privé n'a que 2 vCPU : dérogation journalisée, propre à la répétition.
-        env: { CONFIRM_OVH: "yes", RUNS: "1", PREFLIGHT_MIN_CPUS: "2" }
-        run: bash scripts/24-ovh-qualification.sh
+          printf 'DSIG_UID=%s\nDSIG_GID=%s\nAI_MODEL=qwen3:0.6b\nAI_ALLOWED_MODELS=qwen3:0.6b,qwen3:1.7b\nGATEWAY_PORT=18080\n' \
+            "$(id -u)" "$(id -g)" > .env
+      - name: étape 2 — installation Ultra-Lite + inférence réelle mesurée (0.6B et 1.7B)
+        # Runner 2 vCPU : dérogation journalisée, propre à la répétition.
+        env: { CONFIRM_OVH: "yes", RUNS: "2", PREFLIGHT_MIN_CPUS: "2", QUALIFY_1_7B: "1",
+               QUALIFY_MODELS: "qwen3:0.6b qwen3:1.7b" }
+        run: bash scripts/24-ovh-qualification.sh || echo "verdict global NO-GO (détail ci-dessous)"
+      - name: mécanique conforme (échec du job sinon) + résumé
+        run: |
+          python3 - <<'PY'
+          import glob, json, os
+          rep = json.load(open(sorted(glob.glob("state/ovh-qualification-*.json"))[-1]))
+          inf = json.load(open(sorted(glob.glob("state/inference-*.json"))[-1]))
+          steps = rep["steps"]
+          mech = {k: steps.get(k) for k in ("backup", "install", "watchdog", "http_security", "saas_regression")}
+          non_functional = [p for p in inf["problems"] if not p.startswith("qualification fonctionnelle")]
+          lines = ["## Répétition OVH sur runner GitHub (ne qualifie PAS le VPS)", "",
+                   "| Étape | Résultat |", "|---|---|"] + [f"| {k} | {v} |" for k, v in steps.items()]
+          lines += ["", f"Pic mémoire (Mio) : `{inf['peak_mem_mib']}` — MemAvailable min : {inf['min_mem_available_mib']} Mio"
+                    f" — OOM noyau : {inf['kernel_oom_events']}", "", "| Modèle | Réussis | Par cas | Latence (s) | Verdict |",
+                    "|---|---|---|---|---|"]
+          for m, f in inf["functional"].items():
+              lines.append(f"| {m} | {f['passed']}/{f['cases']} | `{f['passed_by_case']}` | `{f['latency_s']}` | **{f['verdict']}** |")
+          open(os.environ["GITHUB_STEP_SUMMARY"], "a").write("\n".join(lines) + "\n")
+          print("\n".join(lines))
+          assert all(v == "PASS" for v in mech.values()), f"mécanique en échec : {mech}"
+          assert not non_functional, f"problèmes non fonctionnels : {non_functional}"
+          PY
       - name: le SaaS tiers a survécu, aucun volume supprimé
         if: always()
         run: |
           test "$(docker inspect -f '{{.State.Running}} {{.RestartCount}}' saas-demo)" = "true 0"
           docker volume ls --filter label=com.docker.compose.project=dsig-ai-gateway
-      - name: rapport
-        if: always()
-        run: |
-          for f in state/ovh-qualification-*.json state/inference-*.json state/budget-*.json; do
-            [ -f "$f" ] && { echo "== $f"; cat "$f"; echo; }
-          done
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:

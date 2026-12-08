@@ -29,9 +29,11 @@ steps = dict(zip(keys, vals))
 verdict = "GO" if steps and all(v in ("PASS", "GO", "SKIPPED") for v in steps.values()) else "NO-GO"
 json.dump({"verdict": verdict, "steps": steps}, open(sys.argv[1], "w"), indent=1)
 print(json.dumps({"verdict": verdict, "steps": steps}))
+sys.exit(0 if verdict == "GO" else 1)
 EOF
 }
-trap finish EXIT
+# Le code de sortie reflète le verdict : un NO-GO n'est jamais rendu en succès.
+trap 'rc=$?; finish || rc=1; exit $rc' EXIT
 
 bash scripts/00-audit-vps.sh > "state/audit-$ts.txt" 2>&1 || true
 record audit PASS
