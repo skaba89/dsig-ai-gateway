@@ -1,7 +1,12 @@
+# DSIG AI Gateway - profil Ultra-Lite (VPS CPU actuel).
+# Rien n'est publie hors de 127.0.0.1. Ollama n'a aucun port publie.
+# Les volumes ne sont jamais supprimes par les scripts du depot.
 name: dsig-ai-gateway
 services:
   ollama:
-    image: ${OLLAMA_IMAGE:-ollama/ollama:latest}
+    # Version figee (2026-12-04). Le digest effectivement tire est consigne
+    # par scripts/02-infrastructure.sh dans state/images.lock.
+    image: ${OLLAMA_IMAGE:-ollama/ollama:0.40.21}
     restart: unless-stopped
     environment:
       OLLAMA_NO_CLOUD: '1'
@@ -9,18 +14,34 @@ services:
       OLLAMA_MAX_LOADED_MODELS: '1'
       OLLAMA_CONTEXT_LENGTH: '2048'
       OLLAMA_MAX_QUEUE: '4'
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-10m}
     volumes: [models:/root/.ollama]
-    mem_limit: 6g
-    cpus: 2.0
+    # qwen3:0.6b ~0,5 Gio de poids ; 3 Gio laisse de la marge sans menacer
+    # les autres applications DSIG (environ 5,6 Gio disponibles sur le VPS).
+    mem_limit: ${OLLAMA_MEM_LIMIT:-3g}
+    cpus: ${OLLAMA_CPUS:-2.0}
     networks: [private, download]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
   gateway:
     build: ./app
+    image: dsig-ai-gateway:${GATEWAY_TAG:-local}
     restart: unless-stopped
+    # UID/GID du proprietaire de secrets/keys.json (ecrits par 01-bootstrap.sh
+    # dans .env) : la passerelle ne tourne plus en root.
+    user: "${DSIG_UID:-1000}:${DSIG_GID:-1000}"
     environment:
-      AI_MODEL: ${AI_MODEL:-qwen3:1.7b}
+      AI_MODEL: ${AI_MODEL:-qwen3:0.6b}
+      AI_ALLOWED_MODELS: ${AI_ALLOWED_MODELS:-qwen3:0.6b}
+      OLLAMA_URL: http://ollama:11434
+      DSIG_KEYS_FILE: /run/dsig/keys.json
     volumes:
       - ./secrets:/run/dsig:ro
-    ports: ['127.0.0.1:18080:8000']
+    ports: ['127.0.0.1:${GATEWAY_PORT:-18080}:8000']
     networks: [private, ingress]
     mem_limit: 512m
     cpus: 0.5
@@ -28,6 +49,14 @@ services:
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
+    depends_on:
+      ollama:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
 networks:
   private:
     internal: true

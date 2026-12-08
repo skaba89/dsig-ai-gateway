@@ -1,0 +1,88 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main, "integration/**"]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  quality:
+    name: lint + sast + unit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: "app/requirements*.txt" }
+      - run: pip install -r app/requirements-dev.txt
+      - name: ruff
+        run: ruff check .
+      - name: bandit (SAST)
+        run: bandit -q -c pyproject.toml -r app
+      - name: unit tests
+        run: python -m pytest -q -m "not integration" --junitxml=reports/unit.xml
+      - name: OpenAPI a jour
+        run: python scripts/export_openapi.py && git diff --exit-code docs/openapi.json
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with: { name: unit-report, path: reports/ }
+
+  supply-chain:
+    name: dependencies + licences + secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v7.1.0
+        with: { python-version: "${{ env.PYTHON_VERSION }}" }
+      - name: vulnerabilites connues (pip-audit)
+        run: |
+          pip install pip-audit==2.10.1
+          for f in app/requirements*.txt; do pip-audit --strict -r "$f"; done
+      - name: licences compatibles usage commercial
+        run: |
+          python -m venv /tmp/lic && . /tmp/lic/bin/activate
+          pip install -q -r app/requirements.txt pip-licenses==6.0.1
+          # GPL/AGPL/SSPL et licences non commerciales interdites ; LGPL tolere (liaison dynamique).
+          pip-licenses --partial-match --fail-on="GNU General Public License;GNU Affero;AGPL;SSPL;Server Side Public;Commons Clause;Non-Commercial;CC-BY-NC" \
+            --ignore-packages pip-licenses prettytable wcwidth
+      - name: secrets (gitleaks)
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner
+
+  deploy-assets:
+    name: compose + scripts + image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: shellcheck
+        run: shellcheck -x -S warning scripts/*.sh
+      - name: compose config (Ultra-Lite et Enterprise)
+        run: |
+          mkdir -p secrets && echo x > secrets/postgres_owner_password
+          docker compose -f compose.yaml config -q
+          docker compose -f compose.yaml -f compose.enterprise.yaml config -q
+      - name: aucune image flottante
+        run: |
+          ! docker compose -f compose.yaml -f compose.enterprise.yaml config --images | grep -E ':latest$|^[^:]+$'
+      - name: build image passerelle
+        run: docker build -t dsig-ai-gateway:ci app
+      - name: smoke conteneur (non-root, read-only, healthz, readyz 503 sans Ollama)
+        run: |
+          mkdir -p /tmp/keys && python3 -c "import json,hashlib;json.dump({'version':2,'credentials':[{'id':'c','tenant':'ci-tenant','app':'ci-app','scopes':['chat'],'sha256':hashlib.sha256(b'k'*48).hexdigest()}]},open('/tmp/keys/keys.json','w'))"
+          chmod 600 /tmp/keys/keys.json
+          docker run -d --name gw --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+            --user "$(id -u):$(id -g)" -v /tmp/keys:/run/dsig:ro -p 127.0.0.1:18080:8000 dsig-ai-gateway:ci
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:18080/healthz && break; sleep 1; done
+          test "$(docker exec gw id -u)" != 0
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/readyz)" = 503
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"prompt":"x"}' http://127.0.0.1:18080/v1/chat)" = 401
+          docker logs gw

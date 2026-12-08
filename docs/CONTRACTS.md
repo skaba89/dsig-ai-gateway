@@ -1,0 +1,54 @@
+# Contrats API et données v1
+
+Source de vérité : `app/gateway/contracts/` (Pydantic) et `docs/openapi.json`
+(régénéré par `scripts/export_openapi.py`, vérifié en CI).
+
+## Règles d'évolution
+
+- Ajout d'un champ **optionnel** : autorisé.
+- Renommage, suppression, changement de type : nouvelle version (`/v2`), période de dépréciation.
+- Un lot n'a pas le droit de redéfinir un modèle du dossier `contracts/` ; il l'importe.
+- Toute modification de `contracts/` passe par une PR dédiée, revue avant les lots.
+
+## Conventions transverses
+
+| Sujet | Règle |
+|---|---|
+| Authentification | `Authorization: Bearer <clé>` ; la clé est résolue en `Principal{tenant, app, scopes}` côté serveur. **Le tenant n'est jamais lu dans le corps de requête.** |
+| Scopes | `chat`, `jobs:write`, `jobs:read`, `documents:write`, `documents:read`, `rag:read`, `rag:write`, `ml:run`, `*` (admin) |
+| Erreurs | `{"error": {"code", "message", "request_id"}}` ; les données soumises ne sont jamais renvoyées |
+| Traçabilité | en-tête `X-Request-ID` sur toutes les réponses |
+| Limitation | 429 + `Retry-After` ; codes `rate_limited` (par clé) et `busy` (file d'inférence pleine) |
+| Taille | `Content-Length` obligatoire ; 32 Kio par défaut, surcharges par préfixe (uploads V05) |
+| Champs inconnus | refusés (`extra=forbid`) |
+
+## Endpoints
+
+| Méthode | Chemin | Scope | Lot | État |
+|---|---|---|---|---|
+| GET | `/healthz` | public | fondation | livré |
+| GET | `/readyz` | public | fondation | livré (Ollama + modèle + clés) |
+| POST | `/v1/chat` | `chat` | fondation | livré |
+| POST/GET/DELETE | `/v1/jobs`, `/v1/jobs/{id}` | `jobs:*` | V04 | contrat figé |
+| POST/GET | `/v1/documents`, `/v1/documents/{id}/ocr` | `documents:*` | V05 | contrat figé |
+| POST | `/v1/rag/query` | `rag:read` | V06 | contrat figé |
+| POST | `/v1/ml/{task}` | `ml:run` | V07/V10 | à figer avec V07 |
+
+## Contrat de données (V03)
+
+Toutes les tables métier portent `tenant_id` (FK `tenants`) et sont soumises à
+une politique RLS `tenant_id = current_setting('app.tenant_id')`. Le rôle
+applicatif n'est pas propriétaire des tables et n'a pas `BYPASSRLS`.
+
+| Table | Rôle | Clés / contraintes principales |
+|---|---|---|
+| `tenants` | client DSIG | `slug` unique, statut `active/suspended` |
+| `applications` | application d'un tenant | unique `(tenant_id, slug)` |
+| `credentials` | clés (hachées SHA-256) | `key_sha256` unique, `scopes text[]`, `disabled_at` |
+| `models` | modèles autorisés et licences | `name` unique, `licence`, `qualified_at` |
+| `jobs` | travaux asynchrones | unique `(tenant_id, idempotency_key)`, statut contrôlé par CHECK |
+| `documents` | fichiers reçus | unique `(tenant_id, sha256)`, taille bornée |
+| `document_chunks` | morceaux + `embedding vector` | index HNSW cosinus, FK document `ON DELETE CASCADE` |
+| `quotas` | limites par tenant | période, plafond requêtes/tokens/octets |
+| `usage_events` | consommation | append-only |
+| `audit_log` | journal d'audit | append-only (UPDATE/DELETE révoqués) |
