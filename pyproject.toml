@@ -16,6 +16,7 @@ ignore = ["S101", "B008"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "E501", "B017"]
+"app/migrations/**" = ["E501", "S608"]
 
 [tool.bandit]
 exclude_dirs = ["tests", ".venv"]
