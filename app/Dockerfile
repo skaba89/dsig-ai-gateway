@@ -13,4 +13,4 @@ COPY migrations ./migrations
 # of the 0600 secrets file so that root is never needed.
 USER 10001:10001
 EXPOSE 8000
-CMD ["uvicorn","gateway.main:create_app","--factory","--host","0.0.0.0","--port","8000","--no-access-log","--limit-concurrency","8"]
+CMD ["uvicorn","gateway.main:create_app","--factory","--host","0.0.0.0","--port","8000","--no-access-log","--no-server-header","--limit-concurrency","8"]
