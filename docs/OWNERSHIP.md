@@ -24,7 +24,7 @@ main  ← protégée : fusion uniquement par décision DSIG
 |---|---|---|
 | `app/gateway/contracts/**` | fondation | figé ; modification = PR dédiée |
 | `app/gateway/main.py`, `deps.py`, `auth.py`, `config.py`, `limiter.py`, `llm.py` | fondation | les lots ajoutent des routeurs, pas de middleware |
-| `app/gateway/db/**`, `app/alembic/**`, `alembic.ini` | V03 | seul lot à créer des migrations ; les autres demandent une migration à V03 |
+| `app/gateway/db/**`, `app/migrations/**`, `app/alembic.ini` | V03 | seul lot à créer des migrations ; les autres demandent une migration à V03 |
 | `app/gateway/queue/**`, `app/worker.py` | V04 | |
 | `app/gateway/documents/**`, `app/gateway/routers/documents.py` | V05 | |
 | `app/gateway/rag/**`, `app/gateway/routers/rag.py` | V06 | |

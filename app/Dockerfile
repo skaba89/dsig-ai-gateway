@@ -4,6 +4,8 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY gateway ./gateway
+COPY alembic.ini ./alembic.ini
+COPY migrations ./migrations
 # Unprivileged by default; compose overrides the UID/GID to match the owner
 # of the 0600 secrets file so that root is never needed.
 USER 10001:10001
