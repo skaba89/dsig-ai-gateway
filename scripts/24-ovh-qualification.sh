@@ -33,7 +33,12 @@ sys.exit(0 if verdict == "GO" else 1)
 EOF
 }
 # Le code de sortie reflète le verdict : un NO-GO n'est jamais rendu en succès.
-trap 'rc=$?; finish || rc=1; exit $rc' EXIT
+on_exit() {
+  local rc=$?
+  finish || rc=1
+  exit "$rc"
+}
+trap on_exit EXIT
 
 bash scripts/00-audit-vps.sh > "state/audit-$ts.txt" 2>&1 || true
 record audit PASS
