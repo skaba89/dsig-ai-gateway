@@ -34,6 +34,9 @@ async def extract_document(
     principal: Principal = Depends(require_scope("documents:write")),
 ) -> OcrResult:
     data = await file.read(MAX_BYTES + 1)
+    plan_max = request.app.state.quotas.max_document_bytes(principal)
+    if plan_max is not None and len(data) > plan_max:
+        raise HTTPException(413, "plan_document_too_large")
     async with request.app.state.quotas.guard(principal, "document") as reservation:
         try:
             async with limiter(request).slot(principal.credential_id):
