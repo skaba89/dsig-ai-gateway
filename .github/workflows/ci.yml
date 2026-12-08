@@ -24,14 +24,34 @@ jobs:
       - name: ruff
         run: ruff check .
       - name: bandit (SAST)
-        run: bandit -q -c pyproject.toml -r app
+        run: bandit -q -c pyproject.toml -r app ml
       - name: unit tests
-        run: python -m pytest -q -m "not integration" --junitxml=reports/unit.xml
+        run: python -m pytest -q -m "not integration" --ignore=tests/ml --junitxml=reports/unit.xml
       - name: OpenAPI a jour
         run: python scripts/export_openapi.py && git diff --exit-code docs/openapi.json
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with: { name: unit-report, path: reports/ }
+
+  ml:
+    name: ML (V07/V10) + image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: "ml/requirements.txt" }
+      - run: cd ml && pip install -r requirements.txt pytest==9.2.0 pip-audit==2.10.1 pip-licenses==6.0.1
+      - name: tests ML (donnees synthetiques)
+        run: python -m pytest -v -rs tests/ml --junitxml=reports/ml.xml
+      - name: aucun test ML ignore
+        run: python -c "import xml.etree.ElementTree as E;s=E.parse('reports/ml.xml').getroot().find('testsuite');assert int(s.get('skipped'))==0 and int(s.get('tests'))>0"
+      - name: vulnerabilites et licences de l'image ML
+        run: |
+          pip-audit --strict -r ml/requirements.txt
+          pip-licenses --partial-match --fail-on="GNU General Public License;GNU Affero;AGPL;SSPL;Server Side Public;Commons Clause;Non-Commercial;CC-BY-NC"             --ignore-packages pip-licenses prettytable wcwidth
+      - name: build image ML
+        run: docker build -f ml/Dockerfile -t dsig-ai-ml:ci . && docker run --rm dsig-ai-ml:ci python -c "import dsig_ml.handlers"
 
   supply-chain:
     name: dependencies + licences + secrets

@@ -30,7 +30,7 @@ indique si la vérification sur le fichier LICENSE amont a été faite.
 | psycopg 3 | **LGPL-3.0** | toléré : utilisé comme bibliothèque non modifiée |
 | PyMuPDF | **AGPL-3.0** | **interdit** (remplacé par pypdf) |
 | xgboost | Apache-2.0 | |
-| lightgbm | MIT | |
+| lightgbm | MIT (champ PyPI vide, licence MIT dans le dépôt amont) | à confirmer |
 | ortools | Apache-2.0 | |
 
 ## Modèles

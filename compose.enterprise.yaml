@@ -69,9 +69,37 @@ services:
     depends_on:
       valkey:
         condition: service_healthy
+  ml-worker:
+    # V07/V10 : DESACTIVE par defaut (profil "ml"), non qualifie sur le VPS.
+    #   docker compose --profile ml ... up -d ml-worker
+    profiles: ["ml"]
+    build: { context: ., dockerfile: ml/Dockerfile }
+    image: dsig-ai-ml:${GATEWAY_TAG:-local}
+    restart: unless-stopped
+    user: "${DSIG_UID:-1000}:${DSIG_GID:-1000}"
+    environment:
+      REDIS_URL: redis://valkey:6379/0
+      WORKER_TYPES: ml_forecast,ml_classify,ml_anomaly,ml_optimize
+      WORKER_MIN_MEM_MIB: ${WORKER_MIN_MEM_MIB:-1024}
+      ML_REGISTRY_DIR: /data/models
+      ML_REGISTRY_KEY_FILE: /run/dsig/ml_registry_key
+    volumes:
+      - ./secrets:/run/dsig:ro
+      - mlmodels:/data/models
+    networks: [private]
+    mem_limit: ${ML_MEM_LIMIT:-1536m}
+    cpus: 1.0
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    depends_on:
+      valkey:
+        condition: service_healthy
 secrets:
   postgres_owner_password:
     file: ./secrets/postgres_owner_password
 volumes:
   pgdata: {}
   valkeydata: {}
+  mlmodels: {}
