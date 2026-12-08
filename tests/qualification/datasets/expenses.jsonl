@@ -1,0 +1,64 @@
+{"expected": "formation", "id": "dep-formation-5", "libelle": "Certification securite chantier", "montant_gnf": 4805000, "synthetic": true}
+{"expected": "carburant", "id": "dep-carburant-1", "libelle": "Essence moto de liaison", "montant_gnf": 776000, "synthetic": true}
+{"expected": "carburant", "id": "dep-carburant-0", "libelle": "Plein gasoil camion 10", "montant_gnf": 742000, "synthetic": true}
+{"expected": "telecom", "id": "dep-telecom-1", "libelle": "Abonnement mobile directeur", "montant_gnf": 234000, "synthetic": true}
+{"expected": "loyer", "id": "dep-loyer-0", "libelle": "Bail mensuel agence de Kankan", "montant_gnf": 1160000, "synthetic": true}
+{"expected": "formation", "id": "dep-formation-6", "libelle": "Certification securite chantier", "montant_gnf": 1123000, "synthetic": true}
+{"expected": "loyer", "id": "dep-loyer-7", "libelle": "Loyer bureau Kaloum mois 13", "montant_gnf": 3994000, "synthetic": true}
+{"expected": "loyer", "id": "dep-loyer-3", "libelle": "Loyer bureau Kaloum mois 21", "montant_gnf": 1017000, "synthetic": true}
+{"expected": "fournitures", "id": "dep-fournitures-3", "libelle": "Ramettes de papier A4 x222", "montant_gnf": 420000, "synthetic": true}
+{"expected": "maintenance", "id": "dep-maintenance-5", "libelle": "Remplacement pneus benne 10", "montant_gnf": 379000, "synthetic": true}
+{"expected": "salaires", "id": "dep-salaires-0", "libelle": "Prime de rendement equipe 8", "montant_gnf": 3308000, "synthetic": true}
+{"expected": "carburant", "id": "dep-carburant-7", "libelle": "Plein gasoil camion 3", "montant_gnf": 382000, "synthetic": true}
+{"expected": "maintenance", "id": "dep-maintenance-0", "libelle": "Reparation climatisation bureau", "montant_gnf": 2744000, "synthetic": true}
+{"expected": "loyer", "id": "dep-loyer-1", "libelle": "Bail mensuel agence de Kankan", "montant_gnf": 813000, "synthetic": true}
+{"expected": "salaires", "id": "dep-salaires-7", "libelle": "Avance sur salaire technicien", "montant_gnf": 3407000, "synthetic": true}
+{"expected": "deplacements", "id": "dep-deplacements-2", "libelle": "Taxi aeroport Gbessia", "montant_gnf": 2855000, "synthetic": true}
+{"expected": "formation", "id": "dep-formation-2", "libelle": "Formation conduite defensive", "montant_gnf": 1148000, "synthetic": true}
+{"expected": "telecom", "id": "dep-telecom-3", "libelle": "Recharge credit telephonique flotte", "montant_gnf": 756000, "synthetic": true}
+{"expected": "telecom", "id": "dep-telecom-5", "libelle": "Abonnement mobile directeur", "montant_gnf": 3873000, "synthetic": true}
+{"expected": "deplacements", "id": "dep-deplacements-4", "libelle": "Hotel mission audit 12 nuits", "montant_gnf": 434000, "synthetic": true}
+{"expected": "carburant", "id": "dep-carburant-6", "libelle": "Essence moto de liaison", "montant_gnf": 3667000, "synthetic": true}
+{"expected": "salaires", "id": "dep-salaires-2", "libelle": "Salaire du mois chauffeur 6", "montant_gnf": 2584000, "synthetic": true}
+{"expected": "carburant", "id": "dep-carburant-3", "libelle": "Plein gasoil camion 27", "montant_gnf": 1390000, "synthetic": true}
+{"expected": "carburant", "id": "dep-carburant-4", "libelle": "Essence moto de liaison", "montant_gnf": 2787000, "synthetic": true}
+{"expected": "salaires", "id": "dep-salaires-4", "libelle": "Avance sur salaire technicien", "montant_gnf": 4285000, "synthetic": true}
+{"expected": "formation", "id": "dep-formation-7", "libelle": "Formation conduite defensive", "montant_gnf": 4002000, "synthetic": true}
+{"expected": "salaires", "id": "dep-salaires-5", "libelle": "Avance sur salaire technicien", "montant_gnf": 94000, "synthetic": true}
+{"expected": "loyer", "id": "dep-loyer-2", "libelle": "Loyer bureau Kaloum mois 12", "montant_gnf": 4153000, "synthetic": true}
+{"expected": "loyer", "id": "dep-loyer-4", "libelle": "Loyer logement de fonction", "montant_gnf": 1414000, "synthetic": true}
+{"expected": "formation", "id": "dep-formation-3", "libelle": "Certification securite chantier", "montant_gnf": 4025000, "synthetic": true}
+{"expected": "fournitures", "id": "dep-fournitures-0", "libelle": "Stylos et classeurs", "montant_gnf": 206000, "synthetic": true}
+{"expected": "telecom", "id": "dep-telecom-7", "libelle": "Forfait internet fibre bureau", "montant_gnf": 1920000, "synthetic": true}
+{"expected": "fournitures", "id": "dep-fournitures-4", "libelle": "Ramettes de papier A4 x118", "montant_gnf": 3296000, "synthetic": true}
+{"expected": "fournitures", "id": "dep-fournitures-7", "libelle": "Petites fournitures de bureau", "montant_gnf": 825000, "synthetic": true}
+{"expected": "salaires", "id": "dep-salaires-3", "libelle": "Salaire du mois chauffeur 10", "montant_gnf": 3059000, "synthetic": true}
+{"expected": "deplacements", "id": "dep-deplacements-7", "libelle": "Taxi aeroport Gbessia", "montant_gnf": 365000, "synthetic": true}
+{"expected": "telecom", "id": "dep-telecom-2", "libelle": "Abonnement mobile directeur", "montant_gnf": 3994000, "synthetic": true}
+{"expected": "telecom", "id": "dep-telecom-6", "libelle": "Forfait internet fibre bureau", "montant_gnf": 2370000, "synthetic": true}
+{"expected": "fournitures", "id": "dep-fournitures-6", "libelle": "Petites fournitures de bureau", "montant_gnf": 84000, "synthetic": true}
+{"expected": "loyer", "id": "dep-loyer-6", "libelle": "Bail mensuel agence de Kankan", "montant_gnf": 859000, "synthetic": true}
+{"expected": "maintenance", "id": "dep-maintenance-6", "libelle": "Remplacement pneus benne 28", "montant_gnf": 3491000, "synthetic": true}
+{"expected": "deplacements", "id": "dep-deplacements-1", "libelle": "Hotel mission audit 14 nuits", "montant_gnf": 3972000, "synthetic": true}
+{"expected": "carburant", "id": "dep-carburant-5", "libelle": "Plein gasoil camion 1", "montant_gnf": 847000, "synthetic": true}
+{"expected": "fournitures", "id": "dep-fournitures-1", "libelle": "Ramettes de papier A4 x339", "montant_gnf": 1880000, "synthetic": true}
+{"expected": "maintenance", "id": "dep-maintenance-1", "libelle": "Reparation climatisation bureau", "montant_gnf": 303000, "synthetic": true}
+{"expected": "deplacements", "id": "dep-deplacements-0", "libelle": "Hotel mission audit 13 nuits", "montant_gnf": 206000, "synthetic": true}
+{"expected": "maintenance", "id": "dep-maintenance-7", "libelle": "Remplacement pneus benne 22", "montant_gnf": 1895000, "synthetic": true}
+{"expected": "maintenance", "id": "dep-maintenance-3", "libelle": "Entretien preventif groupe electrogene", "montant_gnf": 1311000, "synthetic": true}
+{"expected": "maintenance", "id": "dep-maintenance-2", "libelle": "Remplacement pneus benne 25", "montant_gnf": 844000, "synthetic": true}
+{"expected": "salaires", "id": "dep-salaires-6", "libelle": "Salaire du mois chauffeur 18", "montant_gnf": 2017000, "synthetic": true}
+{"expected": "telecom", "id": "dep-telecom-4", "libelle": "Forfait internet fibre bureau", "montant_gnf": 4286000, "synthetic": true}
+{"expected": "formation", "id": "dep-formation-0", "libelle": "Seminaire comptabilite OHADA", "montant_gnf": 563000, "synthetic": true}
+{"expected": "fournitures", "id": "dep-fournitures-2", "libelle": "Stylos et classeurs", "montant_gnf": 3897000, "synthetic": true}
+{"expected": "formation", "id": "dep-formation-1", "libelle": "Certification securite chantier", "montant_gnf": 4109000, "synthetic": true}
+{"expected": "telecom", "id": "dep-telecom-0", "libelle": "Forfait internet fibre bureau", "montant_gnf": 1812000, "synthetic": true}
+{"expected": "deplacements", "id": "dep-deplacements-5", "libelle": "Taxi aeroport Gbessia", "montant_gnf": 2644000, "synthetic": true}
+{"expected": "formation", "id": "dep-formation-4", "libelle": "Seminaire comptabilite OHADA", "montant_gnf": 4590000, "synthetic": true}
+{"expected": "loyer", "id": "dep-loyer-5", "libelle": "Loyer bureau Kaloum mois 23", "montant_gnf": 2492000, "synthetic": true}
+{"expected": "maintenance", "id": "dep-maintenance-4", "libelle": "Vidange et filtres camion 15", "montant_gnf": 2041000, "synthetic": true}
+{"expected": "carburant", "id": "dep-carburant-2", "libelle": "Achat de 333 litres de gasoil groupe electrogene", "montant_gnf": 4784000, "synthetic": true}
+{"expected": "deplacements", "id": "dep-deplacements-6", "libelle": "Billet d'avion Conakry-Kankan", "montant_gnf": 1040000, "synthetic": true}
+{"expected": "fournitures", "id": "dep-fournitures-5", "libelle": "Cartouches d'encre imprimante", "montant_gnf": 2542000, "synthetic": true}
+{"expected": "salaires", "id": "dep-salaires-1", "libelle": "Paie mensuelle personnel administratif", "montant_gnf": 73000, "synthetic": true}
+{"expected": "deplacements", "id": "dep-deplacements-3", "libelle": "Taxi aeroport Gbessia", "montant_gnf": 3962000, "synthetic": true}
