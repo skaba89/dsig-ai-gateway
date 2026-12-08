@@ -1,0 +1,22 @@
+{
+ "_doc": "Plans V12. Valeurs PROPOSÉES, dimensionnées pour un VPS CPU (une inférence de 3 à 10 s à la fois) ; tarification et montants à valider par DSIG. Limite absente ou null = illimité pour ce compteur. Les affectations tenant -> plan se font dans un fichier propre à l'exploitation (PLANS_FILE).",
+ "default_plan": "starter",
+ "plans": {
+  "starter": {
+   "limits": {"requests_per_day": 300, "rag_queries_per_day": 200, "jobs_per_day": 50,
+              "documents_per_month": 100, "tokens_per_month": 200000},
+   "concurrency": 1, "max_document_mib": 5, "job_priority_floor": 6
+  },
+  "business": {
+   "limits": {"requests_per_day": 2000, "rag_queries_per_day": 1000, "jobs_per_day": 500,
+              "documents_per_month": 1000, "tokens_per_month": 2000000},
+   "concurrency": 2, "max_document_mib": 10, "job_priority_floor": 3
+  },
+  "enterprise": {
+   "limits": {"requests_per_day": 10000, "rag_queries_per_day": 5000, "jobs_per_day": 3000,
+              "documents_per_month": 10000, "tokens_per_month": 20000000},
+   "concurrency": 4, "max_document_mib": 10, "job_priority_floor": 0
+  }
+ },
+ "assignments": {}
+}

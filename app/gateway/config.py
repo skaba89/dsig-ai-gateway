@@ -57,6 +57,9 @@ class Settings:
     embed_model: str | None = None
     embed_dimensions: int = 1024
     embed_ollama_name: str | None = None
+    # V12 : quotas stricts (exigent Valkey). Désactivés = comportement antérieur.
+    quotas_enabled: bool = False
+    plans_file: Path | None = None
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -84,4 +87,6 @@ class Settings:
             embed_model=os.getenv("EMBED_MODEL") or None,
             embed_dimensions=_int("EMBED_DIMENSIONS", cls.embed_dimensions),
             embed_ollama_name=os.getenv("EMBED_OLLAMA_NAME") or None,
+            quotas_enabled=_bool("QUOTAS_ENABLED", cls.quotas_enabled),
+            plans_file=Path(os.environ["PLANS_FILE"]) if os.getenv("PLANS_FILE") else None,
         )

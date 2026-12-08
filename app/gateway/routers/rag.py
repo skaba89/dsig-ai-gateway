@@ -41,6 +41,9 @@ async def ingest_document(request: Request, file: UploadFile = File(...),
     data = await file.read(MAX_BYTES + 1)
     from .documents import limiter
 
+    plan_max = request.app.state.quotas.max_document_bytes(principal)
+    if plan_max is not None and len(data) > plan_max:
+        raise HTTPException(413, "plan_document_too_large")
     async with request.app.state.quotas.guard(principal, "rag_ingest") as reservation:
         try:
             async with limiter(request).slot(principal.credential_id):
@@ -63,7 +66,10 @@ async def ingest_document(request: Request, file: UploadFile = File(...),
 async def query(body: RagQuery, request: Request,
                 principal: Principal = Depends(require_scope("rag:read"))) -> RagAnswer:
     engine, embedder, tid = _ctx(request, principal)
-    async with request.app.state.quotas.guard(principal, "rag_query") as reservation:
+    settings = request.app.state.settings
+    estimate = len(body.question) // 3 + 2000 + min(256, settings.max_tokens_cap)
+    async with request.app.state.quotas.guard(principal, "rag_query",
+                                               estimate_tokens=estimate) as reservation:
         hits = await run_in_threadpool(rag.search, engine, tid, embedder, body.question,
                                        collection=body.collection, top_k=body.top_k,
                                        min_score=body.min_score)

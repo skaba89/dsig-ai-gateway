@@ -429,6 +429,43 @@
     "title": "OcrResult",
     "type": "object"
    },
+   "QuotaLimit": {
+    "description": "Une limite d'un plan. ``limit`` absent = illimité pour ce compteur.",
+    "properties": {
+     "counter": {
+      "title": "Counter",
+      "type": "string"
+     },
+     "limit": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Limit"
+     },
+     "period": {
+      "title": "Period",
+      "type": "string"
+     },
+     "used": {
+      "minimum": 0.0,
+      "title": "Used",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "counter",
+     "period",
+     "used"
+    ],
+    "title": "QuotaLimit",
+    "type": "object"
+   },
    "RagAnswer": {
     "properties": {
      "answer": {
@@ -550,6 +587,38 @@
      }
     },
     "title": "Usage",
+    "type": "object"
+   },
+   "UsageView": {
+    "description": "Consommation du tenant appelant (V12). Jamais celle d'un autre tenant.",
+    "properties": {
+     "app": {
+      "title": "App",
+      "type": "string"
+     },
+     "limits": {
+      "items": {
+       "$ref": "#/components/schemas/QuotaLimit"
+      },
+      "title": "Limits",
+      "type": "array"
+     },
+     "plan": {
+      "title": "Plan",
+      "type": "string"
+     },
+     "tenant": {
+      "title": "Tenant",
+      "type": "string"
+     }
+    },
+    "required": [
+     "tenant",
+     "app",
+     "plan",
+     "limits"
+    ],
+    "title": "UsageView",
     "type": "object"
    },
    "ValidationError": {
@@ -1094,6 +1163,55 @@
     "summary": "Query",
     "tags": [
      "rag"
+    ]
+   }
+  },
+  "/v1/usage": {
+   "get": {
+    "operationId": "usage_v1_usage_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UsageView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Usage",
+    "tags": [
+     "usage"
     ]
    }
   }
