@@ -1,7 +1,7 @@
 """V13 : rétention des données et effacement par tenant.
 
 Revision ID: 0004_retention
-Revises: 0002_rag_support
+Revises: 0003_usage_history
 Create Date: 2026-12-08
 
 - ``retention_purge(jobs_days, documents_days, usage_days)`` : supprime, pour
@@ -14,15 +14,15 @@ Create Date: 2026-12-08
 - Exécutables UNIQUEMENT par le propriétaire (exploitation), jamais par
   ``dsig_app`` : une clé applicative compromise ne peut pas effacer de données.
 
-Note : 0003 (V12, historique d'usage) et 0004 sont développées en parallèle ;
-l'ordre final est fixé à l'intégration (cette révision se rebase sur la tête).
+Note : développée en parallèle de 0003 (V12) puis chaînée après elle à
+l'intégration (une seule tête Alembic, vérifiée par test_migrations_chain).
 """
 from __future__ import annotations
 
 from alembic import op
 
 revision = "0004_retention"
-down_revision = "0002_rag_support"
+down_revision = "0003_usage_history"
 branch_labels = None
 depends_on = None
 
