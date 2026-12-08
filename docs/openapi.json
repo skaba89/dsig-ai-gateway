@@ -596,7 +596,7 @@
  },
  "info": {
   "title": "DSIG AI Gateway",
-  "version": "0.4.0-dev"
+  "version": "0.5.0-dev"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -623,6 +623,48 @@
     "summary": "Healthz",
     "tags": [
      "health"
+    ]
+   }
+  },
+  "/metrics": {
+   "get": {
+    "operationId": "metrics_metrics_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Metrics",
+    "tags": [
+     "metrics"
     ]
    }
   },

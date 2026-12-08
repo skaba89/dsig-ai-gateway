@@ -43,3 +43,37 @@ main  ← protégée : fusion uniquement par décision DSIG
 3. sécurité (s'appuie sur V03 pour les tests RLS)
 4. V05 puis V06
 5. V07/V10, puis V08/V09 (désactivés)
+
+## Campagne V11–V20
+
+```
+main
+ └─ integration/v11-v20          ← CI verte obligatoire avant toute fusion
+      ├─ feature/v11-v20-foundation   (contrats admin, quotas, métriques, corrélation) — fusionnée en premier
+      ├─ feature/v11-ovh-qualification
+      ├─ feature/v11-model-router
+      ├─ feature/v12-quotas-billing
+      ├─ feature/v13-enterprise-security
+      ├─ feature/v14-admin-cockpit
+      ├─ feature/v15-sdk
+      ├─ feature/v16-saas-integrations
+      ├─ feature/v17-observability
+      ├─ feature/v18-backup-recovery
+      ├─ feature/v19-delivery
+      └─ feature/v20-qualification
+```
+
+| Chemin | Propriétaire | Remarque |
+|---|---|---|
+| `app/gateway/contracts/admin.py`, `quota.py`, `metrics.py`, `routers/metrics.py` | fondation V11-V20 | interfaces stables ; un lot ajoute un champ optionnel par PR dédiée |
+| `scripts/2*.sh`, `docs/DEPLOY-OVH.md` | V11-A qualification OVH | lecture seule par défaut sur le VPS |
+| `app/gateway/router/**`, `app/gateway/llm.py`, `app/gateway/routers/chat.py`, `routers/models.py`, `config/models.json` | V11 routeur | |
+| `app/gateway/quotas/**`, `routers/usage.py`, `config/plans.json`, migration `0003_*` | V12 quotas | seule exception à la règle « migrations = V03 », déclarée ici |
+| `app/gateway/auth.py`, `scripts/keys.py`, `docs/RGPD*.md`, `docs/DPIA*.md`, `docs/RETENTION.md`, migration `0004_*` | V13 sécurité | |
+| `admin/**` (BFF), `dashboard/**` | V14 cockpit | la clé d'administration reste côté serveur (BFF) |
+| `sdk/**` | V15 SDK | |
+| `integrations/**`, `docs/INTEGRATIONS.md` | V16 intégrations | feature flags désactivés par défaut |
+| `deploy/observability/**`, `scripts/3*.sh` | V17 observabilité | |
+| `scripts/10-backup.sh`, `scripts/18-*.sh`, `docs/PRA.md` | V18 sauvegarde | |
+| `.github/workflows/release.yml`, `deploy/caddy/**`, `deploy/rec/**` | V19 livraison | aucun déploiement sans autorisation |
+| `eval/**`, `docs/QUALIFICATION*.md`, `docs/MATURITY.md`, `docs/GO-NO-GO.md` | V20 qualification | |

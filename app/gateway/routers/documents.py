@@ -34,14 +34,16 @@ async def extract_document(
     principal: Principal = Depends(require_scope("documents:write")),
 ) -> OcrResult:
     data = await file.read(MAX_BYTES + 1)
-    try:
-        async with limiter(request).slot(principal.credential_id):
-            result = await run_in_threadpool(extract_isolated, data, file.filename, MAX_BYTES)
-    except Busy as exc:
-        raise HTTPException(429, "busy", headers={"Retry-After": str(exc.retry_after)}) from None
-    except Rejected as exc:
-        status = 413 if exc.code in {"file_too_large", "too_many_pages", "image_too_large"} else 422
-        raise HTTPException(status, exc.code) from None
-    except ExtractionFailed:
-        raise HTTPException(500, "extraction_failed") from None
+    async with request.app.state.quotas.guard(principal, "document") as reservation:
+        try:
+            async with limiter(request).slot(principal.credential_id):
+                result = await run_in_threadpool(extract_isolated, data, file.filename, MAX_BYTES)
+        except Busy as exc:
+            raise HTTPException(429, "busy", headers={"Retry-After": str(exc.retry_after)}) from None
+        except Rejected as exc:
+            status = 413 if exc.code in {"file_too_large", "too_many_pages", "image_too_large"} else 422
+            raise HTTPException(status, exc.code) from None
+        except ExtractionFailed:
+            raise HTTPException(500, "extraction_failed") from None
+        reservation.meta["pages"] = str(len(result.pages))
     return result

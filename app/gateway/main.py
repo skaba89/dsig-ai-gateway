@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -18,12 +19,18 @@ from .auth import KeyStore
 from .config import Settings
 from .limiter import InferenceLimiter
 from .llm import OllamaClient
-from .routers import chat, documents, health, jobs, rag
+from .metrics import Metrics
+from .quota import QuotaExceeded, Unlimited
+from .routers import chat, documents, health, jobs, metrics, rag
 
 log = logging.getLogger("dsig.gateway")
 
 # Upload routes (V05) declare their own larger limit here.
 BODY_LIMIT_OVERRIDES: dict[str, int] = {}
+
+# Identifiant de corrélation accepté d'un appelant (SaaS DSIG) : borné et sans
+# caractère spécial, pour ne jamais injecter quoi que ce soit dans les journaux.
+_CORRELATION = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{7,63}$")
 
 
 def error(status: int, code: str, message: str, request_id: str | None, headers=None):
@@ -54,7 +61,7 @@ def create_app(
     openapi = "/v1/openapi.json" if settings.expose_openapi else None
     app = FastAPI(
         title="DSIG AI Gateway",
-        version="0.4.0-dev",
+        version="0.5.0-dev",
         docs_url=None,
         redoc_url=None,
         openapi_url=openapi,
@@ -65,6 +72,9 @@ def create_app(
     app.state.limiter = InferenceLimiter(
         settings.min_interval_s, settings.max_waiters, settings.max_wait_s
     )
+    app.state.metrics = Metrics()
+    # V12 remplace ce backend quand des plans sont configurés.
+    app.state.quotas = Unlimited()
     # V04 : file de travaux active seulement si Valkey est configure.
     app.state.queue = None
     if redis_client is None and settings.redis_url:
@@ -90,7 +100,8 @@ def create_app(
 
     @app.middleware("http")
     async def envelope(request: Request, call_next):
-        rid = uuid.uuid4().hex
+        inbound = request.headers.get("x-request-id", "")
+        rid = inbound if _CORRELATION.match(inbound) else uuid.uuid4().hex
         request.state.request_id = rid
         started = time.monotonic()
         if request.method in {"POST", "PUT", "PATCH"}:
@@ -109,6 +120,11 @@ def create_app(
         # Reponses API : jamais mises en cache, jamais reinterpretees par un navigateur.
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Cache-Control"] = "no-store"
+        elapsed = time.monotonic() - started
+        # Gabarit de route, jamais l'URL brute (pas d'identifiant dans les étiquettes).
+        route = getattr(request.scope.get("route"), "path", "unmatched")
+        app.state.metrics.http_requests.labels(route, request.method, str(response.status_code)).inc()
+        app.state.metrics.http_latency.labels(route).observe(elapsed)
         # Audit line: metadata only, never the prompt or document content.
         log.info(
             json.dumps(
@@ -118,7 +134,7 @@ def create_app(
                     "path": request.url.path,
                     "status": response.status_code,
                     "tenant": getattr(request.state, "tenant", None),
-                    "ms": int((time.monotonic() - started) * 1000),
+                    "ms": int(elapsed * 1000),
                 }
             )
         )
@@ -135,6 +151,14 @@ def create_app(
             exc.headers,
         )
 
+    @app.exception_handler(QuotaExceeded)
+    async def quota_error(request: Request, exc: QuotaExceeded):
+        tenant = getattr(request.state, "tenant", None) or "unknown"
+        app.state.metrics.quota_rejections.labels(tenant, exc.counter).inc()
+        return error(429, "quota_exceeded", f"Quota exceeded: {exc.counter}",
+                     getattr(request.state, "request_id", None),
+                     {"Retry-After": str(exc.retry_after)})
+
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError):
         # Do not echo the submitted input back (it may contain client data).
@@ -147,6 +171,7 @@ def create_app(
         )
 
     app.include_router(health.router)
+    app.include_router(metrics.router)
     app.include_router(chat.router)
     app.include_router(jobs.router)
     app.include_router(documents.router)

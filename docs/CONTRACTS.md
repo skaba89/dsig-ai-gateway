@@ -15,10 +15,11 @@ Source de vérité : `app/gateway/contracts/` (Pydantic) et `docs/openapi.json`
 | Sujet | Règle |
 |---|---|
 | Authentification | `Authorization: Bearer <clé>` ; la clé est résolue en `Principal{tenant, app, scopes}` côté serveur. **Le tenant n'est jamais lu dans le corps de requête.** |
-| Scopes | `chat`, `jobs:write`, `jobs:read`, `documents:write`, `documents:read`, `rag:read`, `rag:write`, `*` (admin) |
+| Scopes | `chat`, `jobs:write`, `jobs:read`, `documents:write`, `documents:read`, `rag:read`, `rag:write`, `metrics:read`, `models:read`, `usage:read`, `admin:read`, `admin:write`, `*` (admin) |
 | Erreurs | `{"error": {"code", "message", "request_id"}}` ; les données soumises ne sont jamais renvoyées |
-| Traçabilité | en-tête `X-Request-ID` sur toutes les réponses |
-| Limitation | 429 + `Retry-After` ; codes `rate_limited` (par clé) et `busy` (file d'inférence pleine) |
+| Traçabilité | en-tête `X-Request-ID` sur toutes les réponses ; un `X-Request-ID` entrant conforme à `^[A-Za-z0-9][A-Za-z0-9_-]{7,63}$` est repris (corrélation SaaS → Gateway), sinon remplacé |
+| Limitation | 429 + `Retry-After` ; codes `rate_limited` (par clé), `busy` (file d'inférence pleine), `quota_exceeded` (plan V12) |
+| Quotas | toute route consommatrice passe par `app.state.quotas.guard(principal, kind)` : réservation avant, confirmation avec les tokens réels après succès, remboursement en cas d'échec. `kind` ∈ `chat`, `document`, `rag_ingest`, `rag_query`, `job:<type>` |
 | Taille | `Content-Length` obligatoire ; 32 Kio par défaut, surcharges par préfixe (uploads V05) |
 | Champs inconnus | refusés (`extra=forbid`) |
 
@@ -35,6 +36,7 @@ Source de vérité : `app/gateway/contracts/` (Pydantic) et `docs/openapi.json`
 | POST | `/v1/documents/extract` | `documents:write` | V05 | livré (synchrone, ≤ 10 Mio) |
 | POST | `/v1/rag/documents` | `rag:write` | V06 | livré |
 | POST | `/v1/rag/query` | `rag:read` | V06 | livré |
+| GET | `/metrics` | `metrics:read` | V17 (fondation) | livré (Prometheus, étiquettes sans donnée client) |
 | — | ML : jobs `ml_forecast`, `ml_classify`, `ml_anomaly`, `ml_optimize` via `/v1/jobs` | `jobs:write` | V07/V10 | worker ML désactivé par défaut |
 | — | STT/TTS/vision : jobs `stt`, `tts`, `vision` | — | V08/V09 | refusés (400) |
 
