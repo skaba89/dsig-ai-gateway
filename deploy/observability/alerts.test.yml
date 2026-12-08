@@ -1,0 +1,41 @@
+# Tests unitaires des alertes : promtool test rules deploy/observability/alerts.test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 30s
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'node_memory_MemTotal_bytes{instance="vps"}'
+        values: '12240000000x20'
+      - series: 'node_memory_MemAvailable_bytes{instance="vps"}'
+        values: '5000000000x4 900000000x16'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: MemoireDisponibleBasse
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: MemoireDisponibleBasse
+        exp_alerts:
+          - exp_labels: {severity: critical, instance: vps}
+            exp_annotations: {summary: "MemAvailable sous la réserve hôte (858.3Mio)"}
+  - interval: 1m
+    input_series:
+      - series: 'dsig_http_requests_total{route="/v1/chat",method="POST",status="200"}'
+        values: '0+90x30'
+      - series: 'dsig_http_requests_total{route="/v1/chat",method="POST",status="503"}'
+        values: '0+10x30'
+      - series: 'dsig_model_breaker_open{model="qwen3:1.7b"}'
+        values: '0 0 1x20'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: Erreurs5xx
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "Plus de 5 % de réponses 5xx"}
+      - eval_time: 10m
+        alertname: DisjoncteurModeleOuvert
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "Un modèle est disjoncté depuis 5 min"}
+      - eval_time: 3m
+        alertname: DisjoncteurModeleOuvert
+        exp_alerts: []
