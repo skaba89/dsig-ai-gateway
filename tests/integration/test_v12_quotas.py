@@ -75,17 +75,24 @@ def test_failed_calls_are_refunded_under_concurrency(r):
     q = ValkeyQuotas(r, PlanBook(PLANS))
     p = Principal(credential_id="c", tenant="q-kora", app="backend")
 
+    outcomes = []
+
     async def failing():
         try:
             async with q.guard(p, "chat", estimate_tokens=50):
                 raise RuntimeError("modèle en panne")
         except RuntimeError:
-            pass
+            outcomes.append("failed_after_reservation")
+        except QuotaExceeded:
+            # Pendant que 7 réservations sont en vol, les suivantes sont refusées :
+            # la limite reste stricte même pour des appels qui vont échouer.
+            outcomes.append("refused")
 
     async def many():
         await asyncio.gather(*(failing() for _ in range(20)))
 
     asyncio.run(many())
+    assert outcomes.count("failed_after_reservation") >= 7 and len(outcomes) == 20
     used = {lim.counter: lim.used for lim in q.usage(p).limits}
     assert used == {"requests_per_day": 0, "rag_queries_per_day": 0, "jobs_per_day": 0,
                     "documents_per_month": 0, "tokens_per_month": 0, "concurrency": 0}
