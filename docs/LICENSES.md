@@ -24,6 +24,9 @@ indique si la vérification sur le fichier LICENSE amont a été faite.
 | fastapi, pydantic, alembic, sqlalchemy, pgvector, python-docx, openpyxl | MIT | |
 | uvicorn, httpx, pypdf, scikit-learn, statsmodels, numpy | BSD-3-Clause | |
 | pytesseract | Apache-2.0 | |
+| pypdfium2 | Apache-2.0 / BSD-3-Clause (PDFium) | rendu des PDF scannés ; remplace poppler (GPL) |
+| python-multipart | Apache-2.0 | |
+| Pillow | MIT-CMU | |
 | psycopg 3 | **LGPL-3.0** | toléré : utilisé comme bibliothèque non modifiée |
 | PyMuPDF | **AGPL-3.0** | **interdit** (remplacé par pypdf) |
 | xgboost | Apache-2.0 | |

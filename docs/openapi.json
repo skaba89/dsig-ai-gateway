@@ -1,6 +1,21 @@
 {
  "components": {
   "schemas": {
+   "Body_extract_document_v1_documents_extract_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "format": "binary",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_extract_document_v1_documents_extract_post",
+    "type": "object"
+   },
    "ChatRequest": {
     "additionalProperties": false,
     "properties": {
@@ -237,6 +252,99 @@
     "title": "JobView",
     "type": "object"
    },
+   "OcrPage": {
+    "properties": {
+     "confidence": {
+      "anyOf": [
+       {
+        "maximum": 100.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Confidence"
+     },
+     "method": {
+      "enum": [
+       "text_layer",
+       "tesseract",
+       "paddleocr",
+       "office"
+      ],
+      "title": "Method",
+      "type": "string"
+     },
+     "number": {
+      "minimum": 1.0,
+      "title": "Number",
+      "type": "integer"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "number",
+     "text",
+     "method"
+    ],
+    "title": "OcrPage",
+    "type": "object"
+   },
+   "OcrResult": {
+    "properties": {
+     "document_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Document Id"
+     },
+     "languages": {
+      "default": [
+       "fra"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "title": "Languages",
+      "type": "array"
+     },
+     "mime_type": {
+      "title": "Mime Type",
+      "type": "string"
+     },
+     "pages": {
+      "items": {
+       "$ref": "#/components/schemas/OcrPage"
+      },
+      "title": "Pages",
+      "type": "array"
+     },
+     "warnings": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+     }
+    },
+    "required": [
+     "mime_type",
+     "pages"
+    ],
+    "title": "OcrResult",
+    "type": "object"
+   },
    "Usage": {
     "properties": {
      "completion_tokens": {
@@ -426,6 +534,65 @@
     "summary": "Chat",
     "tags": [
      "chat"
+    ]
+   }
+  },
+  "/v1/documents/extract": {
+   "post": {
+    "operationId": "extract_document_v1_documents_extract_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_extract_document_v1_documents_extract_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OcrResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Extract Document",
+    "tags": [
+     "documents"
     ]
    }
   },

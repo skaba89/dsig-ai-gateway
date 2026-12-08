@@ -38,6 +38,11 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-python@v7.1.0
         with: { python-version: "3.12", cache: pip, cache-dependency-path: "app/requirements*.txt" }
+      - name: Tesseract (fra, eng) et police pour les documents de test V05
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng fonts-dejavu-core
+          tesseract --version | head -1
       - run: pip install -r app/requirements-dev.txt
       - name: tests d'integration
         id: run
