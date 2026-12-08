@@ -98,6 +98,9 @@ jobs:
           ! docker compose -f compose.yaml -f compose.enterprise.yaml config --images | grep -E ':latest$|^[^:]+$'
       - name: build image passerelle
         run: docker build -t dsig-ai-gateway:ci app
+      - name: scan image (Trivy, HIGH/CRITICAL corrigeables)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0             image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --no-progress dsig-ai-gateway:ci
       - name: smoke conteneur (non-root, read-only, healthz, readyz 503 sans Ollama)
         run: |
           mkdir -p /tmp/keys && python3 -c "import json,hashlib;json.dump({'version':2,'credentials':[{'id':'c','tenant':'ci-tenant','app':'ci-app','scopes':['chat'],'sha256':hashlib.sha256(b'k'*48).hexdigest()}]},open('/tmp/keys/keys.json','w'))"
