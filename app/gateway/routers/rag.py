@@ -81,14 +81,16 @@ async def query(body: RagQuery, request: Request,
         settings = request.app.state.settings
         try:
             async with request.app.state.limiter.slot(principal.credential_id):
-                out = await request.app.state.ollama.chat(
-                    settings.model, rag.build_messages(body.question, hits),
+                model, out = await request.app.state.router.complete(
+                    "rag_answer", rag.build_messages(body.question, hits),
                     min(256, settings.max_tokens_cap))
         except Busy as exc:
             raise HTTPException(429, exc.reason, headers={"Retry-After": str(exc.retry_after)}) from None
         except ModelUnavailable:
             raise HTTPException(503, "model_unavailable") from None
         reservation.tokens = (out.prompt_tokens or 0) + (out.completion_tokens or 0)
+        reservation.meta["prompt_version"] = rag.PROMPT_VERSION
     insufficient = rag.INSUFFICIENT.lower()[:60] in out.text.lower()
     return RagAnswer(answer=out.text, citations=[] if insufficient else rag.cited(out.text, hits),
-                     insufficient_information=insufficient, model=settings.model, request_id=rid)
+                     insufficient_information=insufficient, model=model, request_id=rid,
+                     prompt_version=rag.PROMPT_VERSION)

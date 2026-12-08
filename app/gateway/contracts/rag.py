@@ -30,3 +30,5 @@ class RagAnswer(BaseModel):
     insufficient_information: bool
     model: str | None = None
     request_id: str | None = None
+    # V11 : version du prompt système utilisé (traçabilité des réponses).
+    prompt_version: str | None = None

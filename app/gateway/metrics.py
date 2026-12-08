@@ -31,5 +31,8 @@ class Metrics:
             "dsig_quota_rejections", "Refus de quota", ["tenant", "counter"], registry=r)
         self.breaker_open = Gauge(
             "dsig_model_breaker_open", "1 si le disjoncteur du modèle est ouvert", ["model"], registry=r)
+        self.route_decisions = Counter(
+            "dsig_route_decisions", "Décisions du routeur de modèles",
+            ["task", "model", "reason"], registry=r)
         self.queue_depth = Gauge(
             "dsig_queue_depth", "Travaux par état", ["state"], registry=r)
