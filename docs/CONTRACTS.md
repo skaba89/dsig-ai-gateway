@@ -37,6 +37,7 @@ Source de vérité : `app/gateway/contracts/` (Pydantic) et `docs/openapi.json`
 | POST | `/v1/rag/documents` | `rag:write` | V06 | livré |
 | POST | `/v1/rag/query` | `rag:read` | V06 | livré |
 | GET | `/metrics` | `metrics:read` | V17 (fondation) | livré (Prometheus, étiquettes sans donnée client) |
+| GET | `/v1/models` | `models:read` | V11 | livré (registre, santé moteur, disjoncteurs) |
 | — | ML : jobs `ml_forecast`, `ml_classify`, `ml_anomaly`, `ml_optimize` via `/v1/jobs` | `jobs:write` | V07/V10 | worker ML désactivé par défaut |
 | — | STT/TTS/vision : jobs `stt`, `tts`, `vision` | — | V08/V09 | refusés (400) |
 
@@ -60,3 +61,18 @@ applicatif n'est pas propriétaire des tables et n'a pas `BYPASSRLS`.
 | `quotas` | limites par tenant | période, plafond requêtes/tokens/octets |
 | `usage_events` | consommation | append-only |
 | `audit_log` | journal d'audit | append-only (UPDATE/DELETE révoqués) |
+
+## Routeur de modèles (V11)
+
+- Registre : `app/gateway/router/models.json` (ou `MODELS_FILE`). Un modèle n'est utilisable que s'il
+  est `enabled` **et** listé dans `AI_ALLOWED_MODELS`. Seul le moteur local `ollama` est accepté :
+  un autre moteur fait échouer le démarrage.
+- Choix : modèle par défaut de la tâche (`default_for`), puis sa chaîne `fallback` (locale). Un modèle
+  est écarté s'il est désactivé, disjoncté, non installé ou si `memory_mib` dépasse
+  `MemAvailable − HOST_RESERVE_MIB` (sauf s'il est déjà chargé).
+- Au plus 2 tentatives, jamais deux fois le même modèle. Un modèle **explicitement demandé** n'est
+  jamais remplacé : en cas d'échec, 503 `model_unavailable`.
+- La réponse (`ChatResponse.model`, `RagAnswer.model`) indique le modèle **réellement** utilisé.
+- Aucun modèle utilisable : 503 `no_model_available` + `Retry-After`, raisons par modèle, sans inférence.
+- Disjoncteur : 3 échecs consécutifs → ouvert 30 s → demi-ouvert (un essai) ; métrique `dsig_model_breaker_open`.
+- Prompts versionnés : `RagAnswer.prompt_version` (ex. `rag_answer@1`) ; l'empreinte du texte est épinglée par un test.

@@ -1,0 +1,11 @@
+{
+ "_doc": "Registre V11. memory_mib = estimation initiale (poids + cache KV 2048 + runtime), à remplacer par le pic mesuré par scripts/22-inference-measure.sh. Un modèle n'est utilisable que s'il figure aussi dans AI_ALLOWED_MODELS. Moteur local uniquement.",
+ "models": [
+  {"name": "qwen3:0.6b", "engine": "ollama", "tasks": ["chat", "rag_answer"], "licence": "Apache-2.0",
+   "memory_mib": 1200, "enabled": true, "fallback": null, "default_for": ["chat", "rag_answer"]},
+  {"name": "qwen3:1.7b", "engine": "ollama", "tasks": ["chat", "rag_answer"], "licence": "Apache-2.0",
+   "memory_mib": 2300, "enabled": true, "fallback": "qwen3:0.6b", "default_for": []},
+  {"name": "bge-m3", "engine": "ollama", "tasks": ["embed"], "licence": "MIT",
+   "memory_mib": 1300, "enabled": false, "fallback": null, "default_for": []}
+ ]
+}

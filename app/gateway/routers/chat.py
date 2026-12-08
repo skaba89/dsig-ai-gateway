@@ -20,29 +20,32 @@ async def chat(
 ) -> ChatResponse:
     state = request.app.state
     settings = state.settings
-    model = body.model or settings.model
-    if model not in settings.allowed_models:
+    if body.model is not None and body.model not in settings.allowed_models:
         raise HTTPException(400, "model_not_allowed")
     max_tokens = min(body.max_tokens, settings.max_tokens_cap)
     m = state.metrics
+    label = body.model or "default"
     async with state.quotas.guard(principal, "chat") as reservation:
         started = time.monotonic()
         try:
             async with state.limiter.slot(principal.credential_id):
-                out = await state.ollama.chat(
-                    model, [{"role": "user", "content": body.prompt}], max_tokens
-                )
+                # Le routeur choisit le modèle (tâche, mémoire, disjoncteur) ; un
+                # modèle explicitement demandé n'est jamais substitué.
+                model, out = await state.router.complete(
+                    "chat", [{"role": "user", "content": body.prompt}], max_tokens,
+                    requested=body.model)
         except Rejected as exc:
-            m.inference.labels(model, exc.reason).inc()
+            m.inference.labels(label, exc.reason).inc()
             raise HTTPException(429, exc.reason, headers={"Retry-After": str(exc.retry_after)}) from None
         except ModelUnavailable:
-            m.inference.labels(model, "unavailable").inc()
+            m.inference.labels(label, "unavailable").inc()
             raise HTTPException(503, "model_unavailable") from None
         m.inference.labels(model, "ok").inc()
         m.inference_latency.labels(model).observe(time.monotonic() - started)
         m.tokens.labels(principal.tenant, "prompt").inc(out.prompt_tokens or 0)
         m.tokens.labels(principal.tenant, "completion").inc(out.completion_tokens or 0)
         reservation.tokens = (out.prompt_tokens or 0) + (out.completion_tokens or 0)
+        reservation.meta["model"] = model
     return ChatResponse(
         model=model,
         text=out.text,
