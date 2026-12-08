@@ -18,7 +18,7 @@ from .auth import KeyStore
 from .config import Settings
 from .limiter import InferenceLimiter
 from .llm import OllamaClient
-from .routers import chat, documents, health, jobs
+from .routers import chat, documents, health, jobs, rag
 
 log = logging.getLogger("dsig.gateway")
 
@@ -75,6 +75,18 @@ def create_app(
         from .queue import JobQueue
 
         app.state.queue = JobQueue(redis_client)
+    # V03/V06 : base et embeddings actifs seulement si configures.
+    app.state.db = None
+    app.state.embedder = None
+    if settings.database_url:
+        from .db import make_engine
+
+        app.state.db = make_engine(settings.database_url)
+    if settings.embed_model:
+        from .rag.embed import OllamaEmbedder
+
+        app.state.embedder = OllamaEmbedder(settings.ollama_url, settings.embed_model,
+                                            settings.embed_dimensions, settings.embed_ollama_name)
 
     @app.middleware("http")
     async def envelope(request: Request, call_next):
@@ -136,4 +148,6 @@ def create_app(
     app.include_router(jobs.router)
     app.include_router(documents.router)
     BODY_LIMIT_OVERRIDES[documents.router.prefix] = documents.UPLOAD_BODY_LIMIT
+    app.include_router(rag.router)
+    BODY_LIMIT_OVERRIDES[rag.router.prefix + "/documents"] = documents.UPLOAD_BODY_LIMIT
     return app

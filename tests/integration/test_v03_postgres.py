@@ -75,7 +75,7 @@ def test_migration_roundtrip_is_repeatable(owner):
     alembic("upgrade", "head")
     alembic("upgrade", "head")  # idempotent
     with owner.begin() as c:
-        assert c.execute(text("SELECT count(*) FROM models")).scalar_one() == 4
+        assert c.execute(text("SELECT count(*) FROM models")).scalar_one() == 5  # 0001: 4, 0002: +1 (test)
         assert c.execute(text("SELECT extversion FROM pg_extension WHERE extname='vector'")).scalar_one()
         c.execute(text("ALTER ROLE dsig_app LOGIN PASSWORD 'test-app-pw'"))
 

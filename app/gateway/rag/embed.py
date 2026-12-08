@@ -1,0 +1,65 @@
+"""Vectorisation (V06). Modeles locaux uniquement.
+
+- ``OllamaEmbedder`` : BGE-M3 (MIT, 1024 dim, ~1,2 Go RAM) ou une alternative
+  legere declaree dans la table ``models``. Non qualifie sur le VPS.
+- ``HashingEmbedder`` : double de test deterministe (sac de mots hache). Il
+  prouve le fonctionnement de la chaine, PAS la qualite semantique.
+"""
+from __future__ import annotations
+
+import hashlib
+import math
+import re
+from typing import Protocol
+
+import httpx
+
+
+class Embedder(Protocol):
+    model: str
+    dimensions: int
+
+    def embed(self, texts: list[str]) -> list[list[float]]: ...
+
+
+class OllamaEmbedder:
+    def __init__(self, base_url: str, model: str, dimensions: int, ollama_name: str | None = None,
+                 timeout_s: float = 120, transport: httpx.BaseTransport | None = None) -> None:
+        self.model = model
+        self.dimensions = dimensions
+        self._name = ollama_name or model
+        self._http = httpx.Client(base_url=base_url, timeout=timeout_s, trust_env=False, transport=transport)
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        out: list[list[float]] = []
+        for i in range(0, len(texts), 16):  # lots bornes : RAM du VPS
+            res = self._http.post("/api/embed", json={"model": self._name, "input": texts[i:i + 16]})
+            res.raise_for_status()
+            vecs = res.json()["embeddings"]
+            if any(len(v) != self.dimensions for v in vecs):
+                raise ValueError("unexpected embedding dimensions")
+            out.extend(vecs)
+        return out
+
+
+_WORD = re.compile(r"[a-z0-9àâäçéèêëîïôöùûüÿœæ]+")
+_STOP = frozenset("le la les de des du un une et en a au aux est sont pour par sur dans que qui quel quelle "
+                  "quels quelles ce cette ces il elle on ne pas the of and to is in what".split())
+
+
+class HashingEmbedder:
+    model = "dsig-hash-384"
+    dimensions = 384
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        vecs = []
+        for text in texts:
+            v = [0.0] * self.dimensions
+            for w in _WORD.findall(text.lower()):
+                if w in _STOP or len(w) < 2:
+                    continue
+                h = int.from_bytes(hashlib.blake2b(w.encode(), digest_size=4).digest(), "big")
+                v[h % self.dimensions] += 1.0
+            norm = math.sqrt(sum(x * x for x in v)) or 1.0
+            vecs.append([x / norm for x in v])
+        return vecs
