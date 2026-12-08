@@ -3,7 +3,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app
 # Tesseract (Apache-2.0) + langues fra/eng pour l'OCR V05. Version figee par la
 # distribution de l'image de base ; consignee dans le rapport de qualification.
-RUN apt-get update  && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng  && rm -rf /var/lib/apt/lists/*
+# apt-get upgrade : correctifs de securite Debian (exige par le scan Trivy en CI).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng  && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY gateway ./gateway
@@ -13,4 +14,4 @@ COPY migrations ./migrations
 # of the 0600 secrets file so that root is never needed.
 USER 10001:10001
 EXPOSE 8000
-CMD ["uvicorn","gateway.main:create_app","--factory","--host","0.0.0.0","--port","8000","--no-access-log","--limit-concurrency","8"]
+CMD ["uvicorn","gateway.main:create_app","--factory","--host","0.0.0.0","--port","8000","--no-access-log","--no-server-header","--limit-concurrency","8"]

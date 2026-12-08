@@ -15,7 +15,7 @@ Source de vérité : `app/gateway/contracts/` (Pydantic) et `docs/openapi.json`
 | Sujet | Règle |
 |---|---|
 | Authentification | `Authorization: Bearer <clé>` ; la clé est résolue en `Principal{tenant, app, scopes}` côté serveur. **Le tenant n'est jamais lu dans le corps de requête.** |
-| Scopes | `chat`, `jobs:write`, `jobs:read`, `documents:write`, `documents:read`, `rag:read`, `rag:write`, `ml:run`, `*` (admin) |
+| Scopes | `chat`, `jobs:write`, `jobs:read`, `documents:write`, `documents:read`, `rag:read`, `rag:write`, `*` (admin) |
 | Erreurs | `{"error": {"code", "message", "request_id"}}` ; les données soumises ne sont jamais renvoyées |
 | Traçabilité | en-tête `X-Request-ID` sur toutes les réponses |
 | Limitation | 429 + `Retry-After` ; codes `rate_limited` (par clé) et `busy` (file d'inférence pleine) |
@@ -29,10 +29,16 @@ Source de vérité : `app/gateway/contracts/` (Pydantic) et `docs/openapi.json`
 | GET | `/healthz` | public | fondation | livré |
 | GET | `/readyz` | public | fondation | livré (Ollama + modèle + clés) |
 | POST | `/v1/chat` | `chat` | fondation | livré |
-| POST/GET/DELETE | `/v1/jobs`, `/v1/jobs/{id}` | `jobs:*` | V04 | contrat figé |
-| POST/GET | `/v1/documents`, `/v1/documents/{id}/ocr` | `documents:*` | V05 | contrat figé |
-| POST | `/v1/rag/query` | `rag:read` | V06 | contrat figé |
-| POST | `/v1/ml/{task}` | `ml:run` | V07/V10 | à figer avec V07 |
+| POST | `/v1/jobs` | `jobs:write` | V04 | livré |
+| GET | `/v1/jobs/{id}` | `jobs:read` | V04 | livré |
+| DELETE | `/v1/jobs/{id}` | `jobs:write` | V04 | livré (annulation) |
+| POST | `/v1/documents/extract` | `documents:write` | V05 | livré (synchrone, ≤ 10 Mio) |
+| POST | `/v1/rag/documents` | `rag:write` | V06 | livré |
+| POST | `/v1/rag/query` | `rag:read` | V06 | livré |
+| — | ML : jobs `ml_forecast`, `ml_classify`, `ml_anomaly`, `ml_optimize` via `/v1/jobs` | `jobs:write` | V07/V10 | worker ML désactivé par défaut |
+| — | STT/TTS/vision : jobs `stt`, `tts`, `vision` | — | V08/V09 | refusés (400) |
+
+Il n'existe pas de joker partiel : `jobs:read` et `jobs:write` sont distincts ; seul `*` donne tous les droits.
 
 ## Contrat de données (V03)
 

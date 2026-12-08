@@ -106,6 +106,9 @@ def create_app(
                 return error(413, "body_size", "Missing or too large Content-Length", rid)
         response = await call_next(request)
         response.headers["X-Request-ID"] = rid
+        # Reponses API : jamais mises en cache, jamais reinterpretees par un navigateur.
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Cache-Control"] = "no-store"
         # Audit line: metadata only, never the prompt or document content.
         log.info(
             json.dumps(
