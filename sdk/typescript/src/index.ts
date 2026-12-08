@@ -1,0 +1,231 @@
+/**
+ * Client TypeScript de la DSIG AI Gateway — CÔTÉ SERVEUR UNIQUEMENT.
+ *
+ * La clé d'accès ne doit jamais atteindre un navigateur : ce client refuse de
+ * s'instancier quand `window` existe. Un frontend appelle son propre backend,
+ * qui appelle la passerelle.
+ *
+ * Politique de nouvelle tentative (identique au SDK Python) :
+ * - 429 de débit et 503 : rien n'a été traité ; attente Retry-After (bornée).
+ * - Erreur réseau avant réponse : nouvelle tentative pour les appels idempotents
+ *   seulement (GET, DELETE, travaux avec clé d'idempotence, ingestion RAG).
+ * - 429 `quota_exceeded` et autres 4xx : jamais réessayés.
+ */
+import type {
+  ChatResponse, IngestResult, JobType, JobView, ModelList, OcrResult, RagAnswer, UsageView,
+} from "./types.js";
+
+export type * from "./types.js";
+export const VERSION = "0.5.0";
+export const TERMINAL_JOB_STATUSES = new Set(["succeeded", "failed", "cancelled", "dead_lettered"]);
+
+export class GatewayError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    readonly requestId: string | null = null,
+    readonly retryAfter: number | null = null,
+  ) {
+    super(`${status} ${code}: ${message} (request_id=${requestId})`);
+    this.name = new.target.name;
+  }
+}
+export class AuthenticationError extends GatewayError {}
+export class PermissionDeniedError extends GatewayError {}
+export class QuotaExceededError extends GatewayError {}
+export class RateLimitedError extends GatewayError {}
+export class UnavailableError extends GatewayError {}
+export class InvalidRequestError extends GatewayError {}
+/** Délai dépassé ou réseau indisponible (pas de réponse HTTP). */
+export class TransportError extends Error {
+  constructor(message: string, readonly cause?: unknown) {
+    super(message);
+    this.name = "TransportError";
+  }
+}
+
+export interface ClientOptions {
+  baseUrl: string;
+  apiKey: string;
+  timeoutMs?: number;
+  maxRetries?: number;
+  maxRetryWaitMs?: number;
+  /** Injectable pour les tests ou un proxy d'entreprise. */
+  fetch?: typeof fetch;
+}
+
+interface CallOptions {
+  idempotent: boolean;
+  requestId?: string;
+  json?: unknown;
+  form?: FormData;
+}
+
+function parseRetryAfter(v: string | null): number | null {
+  if (!v) return null;
+  const s = Number(v);
+  if (Number.isFinite(s)) return Math.max(0, s);
+  const t = Date.parse(v);
+  return Number.isNaN(t) ? null : Math.max(0, (t - Date.now()) / 1000);
+}
+
+async function toError(r: Response): Promise<GatewayError> {
+  let err: { code?: string; message?: string; request_id?: string } = {};
+  try {
+    err = ((await r.json()) as { error?: typeof err }).error ?? {};
+  } catch {
+    /* corps non JSON */
+  }
+  const code = err.code ?? "http_error";
+  const args = [r.status, code, err.message ?? "", err.request_id ?? r.headers.get("X-Request-ID"),
+    parseRetryAfter(r.headers.get("Retry-After"))] as const;
+  if (r.status === 401) return new AuthenticationError(...args);
+  if (r.status === 403) return new PermissionDeniedError(...args);
+  if (r.status === 429) return code === "quota_exceeded" ? new QuotaExceededError(...args) : new RateLimitedError(...args);
+  if (r.status === 503) return new UnavailableError(...args);
+  if (r.status >= 400 && r.status < 500) return new InvalidRequestError(...args);
+  return new GatewayError(...args);
+}
+
+const sleep = (ms: number) => new Promise<void>((res) => setTimeout(res, ms));
+
+export class GatewayClient {
+  private readonly baseUrl: string;
+  private readonly apiKey: string;
+  private readonly timeoutMs: number;
+  private readonly maxRetries: number;
+  private readonly maxRetryWaitMs: number;
+  private readonly fetchImpl: typeof fetch;
+
+  constructor(opts: ClientOptions) {
+    if (typeof (globalThis as { window?: unknown }).window !== "undefined") {
+      throw new Error("GatewayClient est réservé au serveur : la clé ne doit jamais atteindre un navigateur");
+    }
+    if (!opts.apiKey || opts.apiKey.length < 32) throw new Error("clé d'accès absente ou invalide");
+    this.baseUrl = opts.baseUrl.replace(/\/+$/, "");
+    this.apiKey = opts.apiKey;
+    this.timeoutMs = opts.timeoutMs ?? 240_000;
+    this.maxRetries = Math.max(0, opts.maxRetries ?? 3);
+    this.maxRetryWaitMs = opts.maxRetryWaitMs ?? 60_000;
+    this.fetchImpl = opts.fetch ?? fetch;
+  }
+
+  static fromEnv(extra: Partial<ClientOptions> = {}): GatewayClient {
+    const baseUrl = process.env.DSIG_GATEWAY_URL;
+    const apiKey = process.env.DSIG_GATEWAY_KEY;
+    if (!baseUrl || !apiKey) throw new Error("DSIG_GATEWAY_URL et DSIG_GATEWAY_KEY requis");
+    return new GatewayClient({ baseUrl, apiKey, ...extra });
+  }
+
+  private wait(attempt: number, hintS: number | null): Promise<void> {
+    return sleep(Math.min(hintS !== null ? hintS * 1000 : 2 ** attempt * 1000, this.maxRetryWaitMs));
+  }
+
+  private async call<T>(method: string, path: string, o: CallOptions): Promise<T> {
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${this.apiKey}`,
+      "User-Agent": `dsig-gateway-typescript/${VERSION}`,
+    };
+    if (o.requestId) headers["X-Request-ID"] = o.requestId;
+    let body: string | FormData | undefined;
+    if (o.json !== undefined) {
+      headers["Content-Type"] = "application/json";
+      body = JSON.stringify(o.json);
+    } else if (o.form) {
+      body = o.form;
+    }
+    for (let attempt = 0; ; attempt++) {
+      const last = attempt >= this.maxRetries;
+      let r: Response;
+      try {
+        r = await this.fetchImpl(this.baseUrl + path, {
+          method, headers, body, signal: AbortSignal.timeout(this.timeoutMs),
+        });
+      } catch (e) {
+        // Sans réponse, on ne sait pas si la passerelle a traité la requête.
+        if (last || !o.idempotent) throw new TransportError(`${method} ${path} : ${String(e)}`, e);
+        await this.wait(attempt, null);
+        continue;
+      }
+      if (r.ok) return (await r.json()) as T;
+      const err = await toError(r);
+      if ((err instanceof RateLimitedError || err instanceof UnavailableError) && !last) {
+        await this.wait(attempt, err.retryAfter);
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  chat(prompt: string, o: { maxTokens?: number; model?: string; requestId?: string } = {}): Promise<ChatResponse> {
+    const json: Record<string, unknown> = { prompt, max_tokens: o.maxTokens ?? 128 };
+    if (o.model) json.model = o.model;
+    return this.call("POST", "/v1/chat", { idempotent: false, requestId: o.requestId, json });
+  }
+
+  models(): Promise<ModelList> {
+    return this.call("GET", "/v1/models", { idempotent: true });
+  }
+
+  usage(): Promise<UsageView> {
+    return this.call("GET", "/v1/usage", { idempotent: true });
+  }
+
+  submitJob(type: JobType, payload: Record<string, unknown>,
+    o: { priority?: number; idempotencyKey?: string; requestId?: string } = {}): Promise<JobView> {
+    // Clé d'idempotence par défaut : une nouvelle tentative ne crée jamais de doublon.
+    const idempotency_key = o.idempotencyKey ?? crypto.randomUUID().replaceAll("-", "");
+    return this.call("POST", "/v1/jobs", {
+      idempotent: true, requestId: o.requestId,
+      json: { type, payload, priority: o.priority ?? 5, idempotency_key },
+    });
+  }
+
+  job(id: string): Promise<JobView> {
+    return this.call("GET", `/v1/jobs/${encodeURIComponent(id)}`, { idempotent: true });
+  }
+
+  cancelJob(id: string): Promise<JobView> {
+    return this.call("DELETE", `/v1/jobs/${encodeURIComponent(id)}`, { idempotent: true });
+  }
+
+  async waitJob(id: string, timeoutMs = 600_000, pollMs = 2_000): Promise<JobView> {
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      const j = await this.job(id);
+      if (TERMINAL_JOB_STATUSES.has(j.status)) return j;
+      if (Date.now() > deadline) throw new Error(`délai dépassé pour le travail ${id}`);
+      await sleep(pollMs);
+      pollMs = Math.min(pollMs * 1.5, 15_000);
+    }
+  }
+
+  extract(filename: string, data: Uint8Array<ArrayBuffer>): Promise<OcrResult> {
+    const form = new FormData();
+    form.append("file", new Blob([data]), filename);
+    return this.call("POST", "/v1/documents/extract", { idempotent: false, form });
+  }
+
+  ragIngest(filename: string, data: Uint8Array<ArrayBuffer>, collection = "default"): Promise<IngestResult> {
+    const form = new FormData();
+    form.append("file", new Blob([data]), filename);
+    form.append("collection", collection);
+    // Idempotent côté passerelle (déduplication par empreinte du contenu).
+    return this.call("POST", "/v1/rag/documents", { idempotent: true, form });
+  }
+
+  ragQuery(question: string, o: { collection?: string; topK?: number; requestId?: string } = {}): Promise<RagAnswer> {
+    return this.call("POST", "/v1/rag/query", {
+      idempotent: false, requestId: o.requestId,
+      json: { question, collection: o.collection ?? "default", top_k: o.topK ?? 4 },
+    });
+  }
+}
+
+/** Opérations couvertes, comparées à docs/openapi.json par le test de contrat. */
+export const OPERATIONS: Record<string, keyof GatewayClient> = {
+  "POST /v1/chat": "chat", "GET /v1/models": "models", "GET /v1/usage": "usage",
+  "POST /v1/jobs": "submitJob", "GET /v1/jobs/{job_id}": "job", "DELETE /v1/jobs/{job_id}": "cancelJob",
+  "POST /v1/documents/extract": "extract", "POST /v1/rag/documents": "ragIngest", "POST /v1/rag/query": "ragQuery",
+};

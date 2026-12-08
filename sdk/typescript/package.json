@@ -1,0 +1,20 @@
+{
+  "name": "@dsig/ai-gateway",
+  "version": "0.5.0",
+  "description": "Client TypeScript de la DSIG AI Gateway — côté serveur uniquement (Node.js >= 20).",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "engines": { "node": ">=20" },
+  "files": ["dist/src"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test dist/test/"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.43",
+    "typescript": "7.0.2"
+  }
+}
