@@ -25,7 +25,10 @@ async def chat(
     max_tokens = min(body.max_tokens, settings.max_tokens_cap)
     m = state.metrics
     label = body.model or "default"
-    async with state.quotas.guard(principal, "chat") as reservation:
+    # Estimation prudente pour la réservation (≈ 3 caractères par token + réponse
+    # maximale) ; corrigée par les tokens réellement consommés à la confirmation.
+    estimate = len(body.prompt) // 3 + 1 + max_tokens
+    async with state.quotas.guard(principal, "chat", estimate_tokens=estimate) as reservation:
         started = time.monotonic()
         try:
             async with state.limiter.slot(principal.credential_id):
@@ -46,6 +49,7 @@ async def chat(
         m.tokens.labels(principal.tenant, "completion").inc(out.completion_tokens or 0)
         reservation.tokens = (out.prompt_tokens or 0) + (out.completion_tokens or 0)
         reservation.meta["model"] = model
+        reservation.meta["request_id"] = request.state.request_id
     return ChatResponse(
         model=model,
         text=out.text,

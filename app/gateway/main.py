@@ -21,8 +21,9 @@ from .limiter import InferenceLimiter
 from .llm import OllamaClient
 from .metrics import Metrics
 from .quota import QuotaExceeded, Unlimited
+from .quotas import QuotaUnavailable
 from .router import DEFAULT_REGISTRY, ModelRouter, NoRoute, host_headroom_mib, load_registry
-from .routers import chat, documents, health, jobs, metrics, models, rag
+from .routers import chat, documents, health, jobs, metrics, models, rag, usage
 
 log = logging.getLogger("dsig.gateway")
 
@@ -94,6 +95,12 @@ def create_app(
         from .queue import JobQueue
 
         app.state.queue = JobQueue(redis_client)
+    if settings.quotas_enabled:
+        if redis_client is None:
+            raise ValueError("QUOTAS_ENABLED exige REDIS_URL (Valkey)")
+        from .quotas import PlanBook, ValkeyQuotas
+
+        app.state.quotas = ValkeyQuotas(redis_client, PlanBook.load(settings.plans_file))
     # V03/V06 : base et embeddings actifs seulement si configures.
     app.state.db = None
     app.state.embedder = None
@@ -168,6 +175,12 @@ def create_app(
                      getattr(request.state, "request_id", None),
                      {"Retry-After": str(exc.retry_after)})
 
+    @app.exception_handler(QuotaUnavailable)
+    async def quota_unavailable(request: Request, exc: QuotaUnavailable):
+        # Fermeture par défaut : sans compteur fiable, pas de consommation.
+        return error(503, "quota_unavailable", "Quota service unavailable",
+                     getattr(request.state, "request_id", None), {"Retry-After": "30"})
+
     @app.exception_handler(NoRoute)
     async def no_route(request: Request, exc: NoRoute):
         # Raisons par modèle (désactivé, disjoncté, mémoire...) : aucune donnée client.
@@ -189,6 +202,7 @@ def create_app(
     app.include_router(health.router)
     app.include_router(metrics.router)
     app.include_router(chat.router)
+    app.include_router(usage.router)
     app.include_router(models.router)
     app.include_router(jobs.router)
     app.include_router(documents.router)
