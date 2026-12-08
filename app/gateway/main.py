@@ -18,7 +18,7 @@ from .auth import KeyStore
 from .config import Settings
 from .limiter import InferenceLimiter
 from .llm import OllamaClient
-from .routers import chat, health, jobs
+from .routers import chat, documents, health, jobs
 
 log = logging.getLogger("dsig.gateway")
 
@@ -134,4 +134,6 @@ def create_app(
     app.include_router(health.router)
     app.include_router(chat.router)
     app.include_router(jobs.router)
+    app.include_router(documents.router)
+    BODY_LIMIT_OVERRIDES[documents.router.prefix] = documents.UPLOAD_BODY_LIMIT
     return app
