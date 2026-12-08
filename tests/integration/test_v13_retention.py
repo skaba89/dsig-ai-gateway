@@ -56,8 +56,10 @@ def db():
 
 
 def count(engine, tid, table):
+    # Filtre explicite : en CI le propriétaire est superutilisateur et la RLS ne le filtre pas.
     with tenant_tx(engine, tid) as c:
-        return c.execute(text(f"SELECT count(*) FROM {table}")).scalar_one()  # noqa: S608 - nom fixe
+        return c.execute(text(f"SELECT count(*) FROM {table} WHERE tenant_id = :t"),  # noqa: S608 - nom fixe
+                         {"t": tid}).scalar_one()
 
 
 def test_application_role_cannot_purge(db):
