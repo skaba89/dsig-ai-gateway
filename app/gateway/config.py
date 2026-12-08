@@ -53,6 +53,10 @@ class Settings:
     expose_openapi: bool = False
     database_url: str | None = None
     redis_url: str | None = None
+    # V06 : modele d'embedding local (vide = RAG desactive).
+    embed_model: str | None = None
+    embed_dimensions: int = 1024
+    embed_ollama_name: str | None = None
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -77,4 +81,7 @@ class Settings:
             expose_openapi=_bool("EXPOSE_OPENAPI", cls.expose_openapi),
             database_url=_secret("DATABASE_URL"),
             redis_url=os.getenv("REDIS_URL") or None,
+            embed_model=os.getenv("EMBED_MODEL") or None,
+            embed_dimensions=_int("EMBED_DIMENSIONS", cls.embed_dimensions),
+            embed_ollama_name=os.getenv("EMBED_OLLAMA_NAME") or None,
         )

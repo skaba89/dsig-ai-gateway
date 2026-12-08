@@ -16,6 +16,27 @@
     "title": "Body_extract_document_v1_documents_extract_post",
     "type": "object"
    },
+   "Body_ingest_document_v1_rag_documents_post": {
+    "properties": {
+     "collection": {
+      "default": "default",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
+      "title": "Collection",
+      "type": "string"
+     },
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "format": "binary",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_ingest_document_v1_rag_documents_post",
+    "type": "object"
+   },
    "ChatRequest": {
     "additionalProperties": false,
     "properties": {
@@ -84,6 +105,46 @@
     "title": "ChatResponse",
     "type": "object"
    },
+   "Citation": {
+    "properties": {
+     "chunk_id": {
+      "title": "Chunk Id",
+      "type": "string"
+     },
+     "document_id": {
+      "title": "Document Id",
+      "type": "string"
+     },
+     "excerpt": {
+      "maxLength": 500,
+      "title": "Excerpt",
+      "type": "string"
+     },
+     "page": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Page"
+     },
+     "score": {
+      "title": "Score",
+      "type": "number"
+     }
+    },
+    "required": [
+     "document_id",
+     "chunk_id",
+     "score",
+     "excerpt"
+    ],
+    "title": "Citation",
+    "type": "object"
+   },
    "HTTPValidationError": {
     "properties": {
      "detail": {
@@ -95,6 +156,29 @@
      }
     },
     "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "IngestResult": {
+    "properties": {
+     "chunks": {
+      "title": "Chunks",
+      "type": "integer"
+     },
+     "created": {
+      "title": "Created",
+      "type": "boolean"
+     },
+     "document_id": {
+      "title": "Document Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "document_id",
+     "chunks",
+     "created"
+    ],
+    "title": "IngestResult",
     "type": "object"
    },
    "JobCreate": {
@@ -343,6 +427,90 @@
      "pages"
     ],
     "title": "OcrResult",
+    "type": "object"
+   },
+   "RagAnswer": {
+    "properties": {
+     "answer": {
+      "title": "Answer",
+      "type": "string"
+     },
+     "citations": {
+      "items": {
+       "$ref": "#/components/schemas/Citation"
+      },
+      "title": "Citations",
+      "type": "array"
+     },
+     "insufficient_information": {
+      "title": "Insufficient Information",
+      "type": "boolean"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "request_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Request Id"
+     }
+    },
+    "required": [
+     "answer",
+     "citations",
+     "insufficient_information"
+    ],
+    "title": "RagAnswer",
+    "type": "object"
+   },
+   "RagQuery": {
+    "additionalProperties": false,
+    "properties": {
+     "collection": {
+      "default": "default",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
+      "title": "Collection",
+      "type": "string"
+     },
+     "min_score": {
+      "default": 0.35,
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Min Score",
+      "type": "number"
+     },
+     "question": {
+      "maxLength": 2000,
+      "minLength": 3,
+      "title": "Question",
+      "type": "string"
+     },
+     "top_k": {
+      "default": 4,
+      "maximum": 10.0,
+      "minimum": 1.0,
+      "title": "Top K",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "question"
+    ],
+    "title": "RagQuery",
     "type": "object"
    },
    "Usage": {
@@ -766,6 +934,124 @@
     "summary": "Get Job",
     "tags": [
      "jobs"
+    ]
+   }
+  },
+  "/v1/rag/documents": {
+   "post": {
+    "operationId": "ingest_document_v1_rag_documents_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_ingest_document_v1_rag_documents_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IngestResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Ingest Document",
+    "tags": [
+     "rag"
+    ]
+   }
+  },
+  "/v1/rag/query": {
+   "post": {
+    "operationId": "query_v1_rag_query_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RagQuery"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RagAnswer"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Query",
+    "tags": [
+     "rag"
     ]
    }
   }
