@@ -37,6 +37,15 @@
     "title": "Body_ingest_document_v1_rag_documents_post",
     "type": "object"
    },
+   "BreakerState": {
+    "enum": [
+     "closed",
+     "open",
+     "half_open"
+    ],
+    "title": "BreakerState",
+    "type": "string"
+   },
    "ChatRequest": {
     "additionalProperties": false,
     "properties": {
@@ -144,6 +153,15 @@
     ],
     "title": "Citation",
     "type": "object"
+   },
+   "EngineState": {
+    "enum": [
+     "up",
+     "down",
+     "unknown"
+    ],
+    "title": "EngineState",
+    "type": "string"
    },
    "HTTPValidationError": {
     "properties": {
@@ -336,6 +354,100 @@
     "title": "JobView",
     "type": "object"
    },
+   "ModelInfo": {
+    "description": "Un modèle déclaré au registre (V11).",
+    "properties": {
+     "breaker": {
+      "$ref": "#/components/schemas/BreakerState",
+      "default": "closed"
+     },
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "engine": {
+      "title": "Engine",
+      "type": "string"
+     },
+     "fallback": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fallback"
+     },
+     "installed": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Installed"
+     },
+     "licence": {
+      "title": "Licence",
+      "type": "string"
+     },
+     "memory_mib": {
+      "minimum": 0.0,
+      "title": "Memory Mib",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "tasks": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Tasks",
+      "type": "array"
+     }
+    },
+    "required": [
+     "name",
+     "engine",
+     "tasks",
+     "licence",
+     "memory_mib",
+     "enabled"
+    ],
+    "title": "ModelInfo",
+    "type": "object"
+   },
+   "ModelList": {
+    "properties": {
+     "default_model": {
+      "title": "Default Model",
+      "type": "string"
+     },
+     "engine_state": {
+      "$ref": "#/components/schemas/EngineState"
+     },
+     "models": {
+      "items": {
+       "$ref": "#/components/schemas/ModelInfo"
+      },
+      "title": "Models",
+      "type": "array"
+     }
+    },
+    "required": [
+     "engine_state",
+     "default_model",
+     "models"
+    ],
+    "title": "ModelList",
+    "type": "object"
+   },
    "OcrPage": {
     "properties": {
      "confidence": {
@@ -456,6 +568,17 @@
        }
       ],
       "title": "Model"
+     },
+     "prompt_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt Version"
      },
      "request_id": {
       "anyOf": [
@@ -976,6 +1099,55 @@
     "summary": "Get Job",
     "tags": [
      "jobs"
+    ]
+   }
+  },
+  "/v1/models": {
+   "get": {
+    "operationId": "list_models_v1_models_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelList"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Models",
+    "tags": [
+     "models"
     ]
    }
   },

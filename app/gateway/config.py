@@ -57,6 +57,10 @@ class Settings:
     embed_model: str | None = None
     embed_dimensions: int = 1024
     embed_ollama_name: str | None = None
+    # V11 : registre des modèles (défaut : fichier embarqué) et réserve hôte
+    # conservée pour les SaaS DSIG avant de charger un modèle.
+    models_file: Path | None = None
+    host_reserve_mib: int = 1024
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -84,4 +88,6 @@ class Settings:
             embed_model=os.getenv("EMBED_MODEL") or None,
             embed_dimensions=_int("EMBED_DIMENSIONS", cls.embed_dimensions),
             embed_ollama_name=os.getenv("EMBED_OLLAMA_NAME") or None,
+            models_file=Path(os.environ["MODELS_FILE"]) if os.getenv("MODELS_FILE") else None,
+            host_reserve_mib=_int("HOST_RESERVE_MIB", cls.host_reserve_mib),
         )

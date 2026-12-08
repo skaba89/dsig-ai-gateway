@@ -21,7 +21,8 @@ from .limiter import InferenceLimiter
 from .llm import OllamaClient
 from .metrics import Metrics
 from .quota import QuotaExceeded, Unlimited
-from .routers import chat, documents, health, jobs, metrics, rag
+from .router import DEFAULT_REGISTRY, ModelRouter, NoRoute, host_headroom_mib, load_registry
+from .routers import chat, documents, health, jobs, metrics, models, rag
 
 log = logging.getLogger("dsig.gateway")
 
@@ -53,6 +54,12 @@ def create_app(
         app.state.ollama = OllamaClient(
             settings.ollama_url, settings.request_timeout_s, settings.num_ctx, ollama_transport
         )
+        app.state.router = ModelRouter(
+            app.state.ollama,
+            load_registry(settings.models_file or DEFAULT_REGISTRY, settings.allowed_models,
+                          settings.model),
+            settings.model, metrics=app.state.metrics, reserve_mib=settings.host_reserve_mib,
+            headroom=app.state.headroom)
         try:
             yield
         finally:
@@ -73,6 +80,8 @@ def create_app(
         settings.min_interval_s, settings.max_waiters, settings.max_wait_s
     )
     app.state.metrics = Metrics()
+    # Sonde mémoire de l'hôte (remplaçable en test).
+    app.state.headroom = host_headroom_mib
     # V12 remplace ce backend quand des plans sont configurés.
     app.state.quotas = Unlimited()
     # V04 : file de travaux active seulement si Valkey est configure.
@@ -159,6 +168,13 @@ def create_app(
                      getattr(request.state, "request_id", None),
                      {"Retry-After": str(exc.retry_after)})
 
+    @app.exception_handler(NoRoute)
+    async def no_route(request: Request, exc: NoRoute):
+        # Raisons par modèle (désactivé, disjoncté, mémoire...) : aucune donnée client.
+        detail = ", ".join(f"{m}={r}" for m, r in exc.reasons.items())
+        return error(503, "no_model_available", f"No model for {exc.task}: {detail}",
+                     getattr(request.state, "request_id", None), {"Retry-After": "30"})
+
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError):
         # Do not echo the submitted input back (it may contain client data).
@@ -173,6 +189,7 @@ def create_app(
     app.include_router(health.router)
     app.include_router(metrics.router)
     app.include_router(chat.router)
+    app.include_router(models.router)
     app.include_router(jobs.router)
     app.include_router(documents.router)
     BODY_LIMIT_OVERRIDES[documents.router.prefix] = documents.UPLOAD_BODY_LIMIT
