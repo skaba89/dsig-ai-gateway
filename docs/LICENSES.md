@@ -29,6 +29,7 @@ indique si la vérification sur le fichier LICENSE amont a été faite.
 | Pillow | MIT-CMU | |
 | psycopg 3 | **LGPL-3.0** | toléré : utilisé comme bibliothèque non modifiée |
 | PyMuPDF | **AGPL-3.0** | **interdit** (remplacé par pypdf) |
+| scipy | BSD-3-Clause | dépendance de scikit-learn/statsmodels ; embarque libgfortran/libquadmath (GPLv3 + **GCC Runtime Library Exception**, usage propriétaire autorisé) ; exclu nommément du contrôle automatique |
 | xgboost | Apache-2.0 | |
 | lightgbm | MIT (champ PyPI vide, licence MIT dans le dépôt amont) | à confirmer |
 | ortools | Apache-2.0 | |

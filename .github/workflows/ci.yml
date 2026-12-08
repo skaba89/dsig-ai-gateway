@@ -49,7 +49,10 @@ jobs:
       - name: vulnerabilites et licences de l'image ML
         run: |
           pip-audit --strict -r ml/requirements.txt
-          pip-licenses --partial-match --fail-on="GNU General Public License;GNU Affero;AGPL;SSPL;Server Side Public;Commons Clause;Non-Commercial;CC-BY-NC"             --ignore-packages pip-licenses prettytable wcwidth
+          pip-licenses --partial-match --fail-on="GNU General Public License;GNU Affero;AGPL;SSPL;Server Side Public;Commons Clause;Non-Commercial;CC-BY-NC"             --ignore-packages pip-licenses prettytable wcwidth scipy
+          # scipy : BSD-3-Clause ; son champ licence inclut le texte des runtimes GCC
+          # embarques (GPLv3 + GCC Runtime Library Exception, compatible usage
+          # proprietaire). Exclusion nominative, justifiee dans docs/LICENSES.md.
       - name: build image ML
         run: docker build -f ml/Dockerfile -t dsig-ai-ml:ci . && docker run --rm dsig-ai-ml:ci python -c "import dsig_ml.handlers"
 
