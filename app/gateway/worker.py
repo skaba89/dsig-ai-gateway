@@ -52,13 +52,16 @@ def mem_available_mib() -> int | None:
 
 class Worker:
     def __init__(self, queue: JobQueue, worker_id: str | None = None, min_mem_mib: int = 768,
-                 idle_sleep_s: float = 1.0, mem_probe: Callable[[], int | None] = mem_available_mib):
+                 idle_sleep_s: float = 1.0, mem_probe: Callable[[], int | None] = mem_available_mib,
+                 types: list[JobType] | None = None):
         self.q = queue
         self.id = worker_id or f"{socket.gethostname()}-{os.getpid()}"
         self.min_mem_mib = min_mem_mib
         self.idle_sleep_s = idle_sleep_s
         self.mem_probe = mem_probe
         self.stopping = threading.Event()
+        # None = tous les types ; l'image ML ne reclame que les types ML_*.
+        self.types = types or list(JobType)
 
     def resources_ok(self) -> bool:
         mib = self.mem_probe()
@@ -69,8 +72,7 @@ class Worker:
         self.q.reap_expired_leases()
         if not self.resources_ok():
             return "paused_low_memory"
-        types = list(JobType)
-        job = self.q.claim(self.id, types)
+        job = self.q.claim(self.id, self.types)
         if job is None:
             return "idle"
         jid, jtype = job["id"], JobType(job["type"])
@@ -83,7 +85,8 @@ class Worker:
             return self.q.heartbeat(self.id, jid) and not self.stopping.is_set()
 
         try:
-            result = handler(job["payload"], still_wanted)
+            # Le tenant vient du job (authentifie), jamais du payload client.
+            result = handler({**job["payload"], "_tenant": job["tenant"]}, still_wanted)
         except PermanentError as exc:
             self.q.fail(self.id, jid, f"permanent: {exc}", permanent=True)
             return "dead_permanent"
@@ -108,8 +111,9 @@ class Worker:
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     url = os.environ["REDIS_URL"]
-    Worker(JobQueue(Redis.from_url(url)),
-           min_mem_mib=int(os.getenv("WORKER_MIN_MEM_MIB", "768"))).run()
+    types = [JobType(t) for t in os.getenv("WORKER_TYPES", "").split(",") if t] or None
+    Worker(JobQueue(Redis.from_url(url)), min_mem_mib=int(os.getenv("WORKER_MIN_MEM_MIB", "768")),
+           types=types).run()
 
 
 if __name__ == "__main__":
