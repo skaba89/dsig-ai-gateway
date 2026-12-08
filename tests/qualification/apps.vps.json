@@ -1,0 +1,35 @@
+{
+  "_comment": "Cibles de non-regression du VPS OVH (Q06). Sondes GET legeres uniquement. URL verifiees le 2026-12-08 (statut 2xx/3xx). Les API sans route de sante publique sont couvertes par l'etat de sante Docker de leurs conteneurs.",
+  "kora-finance": {
+    "compose_projects": ["kora"],
+    "urls": ["https://kora.51-75-248-4.sslip.io/"]
+  },
+  "kora-demo": {
+    "compose_projects": ["kora-demo"],
+    "urls": ["http://127.0.0.1:8500/"]
+  },
+  "gestion-scolaire-pro": {
+    "compose_projects": ["gestion-scolaire-pro"],
+    "urls": ["https://academy-guineenne.org/"]
+  },
+  "minefleet-360": {
+    "compose_projects": ["minefleet"],
+    "urls": ["https://minefleet.51-75-248-4.sslip.io/", "http://127.0.0.1:8200/api/v1/health"]
+  },
+  "coderoute-guinee": {
+    "compose_projects": ["coderoute-prod"],
+    "urls": ["https://coderoute.51-75-248-4.sslip.io/", "https://coderoute.51-75-248-4.sslip.io/health"]
+  },
+  "geovision": {
+    "compose_projects": ["geovision"],
+    "urls": ["https://geovision-infra.fr/", "http://127.0.0.1:8400/"]
+  },
+  "dsig-consulting": {
+    "compose_projects": ["dsig-public", "dsig-rec", "dsig-prod-candidate"],
+    "urls": ["https://dsig-consulting.com/"]
+  },
+  "proxy-caddy": {
+    "compose_projects": ["vps-proxy"],
+    "urls": []
+  }
+}
