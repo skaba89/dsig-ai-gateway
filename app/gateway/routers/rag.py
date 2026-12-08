@@ -1,0 +1,81 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from pydantic import BaseModel
+from sqlalchemy.exc import SQLAlchemyError
+from starlette.concurrency import run_in_threadpool
+
+from .. import rag
+from ..contracts import Principal, RagAnswer, RagQuery
+from ..deps import require_scope
+from ..documents.isolate import ExtractionFailed, extract_isolated
+from ..documents.validate import MAX_BYTES, Rejected
+from ..limiter import Rejected as Busy
+from ..llm import ModelUnavailable
+
+router = APIRouter(prefix="/v1/rag", tags=["rag"])
+
+
+class IngestResult(BaseModel):
+    document_id: str
+    chunks: int
+    created: bool
+
+
+def _ctx(request: Request, principal: Principal):
+    engine = getattr(request.app.state, "db", None)
+    embedder = getattr(request.app.state, "embedder", None)
+    if engine is None or embedder is None:
+        raise HTTPException(503, "rag_unavailable")
+    tid = rag.tenant_uuid(engine, principal.tenant)
+    if tid is None:
+        raise HTTPException(403, "tenant_not_provisioned")
+    return engine, embedder, tid
+
+
+@router.post("/documents", response_model=IngestResult)
+async def ingest_document(request: Request, file: UploadFile = File(...),
+                          collection: str = Form("default", pattern=r"^[a-z0-9][a-z0-9_-]{0,62}$"),
+                          principal: Principal = Depends(require_scope("rag:write"))) -> IngestResult:
+    engine, embedder, tid = _ctx(request, principal)
+    data = await file.read(MAX_BYTES + 1)
+    from .documents import limiter
+
+    try:
+        async with limiter(request).slot(principal.credential_id):
+            result = await run_in_threadpool(extract_isolated, data, file.filename, MAX_BYTES)
+            doc_id, n, created = await run_in_threadpool(
+                rag.ingest, engine, tid, embedder, result, filename=file.filename or "document",
+                data=data, collection=collection)
+    except Busy as exc:
+        raise HTTPException(429, "busy", headers={"Retry-After": str(exc.retry_after)}) from None
+    except Rejected as exc:
+        raise HTTPException(413 if exc.code == "file_too_large" else 422, exc.code) from None
+    except (ExtractionFailed, SQLAlchemyError):
+        raise HTTPException(500, "ingest_failed") from None
+    return IngestResult(document_id=doc_id, chunks=n, created=created)
+
+
+@router.post("/query", response_model=RagAnswer)
+async def query(body: RagQuery, request: Request,
+                principal: Principal = Depends(require_scope("rag:read"))) -> RagAnswer:
+    engine, embedder, tid = _ctx(request, principal)
+    hits = await run_in_threadpool(rag.search, engine, tid, embedder, body.question,
+                                   collection=body.collection, top_k=body.top_k, min_score=body.min_score)
+    rid = request.state.request_id
+    if not hits:
+        # Aucune source pertinente : on ne sollicite pas le modele (pas d'invention).
+        return RagAnswer(answer=rag.INSUFFICIENT, citations=[], insufficient_information=True,
+                         request_id=rid)
+    settings = request.app.state.settings
+    try:
+        async with request.app.state.limiter.slot(principal.credential_id):
+            out = await request.app.state.ollama.chat(settings.model, rag.build_messages(body.question, hits),
+                                                      min(256, settings.max_tokens_cap))
+    except Busy as exc:
+        raise HTTPException(429, exc.reason, headers={"Retry-After": str(exc.retry_after)}) from None
+    except ModelUnavailable:
+        raise HTTPException(503, "model_unavailable") from None
+    insufficient = rag.INSUFFICIENT.lower()[:60] in out.text.lower()
+    return RagAnswer(answer=out.text, citations=[] if insufficient else rag.cited(out.text, hits),
+                     insufficient_information=insufficient, model=settings.model, request_id=rid)

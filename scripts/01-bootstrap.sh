@@ -1,13 +1,35 @@
 #!/usr/bin/env bash
-set -euo pipefail
-cd "$(dirname "$0")/.."
+# Initialisation idempotente. Ne regenere JAMAIS un secret existant.
+. "$(dirname "$0")/lib.sh"
 umask 077
-mkdir -p secrets backups
-python3 - <<'PY'
-import json,secrets,os
-from pathlib import Path
-p=Path('secrets/keys.json')
-if not p.exists():
- with p.open('x') as f: json.dump({x:secrets.token_urlsafe(48) for x in ['kora-finance','guinea-tender-ia','qualification']},f)
-os.chmod(p,0o600)
-PY
+mkdir -p secrets backups state
+if [[ ! -f secrets/keys.json ]]; then
+  python3 scripts/keys.py init
+  log "secrets/keys.json cree (format v2, cles affichees une seule fois ci-dessus)"
+else
+  log "secrets/keys.json existant conserve"
+fi
+chmod 600 secrets/keys.json
+if [[ ! -f .env ]]; then
+  {
+    echo "DSIG_UID=$(id -u)"
+    echo "DSIG_GID=$(id -g)"
+    echo "AI_MODEL=qwen3:0.6b"
+    echo "AI_ALLOWED_MODELS=qwen3:0.6b"
+    echo "GATEWAY_PORT=18080"
+  } > .env
+  log ".env cree"
+else
+  log ".env existant conserve"
+fi
+. ./.env
+owner=$(stat -c %u secrets/keys.json)
+if [[ "$owner" != "$DSIG_UID" ]]; then
+  die "secrets/keys.json appartient a l'UID $owner, la passerelle tourne en $DSIG_UID.
+  Corriger sans regenerer les cles : sudo chown $DSIG_UID:$DSIG_GID secrets/keys.json"
+fi
+if [[ "$PROFILE" == enterprise && ! -f secrets/postgres_owner_password ]]; then
+  python3 -c "import secrets;print(secrets.token_urlsafe(32))" > secrets/postgres_owner_password
+  chmod 600 secrets/postgres_owner_password
+  log "mot de passe PostgreSQL proprietaire genere"
+fi

@@ -1,4 +1,10 @@
 secrets/
 backups/
+state/
 .env
 __pycache__/
+.venv/
+reports/
+*.pyc
+.pytest_cache/
+.ruff_cache/

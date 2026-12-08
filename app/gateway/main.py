@@ -1,0 +1,153 @@
+"""Application factory. Lots plug their routers in via ``include_routers``;
+they do not edit the middleware or error handling defined here."""
+from __future__ import annotations
+
+import json
+import logging
+import time
+import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+import httpx
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from starlette.responses import JSONResponse
+
+from .auth import KeyStore
+from .config import Settings
+from .limiter import InferenceLimiter
+from .llm import OllamaClient
+from .routers import chat, documents, health, jobs, rag
+
+log = logging.getLogger("dsig.gateway")
+
+# Upload routes (V05) declare their own larger limit here.
+BODY_LIMIT_OVERRIDES: dict[str, int] = {}
+
+
+def error(status: int, code: str, message: str, request_id: str | None, headers=None):
+    return JSONResponse(
+        {"error": {"code": code, "message": message, "request_id": request_id}},
+        status_code=status,
+        headers=headers,
+    )
+
+
+def create_app(
+    settings: Settings | None = None,
+    ollama_transport: httpx.AsyncBaseTransport | None = None,
+    redis_client=None,
+) -> FastAPI:
+    settings = settings or Settings.from_env()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        app.state.ollama = OllamaClient(
+            settings.ollama_url, settings.request_timeout_s, settings.num_ctx, ollama_transport
+        )
+        try:
+            yield
+        finally:
+            await app.state.ollama.aclose()
+
+    openapi = "/v1/openapi.json" if settings.expose_openapi else None
+    app = FastAPI(
+        title="DSIG AI Gateway",
+        version="0.4.0-dev",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=openapi,
+        lifespan=lifespan,
+    )
+    app.state.settings = settings
+    app.state.keys = KeyStore(settings.keys_file)
+    app.state.limiter = InferenceLimiter(
+        settings.min_interval_s, settings.max_waiters, settings.max_wait_s
+    )
+    # V04 : file de travaux active seulement si Valkey est configure.
+    app.state.queue = None
+    if redis_client is None and settings.redis_url:
+        from redis import Redis
+
+        redis_client = Redis.from_url(settings.redis_url, socket_timeout=5, socket_connect_timeout=3)
+    if redis_client is not None:
+        from .queue import JobQueue
+
+        app.state.queue = JobQueue(redis_client)
+    # V03/V06 : base et embeddings actifs seulement si configures.
+    app.state.db = None
+    app.state.embedder = None
+    if settings.database_url:
+        from .db import make_engine
+
+        app.state.db = make_engine(settings.database_url)
+    if settings.embed_model:
+        from .rag.embed import OllamaEmbedder
+
+        app.state.embedder = OllamaEmbedder(settings.ollama_url, settings.embed_model,
+                                            settings.embed_dimensions, settings.embed_ollama_name)
+
+    @app.middleware("http")
+    async def envelope(request: Request, call_next):
+        rid = uuid.uuid4().hex
+        request.state.request_id = rid
+        started = time.monotonic()
+        if request.method in {"POST", "PUT", "PATCH"}:
+            limit = next(
+                (v for p, v in BODY_LIMIT_OVERRIDES.items() if request.url.path.startswith(p)),
+                settings.body_limit_bytes,
+            )
+            try:
+                size = int(request.headers.get("content-length", "-1"))
+            except ValueError:
+                size = -1
+            if size < 0 or size > limit:
+                return error(413, "body_size", "Missing or too large Content-Length", rid)
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = rid
+        # Audit line: metadata only, never the prompt or document content.
+        log.info(
+            json.dumps(
+                {
+                    "request_id": rid,
+                    "method": request.method,
+                    "path": request.url.path,
+                    "status": response.status_code,
+                    "tenant": getattr(request.state, "tenant", None),
+                    "ms": int((time.monotonic() - started) * 1000),
+                }
+            )
+        )
+        return response
+
+    @app.exception_handler(HTTPException)
+    async def http_error(request: Request, exc: HTTPException):
+        code = exc.detail if isinstance(exc.detail, str) else "error"
+        return error(
+            exc.status_code,
+            code,
+            code.replace("_", " "),
+            getattr(request.state, "request_id", None),
+            exc.headers,
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError):
+        # Do not echo the submitted input back (it may contain client data).
+        fields = [".".join(str(p) for p in e.get("loc", ())) for e in exc.errors()]
+        return error(
+            422,
+            "validation_error",
+            "Invalid fields: " + ", ".join(fields),
+            getattr(request.state, "request_id", None),
+        )
+
+    app.include_router(health.router)
+    app.include_router(chat.router)
+    app.include_router(jobs.router)
+    app.include_router(documents.router)
+    BODY_LIMIT_OVERRIDES[documents.router.prefix] = documents.UPLOAD_BODY_LIMIT
+    app.include_router(rag.router)
+    BODY_LIMIT_OVERRIDES[rag.router.prefix + "/documents"] = documents.UPLOAD_BODY_LIMIT
+    return app

@@ -1,0 +1,22 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["app", "tests"]
+markers = [
+  "integration: needs real PostgreSQL/Valkey services (CI service containers)",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "S", "UP"]
+ignore = ["S101", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "E501", "B017"]
+"app/migrations/**" = ["E501", "S608"]
+
+[tool.bandit]
+exclude_dirs = ["tests", ".venv"]
