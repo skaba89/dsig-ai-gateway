@@ -3,7 +3,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app
 # Tesseract (Apache-2.0) + langues fra/eng pour l'OCR V05. Version figee par la
 # distribution de l'image de base ; consignee dans le rapport de qualification.
-RUN apt-get update  && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng  && rm -rf /var/lib/apt/lists/*
+# apt-get upgrade : correctifs de securite Debian (exige par le scan Trivy en CI).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng  && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY gateway ./gateway
