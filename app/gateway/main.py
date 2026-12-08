@@ -18,7 +18,7 @@ from .auth import KeyStore
 from .config import Settings
 from .limiter import InferenceLimiter
 from .llm import OllamaClient
-from .routers import chat, health
+from .routers import chat, health, jobs
 
 log = logging.getLogger("dsig.gateway")
 
@@ -37,6 +37,7 @@ def error(status: int, code: str, message: str, request_id: str | None, headers=
 def create_app(
     settings: Settings | None = None,
     ollama_transport: httpx.AsyncBaseTransport | None = None,
+    redis_client=None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
 
@@ -64,6 +65,16 @@ def create_app(
     app.state.limiter = InferenceLimiter(
         settings.min_interval_s, settings.max_waiters, settings.max_wait_s
     )
+    # V04 : file de travaux active seulement si Valkey est configure.
+    app.state.queue = None
+    if redis_client is None and settings.redis_url:
+        from redis import Redis
+
+        redis_client = Redis.from_url(settings.redis_url, socket_timeout=5, socket_connect_timeout=3)
+    if redis_client is not None:
+        from .queue import JobQueue
+
+        app.state.queue = JobQueue(redis_client)
 
     @app.middleware("http")
     async def envelope(request: Request, call_next):
@@ -122,4 +133,5 @@ def create_app(
 
     app.include_router(health.router)
     app.include_router(chat.router)
+    app.include_router(jobs.router)
     return app

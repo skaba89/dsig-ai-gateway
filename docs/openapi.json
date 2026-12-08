@@ -82,6 +82,161 @@
     "title": "HTTPValidationError",
     "type": "object"
    },
+   "JobCreate": {
+    "additionalProperties": false,
+    "properties": {
+     "idempotency_key": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "minLength": 8,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Idempotency Key"
+     },
+     "max_attempts": {
+      "default": 3,
+      "maximum": 10.0,
+      "minimum": 1.0,
+      "title": "Max Attempts",
+      "type": "integer"
+     },
+     "payload": {
+      "additionalProperties": true,
+      "title": "Payload",
+      "type": "object"
+     },
+     "priority": {
+      "default": 5,
+      "maximum": 9.0,
+      "minimum": 0.0,
+      "title": "Priority",
+      "type": "integer"
+     },
+     "ttl_seconds": {
+      "default": 86400,
+      "maximum": 604800.0,
+      "minimum": 60.0,
+      "title": "Ttl Seconds",
+      "type": "integer"
+     },
+     "type": {
+      "$ref": "#/components/schemas/JobType"
+     }
+    },
+    "required": [
+     "type"
+    ],
+    "title": "JobCreate",
+    "type": "object"
+   },
+   "JobStatus": {
+    "enum": [
+     "queued",
+     "running",
+     "succeeded",
+     "failed",
+     "cancelled",
+     "dead_lettered"
+    ],
+    "title": "JobStatus",
+    "type": "string"
+   },
+   "JobType": {
+    "enum": [
+     "ocr",
+     "rag_ingest",
+     "ml_forecast",
+     "ml_classify",
+     "ml_anomaly",
+     "ml_optimize",
+     "stt",
+     "tts",
+     "vision"
+    ],
+    "title": "JobType",
+    "type": "string"
+   },
+   "JobView": {
+    "properties": {
+     "attempts": {
+      "title": "Attempts",
+      "type": "integer"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "max_attempts": {
+      "title": "Max Attempts",
+      "type": "integer"
+     },
+     "priority": {
+      "title": "Priority",
+      "type": "integer"
+     },
+     "result": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Result"
+     },
+     "status": {
+      "$ref": "#/components/schemas/JobStatus"
+     },
+     "tenant": {
+      "title": "Tenant",
+      "type": "string"
+     },
+     "type": {
+      "$ref": "#/components/schemas/JobType"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "tenant",
+     "type",
+     "status",
+     "priority",
+     "attempts",
+     "max_attempts",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "JobView",
+    "type": "object"
+   },
    "Usage": {
     "properties": {
      "completion_tokens": {
@@ -271,6 +426,179 @@
     "summary": "Chat",
     "tags": [
      "chat"
+    ]
+   }
+  },
+  "/v1/jobs": {
+   "post": {
+    "operationId": "create_job_v1_jobs_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/JobCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Job",
+    "tags": [
+     "jobs"
+    ]
+   }
+  },
+  "/v1/jobs/{job_id}": {
+   "delete": {
+    "operationId": "cancel_job_v1_jobs__job_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "job_id",
+      "required": true,
+      "schema": {
+       "title": "Job Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel Job",
+    "tags": [
+     "jobs"
+    ]
+   },
+   "get": {
+    "operationId": "get_job_v1_jobs__job_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "job_id",
+      "required": true,
+      "schema": {
+       "title": "Job Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Job",
+    "tags": [
+     "jobs"
     ]
    }
   }
