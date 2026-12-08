@@ -12,7 +12,8 @@ check "sans cle -> 401" '[[ $(code -H "Content-Type: application/json" -d "{\"pr
 check "cle invalide -> 401" '[[ $(code -H "Authorization: Bearer $bad_token" -H "Content-Type: application/json" -d "{\"prompt\":\"t\"}" $url/v1/chat) == 401 ]]'
 check "corps > limite -> 413" '[[ $(python3 -c "print(\"{\\\"prompt\\\":\\\"\"+\"a\"*40000+\"\\\"}\")" | code -H "Content-Type: application/json" --data-binary @- $url/v1/chat) == 413 ]]'
 check "OpenAPI non expose" '[[ $(code $url/v1/openapi.json) == 404 ]]'
-check "Ollama non publie" '[[ -z "$(compose port ollama 11434 2>/dev/null || true)" ]]'
+# Aucun port de l'hote ne doit mener a Ollama (docker port liste les ports PUBLIES).
+check "Ollama non publie" '[[ -z "$(docker port "$(compose ps -q ollama)" 2>/dev/null)" ]]'
 check "passerelle liee a 127.0.0.1 uniquement" '[[ "$(compose port gateway 8000)" == 127.0.0.1:* ]]'
 check "passerelle non root" '[[ "$(compose exec -T gateway id -u)" != 0 ]]'
 check "keys.json en 0600" '[[ "$(stat -c %a secrets/keys.json)" == 600 ]]'
