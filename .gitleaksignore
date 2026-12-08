@@ -1,0 +1,3 @@
+# Faux positifs revus. Une ligne par empreinte exacte, avec justification.
+# Jeton volontairement invalide "invalide-invalide-..." du test 401 (retire du code au commit suivant).
+df3b9f961bfd33cc8da705db7252b501897ed84b:scripts/05-security.sh:curl-auth-header:7
