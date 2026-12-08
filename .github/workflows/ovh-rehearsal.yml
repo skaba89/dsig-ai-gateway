@@ -1,0 +1,63 @@
+name: ovh-rehearsal
+# Répétition générale de scripts/24-ovh-qualification.sh sur un runner GitHub
+# (4 vCPU, 16 Gio, sans GPU) : Ollama 0.40.21 et qwen3:0.6b RÉELS, mesures
+# mémoire réelles, un faux SaaS tiers pour prouver la non-régression.
+# Ce n'est PAS le VPS OVH : les chiffres de ce job ne qualifient pas OVH.
+on:
+  pull_request:
+    paths: ["scripts/**", "compose*.yaml", "app/**", ".github/workflows/ovh-rehearsal.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ovh-rehearsal-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: hôte du runner (pour situer les mesures)
+        run: nproc; free -m; grep -m1 -o avx2 /proc/cpuinfo || true
+      - name: faux SaaS tiers (autre projet Compose, doit survivre)
+        run: |
+          docker run -d --name saas-demo --label com.docker.compose.project=saas-demo \
+            -p 127.0.0.1:18090:8000 python:3.12-slim python -m http.server 8000
+          mkdir -p config && echo "demo http://127.0.0.1:18090/" > config/saas-endpoints.txt
+          for i in $(seq 1 20); do curl -fsS -o /dev/null http://127.0.0.1:18090/ && break; sleep 1; done
+      - name: étape 1 — lecture seule (aucune installation)
+        run: |
+          bash scripts/24-ovh-qualification.sh
+          test -z "$(docker ps -q --filter label=com.docker.compose.project=dsig-ai-gateway)"
+      - name: clés éphémères du runner
+        run: |
+          mkdir -p secrets && chmod 700 secrets
+          python3 scripts/keys.py init > /tmp/keys.txt
+          key=$(awk '$1=="dsig-qualification"{print $3}' /tmp/keys.txt)
+          echo "::add-mask::$key"
+          echo "QUALIFICATION_KEY=$key" >> "$GITHUB_ENV"
+          rm /tmp/keys.txt
+      - name: étape 2 — installation Ultra-Lite + inférence réelle mesurée
+        env: { CONFIRM_OVH: "yes", RUNS: "1" }
+        run: bash scripts/24-ovh-qualification.sh
+      - name: le SaaS tiers a survécu, aucun volume supprimé
+        if: always()
+        run: |
+          test "$(docker inspect -f '{{.State.Running}} {{.RestartCount}}' saas-demo)" = "true 0"
+          docker volume ls --filter label=com.docker.compose.project=dsig-ai-gateway
+      - name: rapport
+        if: always()
+        run: |
+          for f in state/ovh-qualification-*.json state/inference-*.json state/budget-*.json; do
+            [ -f "$f" ] && { echo "== $f"; cat "$f"; echo; }
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: ovh-rehearsal
+          path: |
+            state/*.json
+            state/inference-*/
+            state/audit-*.txt

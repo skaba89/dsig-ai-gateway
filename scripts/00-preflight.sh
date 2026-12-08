@@ -5,9 +5,12 @@
 . "$(dirname "$0")/lib.sh"
 need docker; need curl; need python3; need awk
 docker compose version >/dev/null || die "docker compose v2 requis"
+# V11 : le seuil mémoire n'est plus une constante (3 Gio etait INFERIEUR aux
+# seules limites des conteneurs IA, 3,5 Gio) mais le budget calculé par
+# scripts/membudget.py : limites des services + surcoût + réserve hôte.
 case "$PROFILE" in
-  ultra-lite) MIN_MEM_GIB=3; MIN_DISK_GIB=10 ;;
-  enterprise) MIN_MEM_GIB=5; MIN_DISK_GIB=20 ;;
+  ultra-lite) MIN_DISK_GIB=10 ;;
+  enterprise) MIN_DISK_GIB=20 ;;
   *) die "PROFILE inconnu : $PROFILE" ;;
 esac
 mem_kib=$(mem_available_kib)
@@ -16,7 +19,8 @@ cpus=$(nproc)
 log "profil=$PROFILE cpu=$cpus mem_dispo=$((mem_kib/1024)) Mio disque_libre=$((disk_kib/1024/1024)) Gio"
 grep -qw avx2 /proc/cpuinfo && log "AVX2 : present" || log "ATTENTION : AVX2 absent, inference tres lente"
 (( cpus >= 4 )) || die "moins de 4 vCPU"
-(( mem_kib >= MIN_MEM_GIB*1024*1024 )) || die "moins de ${MIN_MEM_GIB} Gio de RAM disponible"
+budget=$(bash scripts/20-memory-budget.sh) || die "budget mémoire NO-GO : $budget"
+log "budget mémoire GO : $budget"
 (( disk_kib >= MIN_DISK_GIB*1024*1024 )) || die "moins de ${MIN_DISK_GIB} Gio de disque libre"
 # Le port local doit etre libre ou deja tenu par ce projet.
 if ss -ltn 2>/dev/null | grep -q "127.0.0.1:${GATEWAY_PORT} "; then
