@@ -189,6 +189,12 @@ class JobQueue:
             error=d.get("error") or None,
         )
 
+    def active_jobs(self, tenant: str, limit: int = 100) -> list[JobView]:
+        """Travaux non terminés du tenant (V21). Les terminés ne sont plus indexés."""
+        jids = sorted(m.decode() for m in self.r.smembers(self._active(tenant)))
+        views = [v for jid in jids if (v := self.get(tenant, jid)) is not None]
+        return sorted(views, key=lambda v: v.created_at, reverse=True)[:limit]
+
     # --- transitions ---------------------------------------------------------
     def _move(self, jid: str, expected: str, worker: str, status: str,
               fields: dict[str, Any] | None = None, retry_due_ms: int | None = None) -> str:

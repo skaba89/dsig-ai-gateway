@@ -12,7 +12,8 @@
  * - 429 `quota_exceeded` et autres 4xx : jamais réessayés.
  */
 import type {
-  ChatResponse, IngestResult, JobType, JobView, ModelList, OcrResult, RagAnswer, UsageView,
+  AdminDocumentList, AdminJobList, AuditList, ChatResponse, ConfigView, IngestResult, JobType, JobView,
+  ModelList, OcrResult, OrganizationView, RagAnswer, SecurityView, UsageView,
 } from "./types.js";
 
 export type * from "./types.js";
@@ -172,6 +173,31 @@ export class GatewayClient {
     return this.call("GET", "/v1/usage", { idempotent: true });
   }
 
+  // Administration en lecture (V21, scope admin:read, tenant appelant uniquement).
+  adminOrganization(): Promise<OrganizationView> {
+    return this.call("GET", "/v1/admin/organization", { idempotent: true });
+  }
+
+  adminSecurity(): Promise<SecurityView> {
+    return this.call("GET", "/v1/admin/security", { idempotent: true });
+  }
+
+  adminConfig(): Promise<ConfigView> {
+    return this.call("GET", "/v1/admin/config", { idempotent: true });
+  }
+
+  adminJobs(): Promise<AdminJobList> {
+    return this.call("GET", "/v1/admin/jobs", { idempotent: true });
+  }
+
+  adminDocuments(limit = 50): Promise<AdminDocumentList> {
+    return this.call("GET", `/v1/admin/documents?limit=${Math.trunc(limit)}`, { idempotent: true });
+  }
+
+  adminAudit(limit = 100): Promise<AuditList> {
+    return this.call("GET", `/v1/admin/audit?limit=${Math.trunc(limit)}`, { idempotent: true });
+  }
+
   submitJob(type: JobType, payload: Record<string, unknown>,
     o: { priority?: number; idempotencyKey?: string; requestId?: string } = {}): Promise<JobView> {
     // Clé d'idempotence par défaut : une nouvelle tentative ne crée jamais de doublon.
@@ -228,4 +254,7 @@ export const OPERATIONS: Record<string, keyof GatewayClient> = {
   "POST /v1/chat": "chat", "GET /v1/models": "models", "GET /v1/usage": "usage",
   "POST /v1/jobs": "submitJob", "GET /v1/jobs/{job_id}": "job", "DELETE /v1/jobs/{job_id}": "cancelJob",
   "POST /v1/documents/extract": "extract", "POST /v1/rag/documents": "ragIngest", "POST /v1/rag/query": "ragQuery",
+  "GET /v1/admin/organization": "adminOrganization", "GET /v1/admin/security": "adminSecurity",
+  "GET /v1/admin/config": "adminConfig", "GET /v1/admin/jobs": "adminJobs",
+  "GET /v1/admin/documents": "adminDocuments", "GET /v1/admin/audit": "adminAudit",
 };
