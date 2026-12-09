@@ -87,6 +87,9 @@ class Settings:
     embed_model: str | None = None
     embed_dimensions: int = 1024
     embed_ollama_name: str | None = None
+    # Profil à modèles séquentiels (VPS sans swap, runner CI) : le modèle d'embedding
+    # n'est pas gardé résident et doit être déchargé avant toute génération.
+    sequential_models: bool = False
     # V12 : quotas stricts (exigent Valkey). Désactivés = comportement antérieur.
     quotas_enabled: bool = False
     plans_file: Path | None = None
@@ -126,6 +129,7 @@ class Settings:
             embed_model=os.getenv("EMBED_MODEL") or None,
             embed_dimensions=_int("EMBED_DIMENSIONS", cls.embed_dimensions),
             embed_ollama_name=os.getenv("EMBED_OLLAMA_NAME") or None,
+            sequential_models=_bool("SEQUENTIAL_MODELS", cls.sequential_models),
             quotas_enabled=_bool("QUOTAS_ENABLED", cls.quotas_enabled),
             plans_file=Path(os.environ["PLANS_FILE"]) if os.getenv("PLANS_FILE") else None,
             models_file=Path(os.environ["MODELS_FILE"]) if os.getenv("MODELS_FILE") else None,

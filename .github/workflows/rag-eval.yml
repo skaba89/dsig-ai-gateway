@@ -58,6 +58,9 @@ jobs:
           nohup sh -c 'while true; do docker stats --no-stream --format "{{.MemUsage}}" eval-ollama >> state/ollama-mem.txt; sleep 2; done' >/dev/null 2>&1 &
       - name: évaluation (récupération puis génération)
         run: python -m pytest -v -s -rs -p no:cacheprovider tests/rag_eval
+      - name: résidence des modèles et mémoire hôte après évaluation
+        if: always()
+        run: docker exec eval-ollama ollama ps; free -m
       - name: pic mémoire et OOM
         if: always()
         run: |

@@ -74,6 +74,11 @@ def test_default_registry_is_local_and_licensed():
     assert set(specs) == {"qwen3:0.6b"}
     assert all(s.engine == "ollama" and s.licence for s in shipped.values())
     assert shipped["qwen3:1.7b"].fallback == "qwen3:0.6b"
+    # P0 : le modèle qualifié est le défaut ; 0.6B (NO-GO qualité) n'est qu'un repli.
+    router = ModelRouter(None, shipped, "qwen3:0.6b", headroom=lambda: 8000)
+    assert router.default_for("chat") == router.default_for("rag_answer") == "qwen3:1.7b"
+    only_small = load_registry(DEFAULT_REGISTRY, ("qwen3:0.6b",), "qwen3:0.6b")
+    assert ModelRouter(None, only_small, "qwen3:0.6b").default_for("chat") == "qwen3:0.6b"
     assert not shipped["bge-m3"].enabled
 
 

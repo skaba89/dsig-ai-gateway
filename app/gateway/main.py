@@ -112,7 +112,8 @@ def create_app(
         from .rag.embed import OllamaEmbedder
 
         app.state.embedder = OllamaEmbedder(settings.ollama_url, settings.embed_model,
-                                            settings.embed_dimensions, settings.embed_ollama_name)
+                                            settings.embed_dimensions, settings.embed_ollama_name,
+                                            keep_alive="0" if settings.sequential_models else None)
 
     @app.middleware("http")
     async def envelope(request: Request, call_next):
