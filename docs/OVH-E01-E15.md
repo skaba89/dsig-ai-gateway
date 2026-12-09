@@ -51,8 +51,9 @@ max(3 072 Mio, 10 % RAM). Ultra-Lite avec `OLLAMA_MEM_LIMIT=2g` :
 La réserve de 3 Gio n'est pas abaissée. Deux seuils coexistent :
 le budget calculé (5 760 Mio) et un contrôle conservateur de l'audit
 indépendant (6 Gio = 6 144 Mio). Au repos, le VPS offre 5 900–6 180 Mio :
-**sous le seuil de 6 Gio, le NO-GO mémoire s'applique** tant que DSIG n'a pas
-validé le profil. Pistes sans toucher à la réserve, chacune soumise à validation :
+sous le seuil de 6 Gio. **Décision DSIG (2026-12-09) : le budget calculé de
+5 760 Mio fait foi** pour les fenêtres de mesure ; la réserve de 3 Gio reste
+protégée par le superviseur en place. Pistes sans toucher à la réserve, chacune soumise à validation :
 limite passerelle 512 → 256 Mio (pic mesuré 91 Mio), Valkey 128 Mio pour E10/E11.
 
 ## 4. Garde-fous en place sur le VPS (E14)
@@ -74,15 +75,44 @@ conteneurs V20. Règle du dépôt : **un seul garde-fou permanent**. Réconcilie
 | E01 provenance de l'image | image `dsig-ai-gateway:local` `sha256:a277011c…` construite sur le VPS le 2026-12-09 05:00 depuis `b8dee3c` ; pas de label de révision ; `images.lock` faux (§1) | correctif de script |
 | E02 réconciliation répertoire | constat fait (§4) | validation DSIG |
 | E03 profil Lite | analyse faite (§3) | validation DSIG du seuil |
-| E04 healthz/readyz | readiness réelle PASS | — |
-| E05 authentification | 401/401/413 PASS ; 403 scope manquant à mesurer | fenêtre mémoire |
-| E06 /v1/chat qwen3:0.6b | qwen3:1.7b 21/24 mesuré ; 0.6b non téléchargé dans le volume V20 | fenêtre mémoire + accord téléchargement (~520 Mo disque) |
-| E07 /v1/models | à mesurer | fenêtre mémoire |
+| E04 healthz/readyz | **PASS** (§6) | — |
+| E05 authentification | **PASS** 10/10 (§6) | — |
+| E06 /v1/chat | qwen3:1.7b **PASS** (§6) et 21/24 fonctionnel ; qwen3:0.6b : présent dans le volume (`installed: true`) mais désactivé au registre | décision : activer 0.6b pour E06 |
+| E07 /v1/models | **PASS** (§6) | — |
 | E08 OCR synthétique | à préparer | — |
 | E09 RAG cité et isolé | indisponible en Ultra-Lite ; prouvé en CI (`rag-eval`) | profil dimensionné |
 | E10 quotas et concurrence | indisponible sans Valkey ; prouvé en CI | validation Valkey |
 | E11 travaux asynchrones | indisponible sans Valkey ; prouvé en CI | validation Valkey |
-| E12 métriques et usages | `/metrics` à mesurer ; usages exigent Valkey | fenêtre mémoire |
+| E12 métriques et usages | `/metrics` **PASS** ; `/v1/usage` 404 `quotas_disabled` comme attendu sans Valkey | validation Valkey |
 | E13 sauvegarde et restauration V20 | sauvegarde PASS (non chiffrée) ; restauration à faire | clé publique age |
-| E14 garde-fou et reprise | constat fait (§4) | validation DSIG |
+| E14 garde-fou et reprise | mode dégradé et reprise **PASS** (§6) ; superviseur conservé tel quel (décision DSIG) | — |
+
+## 6. Fenêtre de mesure E (2026-12-09 05:36–05:37 UTC)
+
+Seuil mémoire retenu par DSIG : budget calculé 5 760 Mio (6 021 disponibles au
+départ). Clés de qualification : `chat` seul, et lecture seule
+(`models:read`, `metrics:read`, `usage:read`), fichiers 0600, jamais affichées.
+Services IA arrêtés en fin de fenêtre. Résultats : `state/e-window-20261209T053652Z.json`.
+
+| Contrôle | Résultat |
+|---|---|
+| E04 `/healthz` 200 ; `/readyz` 200, contrôles ollama/modèle/clés ok | PASS |
+| E05 sans clé : 401 + `www-authenticate: Bearer` + `request_id` | PASS* |
+| E05 clé invalide 401 ; clé `chat` sur `/v1/models` et `/metrics` : 403 ; clé lecture sur `/v1/chat` : 403 | PASS (4) |
+| E05 corps 64 Kio > 32 Kio : 413 ; validation 422 sans écho de l'entrée | PASS (2) |
+| E05 `x-request-id` de corrélation repris ; `nosniff` + `no-store` | PASS* (2) |
+| E07 `/v1/models` : moteur up, défaut qwen3:1.7b installé et activé ; qwen3:0.6b installé, désactivé | PASS |
+| E06 `/v1/chat` qwen3:1.7b : « 17 + 25 = 42 », 14,6 s (35 → 19 tokens, modèle froid) | PASS |
+| E06 qwen3:8b demandé : 400 `model_not_allowed`, aucun chargement | PASS |
+| E12 `/metrics` (157 lignes, `dsig_http_requests_total`, `dsig_http_request_seconds`) | PASS |
+| E12 `/v1/usage` : 404 `quotas_disabled` (Ultra-Lite sans Valkey) | PASS (attendu) |
+| E14 Ollama arrêté : `/readyz` 503 `ollama: unreachable` ; `/v1/chat` 503 `model_unavailable`, aucune 500 | PASS (2) |
+| E14 reprise : `/readyz` 200 en **2,0 s** après redémarrage d'Ollama | PASS |
+| Non-régression SaaS (9 URL + conteneurs) avant/après | PASS, aucun écart |
+
+**19/19.** \* Trois contrôles d'en-têtes ont d'abord échoué par un défaut **du script
+de test** (noms d'en-têtes recherchés avec casse, alors qu'uvicorn les émet en
+minuscules) ; vérifiés ensuite par `curl -si` brut sur la passerelle seule :
+`www-authenticate: Bearer`, `x-request-id: qualif-e05-correl-01`,
+`x-content-type-options: nosniff`, `cache-control: no-store`.
 | E15 intégrations | adaptateurs V16 drapeaux désactivés (CI) | choix du pilote |
