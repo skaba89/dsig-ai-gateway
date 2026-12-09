@@ -35,12 +35,14 @@ Un runner GitHub n'est **pas** l'environnement cible : rien ne dépasse 70.
 | Licences commerciales | 65 | **70** | pip et **npm** contrôlés en CI, bloquants (`scripts/check_npm_licences.py`) | validation juridique |
 | V11 Routeur de modèles | — | **70** | 14 tests + routage réel avec Ollama dans la répétition | qualification VPS |
 | V12 Quotas et facturation | — | **70** | réservation atomique Lua contre Valkey réel : 40 appels concurrents, limite 7 → exactement 7 ; remboursements | charge réelle en REC |
-| V14 Cockpit | — | **50** | Playwright navigateur → BFF → passerelle réelle (Ollama et Valkey simulés) ; **13 écrans branchés** sur des sources réelles (API d'administration V21, isolation RLS prouvée sur PostgreSQL réel) ; Documents et Audit « indisponible » en Ultra-Lite | Playwright en profil Enterprise (PostgreSQL réel) + déploiement |
+| V14 Cockpit | — | **70** | Playwright navigateur → BFF → passerelle, **deux profils** : Ultra-Lite, et Enterprise contre **PostgreSQL et Valkey réels** (document ingéré, travail soumis, ligne d'audit et compteurs de quota relus à l'écran, 4/4 sans test ignoré) ; 13 écrans sur sources réelles ; modèle et embedding simulés (mesurés par `rag-eval`) | déploiement sur le VPS |
 | V15 SDK Python / TypeScript | — | **70** | contrat contre l'application réelle ; TS bout en bout ; types générés et vérifiés | publication + adoption par une application |
 | V17 Observabilité | — | **50** | règles et configuration validées (promtool, amtool), tests unitaires d'alertes ; jamais exécutée contre la passerelle en marche | Prometheus réel sur le VPS, envoi Telegram vérifié |
 | V19 Livraison (GHCR, signature, porte) | — | **50** | images, Trivy, SBOM, signature/vérification réelles (registre jetable) ; porte testée ; **aucune publication réelle** | clé DSIG + première version publiée + REC |
 
-## Score global : **62 / 100** (1 110 / 18)
+## Score global : **63 / 100** (1 130 / 18)
+
+Après V22 (2026-12-09) : cockpit 50 → 70 (e2e Enterprise contre PostgreSQL et Valkey réels). Avant : 62 (1 110 / 18).
 
 Après la qualification VPS du 2026-12-09 : socle 70 → 80, inférence 55 → 70
 (qualification **technique** ; aucune qualification métier). Avant : 60.
