@@ -15,6 +15,7 @@ from gateway.workflows import (
     ApprovalStep,
     Condition,
     JobStep,
+    Reviewer,
     RunStatus,
     Source,
     WorkflowBusy,
@@ -25,6 +26,7 @@ from gateway.workflows import (
 )
 from pydantic import ValidationError
 from redis import Redis
+from workflow_fakes import MemoryAudit
 
 REDIS_URL = os.getenv("TEST_REDIS_URL")
 BACKENDS = [pytest.param("fakeredis", id="fakeredis")]
@@ -35,6 +37,9 @@ SCOPE = WorkflowScope(tenant="dsig-ci", app="kora-finance")
 FORECAST = JobType.ML_FORECAST
 ANOMALY = JobType.ML_ANOMALY
 JOB_TYPES = frozenset({FORECAST, ANOMALY})
+REQUESTER = "requester"
+APPROVERS = {name: Reviewer(tenant=SCOPE.tenant, actor=name, roles=frozenset({"workflow-approver"}))
+             for name in ("reviewer", "operator")}
 
 
 class Clock:
@@ -54,7 +59,7 @@ def runtime(request):
     clock = Clock()
     queue = JobQueue(redis, prefix=prefix, lease_ms=2000, backoff_base_ms=1000,
                      clock=lambda: int(clock() * 1000))
-    yield WorkflowEngine(queue, allowed_jobs=JOB_TYPES, clock=clock), queue, clock
+    yield WorkflowEngine(queue, allowed_jobs=JOB_TYPES, clock=clock, audit=MemoryAudit()), queue, clock
     keys = list(redis.scan_iter(match=prefix + "*"))
     if keys:
         redis.delete(*keys)
@@ -65,7 +70,7 @@ def start(engine, steps, *, timeout_s=90, inputs=None):
     definition = WorkflowDefinition(id="review-finance", version=1, steps=steps, timeout_s=timeout_s)
     engine.register(SCOPE, definition)
     return engine.start(SCOPE, definition.id, definition.version, trigger="event", trigger_key="event-01",
-                        inputs=inputs or {})
+                        inputs=inputs or {}, requested_by=REQUESTER)
 
 
 def submit(queue, job_type):
@@ -92,10 +97,14 @@ def test_version_and_event_are_idempotent_and_scoped(runtime):
     run = start(engine, (ApprovalStep(id="review"),), inputs={"b": True, "a": 5})
     engine.register(SCOPE, run.definition)
     replay = engine.start(SCOPE, run.definition.id, 1, trigger="event", trigger_key="event-01",
-                          inputs={"a": 5, "b": True})
+                          inputs={"a": 5, "b": True}, requested_by=REQUESTER)
     assert replay == run
     with pytest.raises(WorkflowConflict, match="different inputs"):
-        engine.start(SCOPE, run.definition.id, 1, trigger="event", trigger_key="event-01", inputs={})
+        engine.start(SCOPE, run.definition.id, 1, trigger="event", trigger_key="event-01", inputs={},
+                     requested_by=REQUESTER)
+    with pytest.raises(WorkflowConflict, match="requester"):
+        engine.start(SCOPE, run.definition.id, 1, trigger="event", trigger_key="event-01",
+                     inputs={"a": 5, "b": True}, requested_by="someone-else")
     with pytest.raises(WorkflowConflict, match="different contents"):
         engine.register(SCOPE, run.definition.model_copy(update={"timeout_s": 10}))
     with pytest.raises(ValueError, match="allowlist"):
@@ -108,7 +117,7 @@ def test_version_and_event_are_idempotent_and_scoped(runtime):
         with pytest.raises(LookupError):
             engine.advance(unauthorized, run.id)
         with pytest.raises(LookupError):
-            engine.review(unauthorized, run.id, "review", actor="operator", approve=True)
+            engine.review(unauthorized, run.id, "review", reviewer=APPROVERS["operator"], approve=True)
 
 
 def test_job_results_feed_next_action_only_after_approval(runtime):
@@ -125,18 +134,18 @@ def test_job_results_feed_next_action_only_after_approval(runtime):
     assert check["payload"] == {"rows": [[20], [30]]}
     assert queue.complete("ml-worker", check["id"], {"valid": True, "series": [20, 30]}) == "ok"
 
-    restarted = WorkflowEngine(queue, allowed_jobs=JOB_TYPES, clock=clock)
+    restarted = WorkflowEngine(queue, allowed_jobs=JOB_TYPES, clock=clock, audit=engine.audit)
     assert restarted.advance(SCOPE, run.id).status is RunStatus.RUNNING
     waiting = restarted.advance(SCOPE, run.id)
     assert waiting.status is RunStatus.WAITING_APPROVAL
     assert restarted.advance(SCOPE, run.id) == waiting
     assert queue.claim("ml-worker", [FORECAST]) is None
     with pytest.raises(WorkflowConflict):
-        restarted.review(SCOPE, run.id, "check", actor="reviewer", approve=True)
-    approved = restarted.review(SCOPE, run.id, "review", actor="reviewer", approve=True)
-    assert restarted.review(SCOPE, run.id, "review", actor="reviewer", approve=True) == approved
+        restarted.review(SCOPE, run.id, "check", reviewer=APPROVERS["reviewer"], approve=True)
+    approved = restarted.review(SCOPE, run.id, "review", reviewer=APPROVERS["reviewer"], approve=True)
+    assert restarted.review(SCOPE, run.id, "review", reviewer=APPROVERS["reviewer"], approve=True) == approved
     with pytest.raises(WorkflowConflict):
-        restarted.review(SCOPE, run.id, "review", actor="reviewer", approve=False)
+        restarted.review(SCOPE, run.id, "review", reviewer=APPROVERS["reviewer"], approve=False)
     assert restarted.advance(SCOPE, run.id).status is RunStatus.WAITING_JOB
     forecast = submit(queue, FORECAST)
     assert forecast["payload"] == {"series": [20, 30]}
@@ -173,15 +182,15 @@ def test_human_gate_blocks_actions_after_rejection_cancel_or_timeout(runtime, re
     ), timeout_s=3)
     engine.advance(SCOPE, run.id)
     if review == "reject":
-        terminal = engine.review(SCOPE, run.id, "review", actor="operator", approve=False)
+        terminal = engine.review(SCOPE, run.id, "review", reviewer=APPROVERS["operator"], approve=False)
         assert terminal.status is RunStatus.REJECTED
-        assert engine.review(SCOPE, run.id, "review", actor="operator", approve=False) == terminal
+        assert engine.review(SCOPE, run.id, "review", reviewer=APPROVERS["operator"], approve=False) == terminal
     elif review == "cancel":
         terminal = engine.cancel(SCOPE, run.id, actor="operator")
         assert terminal.status is RunStatus.CANCELLED
     else:
         clock.advance(3)
-        terminal = engine.review(SCOPE, run.id, "review", actor="operator", approve=True)
+        terminal = engine.review(SCOPE, run.id, "review", reviewer=APPROVERS["operator"], approve=True)
         assert terminal.status is RunStatus.FAILED
         assert any(event.kind == "workflow_timeout" for event in terminal.history)
     assert engine.advance(SCOPE, run.id) == terminal
@@ -203,7 +212,7 @@ def test_interrupted_checkpoint_does_not_resubmit_job(runtime, monkeypatch):
     claim = submit(queue, FORECAST)
     assert queue.complete("ml-worker", claim["id"], {"forecast": [20]}) == "ok"
     assert engine.get(SCOPE, run.id).status is RunStatus.RUNNING
-    restarted = WorkflowEngine(queue, allowed_jobs=JOB_TYPES, clock=clock)
+    restarted = WorkflowEngine(queue, allowed_jobs=JOB_TYPES, clock=clock, audit=engine.audit)
     replay = restarted.advance(SCOPE, run.id)
     assert replay.steps["forecast"].job_id == claim["id"]
     assert queue.claim("ml-worker", [FORECAST]) is None
@@ -259,7 +268,8 @@ def test_run_cancel_and_timeout_leave_a_shared_job_untouched(runtime):
     assert engine.advance(SCOPE, run.id).steps["forecast"].job_id == unrelated.id
     cancelled = engine.cancel(SCOPE, run.id, actor="operator")
     assert cancelled.status is RunStatus.CANCELLED
-    replay = engine.start(SCOPE, run.definition.id, 1, trigger="schedule", trigger_key="interval", inputs={})
+    replay = engine.start(SCOPE, run.definition.id, 1, trigger="schedule", trigger_key="interval", inputs={},
+                          requested_by=REQUESTER)
     engine.advance(SCOPE, replay.id)
     clock.advance(2)
     claim = submit(queue, FORECAST)

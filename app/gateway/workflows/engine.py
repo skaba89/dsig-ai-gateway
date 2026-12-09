@@ -7,19 +7,22 @@ import json
 import time
 from collections.abc import Callable
 from contextlib import suppress
+from dataclasses import replace
 from enum import StrEnum
-from typing import Any
+from typing import Annotated, Any
 
 from pydantic import Field, JsonValue, StrictBool, TypeAdapter
 from redis.exceptions import LockNotOwnedError
 
 from ..contracts import JobCreate, JobStatus, JobType
 from ..queue import JobQueue, QueueFull
+from .audit import AuditEntry, AuditUnavailable, WorkflowAudit
 from .contracts import (
     ApprovalStep,
     Contract,
     Identifier,
     JobStep,
+    Reviewer,
     Source,
     Trigger,
     TriggerKey,
@@ -27,12 +30,14 @@ from .contracts import (
     WorkflowDefinition,
     WorkflowScope,
 )
+from .policy import authorize
 
 IDENTIFIER = TypeAdapter(Identifier)
 TRIGGER = TypeAdapter(Trigger)
 TRIGGER_KEY = TypeAdapter(TriggerKey)
 VERSION = TypeAdapter(Version)
 APPROVAL = TypeAdapter(StrictBool)
+CORRELATION = TypeAdapter(Annotated[str, Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")])
 JSON_OBJECT = TypeAdapter(dict[str, JsonValue])
 MAX_PART_BYTES = 32_768
 RETENTION_S = 7 * 86_400
@@ -74,6 +79,7 @@ class StepState(Contract):
     expires_at: float | None = None
     result: dict[str, JsonValue] = Field(default_factory=dict)
     reviewer: Identifier | None = None
+    on_behalf_of: Identifier | None = None
 
 
 class Event(Contract):
@@ -88,6 +94,7 @@ class Run(Contract):
     definition: WorkflowDefinition
     trigger: Trigger
     inputs: dict[str, JsonValue]
+    requested_by: Identifier
     expires_at: float
     status: RunStatus = RunStatus.RUNNING
     current: Identifier | None = None
@@ -101,6 +108,14 @@ class WorkflowBusy(Exception):
 
 class WorkflowConflict(Exception):
     """A version, idempotency key or approval conflicts with stored state."""
+
+
+class WorkflowForbidden(Exception):
+    """The approval policy refused the decision. The attempt is durably audited."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
 
 
 def _json(value: Any) -> str:
@@ -136,11 +151,13 @@ def _value(run: Run, source: Source) -> Any:
 class WorkflowEngine:
     def __init__(
         self, queue: JobQueue, *, allowed_jobs: frozenset[JobType],
-        clock: Callable[[], float] = time.time,
+        clock: Callable[[], float] = time.time, audit: WorkflowAudit | None = None,
     ) -> None:
         self.queue = queue
         self.allowed_jobs = allowed_jobs
         self.clock = clock
+        # Required for approvals and durable history; without it ``review`` refuses.
+        self.audit = audit
         self.redis = queue.r
         self._save = self.redis.register_script(_SAVE)
 
@@ -164,10 +181,17 @@ class WorkflowEngine:
 
     def start(
         self, scope: WorkflowScope, workflow_id: str, version: int, *,
-        trigger: Trigger, trigger_key: str, inputs: dict[str, JsonValue],
+        trigger: Trigger, trigger_key: str, inputs: dict[str, JsonValue], requested_by: str,
+        correlation_id: str | None = None,
     ) -> Run:
-        """Create a run once per event, schedule occurrence or manual request."""
+        """Create a run once per event, schedule occurrence or manual request.
+
+        ``requested_by`` is the authenticated requester: separation of duties forbids
+        them to approve their own run. With an audit trail, the start is durably
+        recorded first (inputs as SHA-256 only)."""
         version = VERSION.validate_python(version)
+        requested_by = IDENTIFIER.validate_python(requested_by)
+        correlation_id = None if correlation_id is None else CORRELATION.validate_python(correlation_id)
         trigger = TRIGGER.validate_python(trigger)
         trigger_key = TRIGGER_KEY.validate_python(trigger_key)
         raw = self.redis.get(self._definition_key(scope, workflow_id, version))
@@ -177,16 +201,25 @@ class WorkflowEngine:
         inputs = JSON_OBJECT.validate_json(_bounded_json(inputs))
         run_id = _fingerprint([self._namespace(scope), workflow_id, version, trigger, trigger_key])
         run = Run(id=run_id, definition=definition, trigger=trigger, inputs=inputs,
-                  expires_at=self.clock() + definition.timeout_s)
-        self._event(run, "started")
+                  requested_by=requested_by, expires_at=self.clock() + definition.timeout_s)
+        self._event(run, "started", actor=requested_by)
+        if self.audit is not None:
+            stored = self.audit.record(scope.tenant, AuditEntry(
+                action="workflow.started", actor=requested_by, workflow_id=definition.id,
+                workflow_version=definition.version, run_id=run_id, requester=requested_by,
+                transition=RunStatus.RUNNING.value, correlation_id=correlation_id,
+                extra={"trigger": trigger, "inputs_sha256": _fingerprint(inputs)},
+            ))
+            if stored.get("inputs_sha256") != _fingerprint(inputs) or stored.get("requester") != requested_by:
+                raise WorkflowConflict("trigger key already used with different inputs or requester")
         key = self._run_key(scope, run_id)
         if self.redis.set(key, run.model_dump_json(), nx=True, ex=definition.timeout_s + RETENTION_S):
             return run
         stored = self.get(scope, run_id)
         if stored is None:
             raise WorkflowBusy("workflow expired during replay")
-        if _json(stored.inputs) != _json(inputs):
-            raise WorkflowConflict("trigger key already used with different inputs")
+        if _json(stored.inputs) != _json(inputs) or stored.requested_by != requested_by:
+            raise WorkflowConflict("trigger key already used with different inputs or requester")
         return stored
 
     def get(self, scope: WorkflowScope, run_id: str) -> Run | None:
@@ -198,36 +231,100 @@ class WorkflowEngine:
         return self._change(scope, run_id, lambda run: self._advance(scope, run))
 
     def review(
-        self, scope: WorkflowScope, run_id: str, step_id: str, *, actor: str, approve: bool,
+        self, scope: WorkflowScope, run_id: str, step_id: str, *, reviewer: Reviewer, approve: bool,
+        reason: str = "", correlation_id: str | None = None,
     ) -> Run:
-        """Record a decision after the calling server authenticates and authorizes the reviewer."""
+        """Apply the approval policy, record the decision durably, then update the run.
+
+        Order matters: the PostgreSQL audit row is written before the Valkey state.
+        If it cannot be written, ``AuditUnavailable`` is raised and the run is left
+        waiting. A refused attempt raises ``WorkflowForbidden`` after being audited.
+        If a different decision is already durable for this step (for instance after
+        a Valkey loss), that decision is applied and ``WorkflowConflict`` is raised."""
+        if self.audit is None:
+            raise AuditUnavailable("approvals require a durable audit trail")
+        audit = self.audit
         step_id = IDENTIFIER.validate_python(step_id)
-        actor = IDENTIFIER.validate_python(actor)
+        reviewer = Reviewer.model_validate(reviewer)
         approve = APPROVAL.validate_python(approve)
+        correlation_id = None if correlation_id is None else CORRELATION.validate_python(correlation_id)
         desired = StepStatus.SUCCEEDED if approve else StepStatus.REJECTED
+        refused: list[str] = []
+        superseded: list[bool] = []
 
         def transition(run: Run) -> None:
             previous = run.steps.get(step_id)
-            if previous and previous.reviewer == actor and previous.status is desired:
+            if previous and previous.reviewer == reviewer.actor and previous.status is desired:
                 return
             if self._expire(run):
                 return
             if run.status is not RunStatus.WAITING_APPROVAL or run.current != step_id:
                 raise WorkflowConflict("step is not awaiting this decision")
-            run.steps[step_id] = StepState(status=desired, reviewer=actor)
-            self._event(run, "approved" if approve else "rejected", step_id, actor)
-            if approve:
-                run.current, run.status = None, RunStatus.RUNNING
-            else:
-                self._finish(run, RunStatus.REJECTED)
+            step = next(s for s in run.definition.steps if s.id == step_id)
+            if not isinstance(step, ApprovalStep):  # current step in WAITING_APPROVAL is always one
+                raise WorkflowConflict("step is not an approval step")
+            verdict = authorize(step, scope, run.definition.id, run.requested_by, reviewer, self.clock())
+            entry = AuditEntry(
+                action="workflow.decision", actor=reviewer.actor, workflow_id=run.definition.id,
+                workflow_version=run.definition.version, run_id=run.id, requester=run.requested_by,
+                step_id=step_id, approver=reviewer.actor, on_behalf_of=verdict.on_behalf_of,
+                decision="approved" if approve else "rejected", code=verdict.code, reason=reason,
+                transition=(RunStatus.RUNNING if approve else RunStatus.REJECTED).value,
+                correlation_id=correlation_id,
+            )
+            if not verdict.allowed:
+                audit.record(scope.tenant, replace(
+                    entry, action="workflow.approval_denied", decision="denied", on_behalf_of=None,
+                    transition="unchanged", extra={"attempted": "approve" if approve else "reject"},
+                ))
+                refused.append(verdict.code)
+                return
+            stored = audit.record(scope.tenant, entry)
+            if stored.get("approver") != reviewer.actor or stored.get("decision") != entry.decision:
+                superseded.append(True)
+            self._apply_decision(run, step_id, stored)
 
-        return self._change(scope, run_id, transition)
+        run = self._change(scope, run_id, transition)
+        if refused:
+            raise WorkflowForbidden(refused[0])
+        if superseded:
+            raise WorkflowConflict("another decision is already durably recorded for this step")
+        return run
 
-    def cancel(self, scope: WorkflowScope, run_id: str, *, actor: str) -> Run:
+    def _apply_decision(self, run: Run, step_id: str, stored: dict, *, restored: bool = False) -> None:
+        approved = stored["decision"] == "approved"
+        run.steps[step_id] = StepState(
+            status=StepStatus.SUCCEEDED if approved else StepStatus.REJECTED,
+            reviewer=stored["approver"], on_behalf_of=stored.get("on_behalf_of"),
+        )
+        kind = ("approved" if approved else "rejected") + ("_restored" if restored else "")
+        self._event(run, kind, step_id, stored["approver"])
+        if approved:
+            run.current, run.status = None, RunStatus.RUNNING
+        else:
+            self._finish(run, RunStatus.REJECTED)
+
+    def history(self, scope: WorkflowScope, run_id: str) -> list[dict]:
+        """Durable governance history (PostgreSQL), available after Valkey expiry."""
+        if self.audit is None:
+            raise AuditUnavailable("no durable audit trail configured")
+        return self.audit.history(scope.tenant, IDENTIFIER.validate_python(run_id))
+
+    def cancel(
+        self, scope: WorkflowScope, run_id: str, *, actor: str, reason: str = "",
+        correlation_id: str | None = None,
+    ) -> Run:
         actor = IDENTIFIER.validate_python(actor)
+        correlation_id = None if correlation_id is None else CORRELATION.validate_python(correlation_id)
 
         def transition(run: Run) -> None:
             if not self._expire(run) and not run.status.terminal:
+                if self.audit is not None:
+                    self.audit.record(scope.tenant, AuditEntry(
+                        action="workflow.cancelled", actor=actor, workflow_id=run.definition.id,
+                        workflow_version=run.definition.version, run_id=run.id, requester=run.requested_by,
+                        reason=reason, transition=RunStatus.CANCELLED.value, correlation_id=correlation_id,
+                    ))
                 self._event(run, "cancel_requested", run.current, actor)
                 self._finish(run, RunStatus.CANCELLED)
 
@@ -296,6 +393,13 @@ class WorkflowEngine:
                 return
         if isinstance(step, ApprovalStep):
             run.current, run.status = step.id, RunStatus.WAITING_APPROVAL
+            stored = None if self.audit is None else self.audit.find(
+                scope.tenant, "workflow.decision", run.id, step.id)
+            if stored is not None:
+                # The run was recreated after a Valkey loss: the durable decision is
+                # authoritative and is never asked again.
+                self._apply_decision(run, step.id, stored, restored=True)
+                return
             run.steps[step.id] = StepState(status=StepStatus.WAITING)
             self._event(run, "approval_requested", step.id)
             return
