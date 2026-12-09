@@ -220,7 +220,7 @@ class WorkflowEngine:
             cancelled = self.audit.find(scope.tenant, "workflow.cancelled", run_id, "")
             if cancelled is not None:
                 self._event(run, "cancelled_restored", None, cancelled["actor"])
-                run.status = RunStatus.CANCELLED
+                self._finish(run, RunStatus.CANCELLED)
         key = self._run_key(scope, run_id)
         if self.redis.set(key, run.model_dump_json(), nx=True, ex=definition.timeout_s + RETENTION_S):
             return run
@@ -260,6 +260,7 @@ class WorkflowEngine:
         desired = StepStatus.SUCCEEDED if approve else StepStatus.REJECTED
         refused: list[str] = []
         superseded: list[bool] = []
+        cancelled_meanwhile: list[bool] = []
 
         def transition(run: Run) -> None:
             previous = run.steps.get(step_id)
@@ -270,7 +271,7 @@ class WorkflowEngine:
             if run.status is not RunStatus.WAITING_APPROVAL or run.current != step_id:
                 raise WorkflowConflict("step is not awaiting this decision")
             if self._restore_cancellation(scope, run):
-                superseded.append(True)
+                cancelled_meanwhile.append(True)
                 return
             step = next(s for s in run.definition.steps if s.id == step_id)
             if not isinstance(step, ApprovalStep):  # current step in WAITING_APPROVAL is always one
@@ -299,6 +300,8 @@ class WorkflowEngine:
         run = self._change(scope, run_id, transition)
         if refused:
             raise WorkflowForbidden(refused[0])
+        if cancelled_meanwhile:
+            raise WorkflowConflict("run is durably cancelled; no decision can be recorded")
         if superseded:
             raise WorkflowConflict("another decision is already durably recorded for this step")
         return run

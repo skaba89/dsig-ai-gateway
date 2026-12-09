@@ -37,9 +37,11 @@ BEGIN
   -- positionnée (localement) par audit_retention_purge. UPDATE toujours refusé.
   -- Le paramètre de session peut être posé par n'importe qui : il n'ouvre rien seul,
   -- car seul le propriétaire a le droit DELETE (dsig_app : SELECT, INSERT).
-  IF TG_OP = 'DELETE' AND d ~ '^[0-9]{{1,6}}$' AND d::int >= {MIN_DAYS}
-     AND OLD.occurred_at < now() - make_interval(days => d::int) THEN
-    RETURN OLD;
+  IF TG_OP = 'DELETE' AND d ~ '^[0-9]{{1,6}}$' AND d::int >= {MIN_DAYS} THEN
+    -- OLD n'est lu que pour une suppression ligne à ligne (jamais pour TRUNCATE).
+    IF OLD.occurred_at < now() - make_interval(days => d::int) THEN
+      RETURN OLD;
+    END IF;
   END IF;
   RAISE EXCEPTION 'audit_log is append-only';
 END $$"""

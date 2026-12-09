@@ -274,7 +274,8 @@ def test_durably_cancelled_run_is_reborn_cancelled_after_valkey_loss(env):
     engine.cancel(SCOPE, run.id, actor="superviseur")
     redis.delete(engine._run_key(SCOPE, run.id))
     reborn = _replay(engine)
-    assert reborn.status is RunStatus.CANCELLED and reborn.history[-1].kind == "cancelled_restored"
+    assert reborn.status is RunStatus.CANCELLED
+    assert [e.kind for e in reborn.history][-2:] == ["cancelled_restored", "cancelled"]
     assert engine.advance(SCOPE, run.id).status is RunStatus.CANCELLED
     with pytest.raises(WorkflowConflict):  # aucune approbation possible sur une exécution annulée
         engine.review(SCOPE, run.id, "validation", reviewer=person("valideur", ROLE), approve=True)
@@ -296,7 +297,7 @@ def test_cancellation_interrupted_before_valkey_write_blocks_approval(env, monke
     monkeypatch.setattr(engine, "_save", save)
     assert engine.get(SCOPE, run.id).status is RunStatus.WAITING_APPROVAL
     # Une approbation tentée avant le prochain cycle ne passe pas : l'annulation durable gagne.
-    with pytest.raises(WorkflowConflict):
+    with pytest.raises(WorkflowConflict, match="durably cancelled"):
         engine.review(SCOPE, run.id, "validation", reviewer=person("valideur", ROLE), approve=True)
     assert engine.get(SCOPE, run.id).status is RunStatus.CANCELLED
     assert engine.audit.find(SCOPE.tenant, "workflow.decision", run.id, "validation") is None
