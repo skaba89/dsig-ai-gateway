@@ -102,6 +102,8 @@ jobs:
           # GPL/AGPL/SSPL et licences non commerciales interdites ; LGPL tolere (liaison dynamique).
           pip-licenses --partial-match --fail-on="GNU General Public License;GNU Affero;AGPL;SSPL;Server Side Public;Commons Clause;Non-Commercial;CC-BY-NC" \
             --ignore-packages pip-licenses prettytable wcwidth
+      - name: licences npm (cockpit + SDK TypeScript, depuis les lockfiles)
+        run: python scripts/check_npm_licences.py cockpit/package-lock.json sdk/typescript/package-lock.json
       - name: secrets (gitleaks)
         run: |
           docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner -v
