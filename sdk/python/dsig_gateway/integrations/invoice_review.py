@@ -12,7 +12,13 @@ from decimal import Decimal, localcontext
 from ..types import OcrResult
 
 _MINOR_UNITS = {"GNF": 0, "XOF": 0, "EUR": 2, "USD": 2}
-_CURRENCY = re.compile(r"\b(?:GNF|XOF|EUR|USD)\b", re.IGNORECASE)
+_CURRENCY = re.compile(r"\b(?:GNF|FG|XOF|EUR|USD)\b", re.IGNORECASE)
+# « FG » (franc guinéen) est l'abréviation usuelle de GNF sur les factures locales.
+_CURRENCY_ALIASES = {"FG": "GNF"}
+# « TVA 18 % », « TVA (18%) » : le taux fait partie du libellé, pas de la valeur.
+_RATE = re.compile(r"\s*\(?\s*\d{1,2}(?:[.,]\d{1,2})?\s*%\s*\)?")
+# « Facture N° FA-1 » sans deux-points.
+_REFERENCE_LINE = re.compile(r"^facture\s+n\s?[°oº]\.?\s*([A-Za-z0-9][A-Za-z0-9/_.-]*)$", re.IGNORECASE)
 _NUMBER = re.compile(r"[0-9][0-9., ]{0,26}")
 _DATE = re.compile(r"([0-9]{2})/([0-9]{2})/([0-9]{4})")
 _ALIASES = {
@@ -23,7 +29,8 @@ _ALIASES = {
     "devise": "currency", "currency": "currency",
     "total ttc": "total", "net a payer": "total", "amount due": "total",
     "total ht": "net", "sous-total": "net", "subtotal": "net",
-    "total tva": "tax", "montant tva": "tax", "tax amount": "tax",
+    "total tva": "tax", "montant tva": "tax", "tax amount": "tax", "tva": "tax",
+    "date": "issued_on",
     "objet": "description", "designation": "description", "description": "description",
 }
 
@@ -143,6 +150,8 @@ def _amount(raw: str, currency: str) -> Decimal:
     if not _NUMBER.fullmatch(value):
         raise ValueError("montant invalide")
     minor_units = _MINOR_UNITS[currency]
+    if minor_units == 0 and re.search(r"[.,]0{1,2}$", value):
+        value = value[:-3] if value[-3] in ".," else value[:-2]  # « 1 475 000,00 GNF »
     punctuation = max(value.rfind("."), value.rfind(","))
     if minor_units and punctuation >= 0:
         tail = value[punctuation + 1:]
@@ -163,7 +172,9 @@ def extract_invoice(result: OcrResult, data: bytes) -> InvoiceDraft:
     for page in result["pages"]:
         for line in page["text"].splitlines():
             label, _, value = line.partition(":")
-            field = _ALIASES.get(_label(label))
+            field = _ALIASES.get(_RATE.sub("", _label(label)).strip())
+            if field is None and (ref := _REFERENCE_LINE.match(line.strip())):
+                field, value = "reference", ref.group(1)
             if field and value.strip():
                 raw.setdefault(field, []).append(value.strip())
                 evidence.append(InvoiceEvidence(field, page["number"], line.strip()))
@@ -188,6 +199,7 @@ def extract_invoice(result: OcrResult, data: bytes) -> InvoiceDraft:
     for field in ("total", "net", "tax"):
         for value in raw.get(field, ()):
             currencies.extend(c.upper() for c in _CURRENCY.findall(value))
+    currencies = [_CURRENCY_ALIASES.get(c, c) for c in currencies]
     currency = select("currency", currencies)
     total = net = tax = None
     if currency not in _MINOR_UNITS:
