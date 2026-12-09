@@ -12,7 +12,7 @@
  * - 429 `quota_exceeded` et autres 4xx : jamais réessayés.
  */
 import type {
-  AdminDocumentList, AdminJobList, AuditList, ChatResponse, ConfigView, DeleteResult, IngestResult, JobType, JobView,
+  AdminDocumentList, AdminJobList, AuditList, ChatResponse, ConfigView, DeleteResult, DocumentAnalysis, IngestResult, JobType, JobView,
   ModelList, OcrResult, OrganizationView, RagAnswer, SecurityView, UsageView,
 } from "./types.js";
 
@@ -182,8 +182,9 @@ export class GatewayClient {
           });
           return r.ok ? { ok: true, value: (await r.json()) as T } : { ok: false, error: await toError(r) };
         };
+        // Une réponse reçue avant l'expiration est toujours rendue, même si
+        // l'échéance tombe juste après : la passerelle l'a traitée et facturée.
         result = await Promise.race([request(), expired]);
-        remaining(deadline, operation);
       } catch (e) {
         if (e instanceof DeadlineExceededError || e instanceof SyntaxError) throw e;
         remaining(deadline, operation);
@@ -282,6 +283,13 @@ export class GatewayClient {
     return this.call("POST", "/v1/documents/extract", { idempotent: false, form });
   }
 
+  /** V23 : type et champs PROPOSÉS (règles déterministes) ; à valider par un humain. */
+  analyze(filename: string, data: Uint8Array<ArrayBuffer>): Promise<DocumentAnalysis> {
+    const form = new FormData();
+    form.append("file", new Blob([data]), filename);
+    return this.call("POST", "/v1/documents/analyze", { idempotent: false, form });
+  }
+
   ragIngest(filename: string, data: Uint8Array<ArrayBuffer>, collection = "default"): Promise<IngestResult> {
     const form = new FormData();
     form.append("file", new Blob([data]), filename);
@@ -309,7 +317,7 @@ export class GatewayClient {
 export const OPERATIONS: Record<string, keyof GatewayClient> = {
   "POST /v1/chat": "chat", "GET /v1/models": "models", "GET /v1/usage": "usage",
   "POST /v1/jobs": "submitJob", "GET /v1/jobs/{job_id}": "job", "DELETE /v1/jobs/{job_id}": "cancelJob",
-  "POST /v1/documents/extract": "extract", "POST /v1/rag/documents": "ragIngest", "POST /v1/rag/query": "ragQuery", "DELETE /v1/rag/documents/{document_id}": "ragDelete",
+  "POST /v1/documents/extract": "extract", "POST /v1/documents/analyze": "analyze", "POST /v1/rag/documents": "ragIngest", "POST /v1/rag/query": "ragQuery", "DELETE /v1/rag/documents/{document_id}": "ragDelete",
   "GET /v1/admin/organization": "adminOrganization", "GET /v1/admin/security": "adminSecurity",
   "GET /v1/admin/config": "adminConfig", "GET /v1/admin/jobs": "adminJobs",
   "GET /v1/admin/documents": "adminDocuments", "GET /v1/admin/audit": "adminAudit",

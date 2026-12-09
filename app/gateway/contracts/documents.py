@@ -43,3 +43,48 @@ class OcrResult(BaseModel):
     @property
     def text(self) -> str:
         return "\n\n".join(p.text for p in self.pages)
+
+
+# --- V23 : intelligence documentaire deterministe -------------------------------
+# Tout ce qui suit est une PROPOSITION a valider par un humain : la passerelle ne
+# decide de rien, elle extrait et signale ce qui merite une verification.
+
+DocumentKind = Literal[
+    "facture", "devis", "bon_de_commande", "dao", "contrat", "releve_bancaire", "autre"
+]
+FieldName = Literal[
+    "numero", "date_document", "date_echeance", "date_limite_depot",
+    "montant_ht", "tva", "montant_ttc", "devise", "nif", "rccm",
+]
+
+
+class ExtractedField(BaseModel):
+    name: FieldName
+    # Valeur normalisee : date ISO (AAAA-MM-JJ), montant en chaine decimale
+    # ("1475000", "12.50"), code devise ISO 4217, ou texte tel que lu.
+    value: str
+    # Confiance de la REGLE (pas d'un modele) : 90 etiquette specifique sur la
+    # ligne ; 70 etiquette generique ou valeur sur la ligne suivante ; 50 deduite.
+    confidence: int = Field(ge=0, le=100)
+    page: int = Field(ge=1)
+    # Ligne source (tronquee) pour la verification humaine.
+    evidence: str
+
+
+class AnalysisCheck(BaseModel):
+    name: Literal["totaux_coherents", "taux_tva", "echeance_apres_document"]
+    ok: bool
+    detail: str
+
+
+class DocumentAnalysis(BaseModel):
+    kind: DocumentKind
+    kind_confidence: int = Field(ge=0, le=100)
+    # Mots-cles normalises ayant determine le type (explicabilite).
+    signals: list[str] = []
+    fields: list[ExtractedField] = []
+    checks: list[AnalysisCheck] = []
+    # Vide = rien a signaler ; sinon la proposition doit etre relue. Les tableaux
+    # sont dans extraction.pages[].tables (V23, extraction structuree).
+    review_reasons: list[str] = []
+    extraction: OcrResult

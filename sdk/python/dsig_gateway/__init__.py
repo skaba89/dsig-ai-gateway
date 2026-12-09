@@ -34,6 +34,7 @@ from .types import (
     ChatResponse,
     ConfigView,
     DeleteResult,
+    DocumentAnalysis,
     IngestResult,
     JobType,
     JobView,
@@ -208,16 +209,15 @@ class GatewayClient:
                     raise
                 self._retry_wait(attempt, None, deadline, operation)
                 continue
-            _remaining(deadline, operation)
+            # Une réponse reçue n'est jamais remplacée par DeadlineExceededError :
+            # la passerelle a traité (et facturé) la requête ; masquer ce résultat
+            # pousserait l'application à rappeler une opération non idempotente.
             if r.status_code < 400:
-                data = r.json()
-                _remaining(deadline, operation)
-                return data
+                return r.json()
             err = _error(r)
             if isinstance(err, (RateLimitedError, UnavailableError)) and not last:
                 self._retry_wait(attempt, err.retry_after, deadline, operation)
                 continue
-            _remaining(deadline, operation)
             raise err
         raise AssertionError("unreachable")
 
@@ -274,7 +274,8 @@ class GatewayClient:
         return cast(JobView, self._request("GET", path, idempotent=True, deadline=deadline))
 
     def cancel_job(self, job_id: str) -> JobView:
-        return cast(JobView, self._request("DELETE", f"/v1/jobs/{job_id}", idempotent=True))
+        path = f"/v1/jobs/{quote(job_id, safe='')}"
+        return cast(JobView, self._request("DELETE", path, idempotent=True))
 
     def wait_job(self, job_id: str, timeout_s: float = 600, poll_s: float = 2) -> JobView:
         _validate_timeout(timeout_s)
@@ -291,6 +292,11 @@ class GatewayClient:
     def extract(self, filename: str, data: bytes) -> OcrResult:
         return cast(OcrResult, self._request("POST", "/v1/documents/extract", idempotent=False,
                                              files={"file": (filename, data)}))
+
+    def analyze(self, filename: str, data: bytes) -> DocumentAnalysis:
+        """V23 : type et champs PROPOSÉS (règles déterministes) ; à valider par un humain."""
+        return cast(DocumentAnalysis, self._request("POST", "/v1/documents/analyze", idempotent=False,
+                                                    files={"file": (filename, data)}))
 
     def rag_ingest(self, filename: str, data: bytes, collection: str = "default") -> IngestResult:
         # Idempotent côté passerelle (déduplication par empreinte du contenu).

@@ -1,4 +1,4 @@
-"""POST /v1/documents/extract : extraction synchrone, bornee, isolee.
+"""POST /v1/documents/extract et /analyze : extraction synchrone, bornee, isolee.
 
 Une seule extraction a la fois sur le VPS (CPU partage) ; au-dela de la file
 courte, 429. Le contenu du document n'est jamais journalise.
@@ -8,8 +8,9 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from starlette.concurrency import run_in_threadpool
 
-from ..contracts import OcrResult, Principal
+from ..contracts import DocumentAnalysis, OcrResult, Principal
 from ..deps import require_scope
+from ..documents.intelligence import analyze
 from ..documents.isolate import ExtractionFailed, extract_isolated
 from ..documents.validate import MAX_BYTES, Rejected
 from ..limiter import InferenceLimiter
@@ -27,12 +28,7 @@ def limiter(request: Request) -> InferenceLimiter:
     return lim
 
 
-@router.post("/extract", response_model=OcrResult)
-async def extract_document(
-    request: Request,
-    file: UploadFile = File(...),
-    principal: Principal = Depends(require_scope("documents:write")),
-) -> OcrResult:
+async def _extract(request: Request, file: UploadFile, principal: Principal) -> OcrResult:
     data = await file.read(MAX_BYTES + 1)
     plan_max = request.app.state.quotas.max_document_bytes(principal)
     if plan_max is not None and len(data) > plan_max:
@@ -50,3 +46,24 @@ async def extract_document(
             raise HTTPException(500, "extraction_failed") from None
         reservation.meta["pages"] = str(len(result.pages))
     return result
+
+
+@router.post("/extract", response_model=OcrResult)
+async def extract_document(
+    request: Request,
+    file: UploadFile = File(...),
+    principal: Principal = Depends(require_scope("documents:write")),
+) -> OcrResult:
+    return await _extract(request, file, principal)
+
+
+@router.post("/analyze", response_model=DocumentAnalysis)
+async def analyze_document(
+    request: Request,
+    file: UploadFile = File(...),
+    principal: Principal = Depends(require_scope("documents:write")),
+) -> DocumentAnalysis:
+    """V23 : extraction (V05) puis proposition deterministe de type, champs et
+    tableaux. Une seule unite de quota « document » ; aucune inference de modele."""
+    result = await _extract(request, file, principal)
+    return await run_in_threadpool(analyze, result)

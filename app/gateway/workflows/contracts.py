@@ -5,7 +5,7 @@ from __future__ import annotations
 from graphlib import CycleError, TopologicalSorter
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, StrictBool, model_validator
 
 from ..contracts import JobType
 
@@ -54,7 +54,51 @@ class JobStep(Step):
 
 
 class ApprovalStep(Step):
+    """Human gate. The policy is part of the immutable, versioned definition."""
+
     kind: Literal["approval"] = "approval"
+    # RBAC: the reviewer (or the delegator, for a delegated decision) must hold this role.
+    required_role: Identifier = "workflow-approver"
+    # Separation of duties: the requester never approves their own run unless the
+    # definition explicitly allows it (and every such decision is still audited).
+    allow_self_approval: StrictBool = False
+    allow_delegation: StrictBool = True
+
+
+class Delegation(Contract):
+    """A time-bounded delegation verified and supplied by the calling server."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    delegator: Identifier
+    delegate: Identifier
+    roles: frozenset[Identifier] = Field(min_length=1, max_length=16)
+    workflow_id: Identifier | None = None  # None: every workflow of the scope.
+    not_before: float
+    not_after: float
+
+    @model_validator(mode="after")
+    def validate_window(self) -> Self:
+        if self.delegator == self.delegate:
+            raise ValueError("a delegation needs two distinct people")
+        if self.not_after <= self.not_before:
+            raise ValueError("empty delegation window")
+        return self
+
+
+class Reviewer(Contract):
+    """Identity of the person deciding, as authenticated by the calling server.
+
+    ``roles`` are the reviewer's own roles in ``tenant``. For a delegated decision,
+    ``delegator_roles`` are the roles the server verified for the delegator."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    tenant: Identifier
+    actor: Identifier
+    roles: frozenset[Identifier] = Field(default=frozenset(), max_length=32)
+    delegation: Delegation | None = None
+    delegator_roles: frozenset[Identifier] = Field(default=frozenset(), max_length=32)
 
 
 class WorkflowDefinition(Contract):
