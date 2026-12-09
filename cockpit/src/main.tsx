@@ -133,13 +133,76 @@ function Playground() {
   </>;
 }
 
+type Cred = { id: string; app: string; scopes: string[]; expires_at: string | null; status: string };
+type Org = { tenant: string; applications: string[]; credentials: Cred[] };
+type Sec = { tenant: string; checks: { id: string; ok: boolean; detail: string }[] };
+type AdminJobs = { tenant: string; scope: string; jobs: { id: string; type: string; status: string; priority: number;
+  attempts: number; created_at: string; updated_at: string }[] };
+type Docs = { tenant: string; documents: { id: string; collection: string; filename: string; mime_type: string;
+  size_bytes: number; status: string; created_at: string }[] };
+type Audit = { tenant: string; entries: { id: number; actor: string; action: string; target: string | null;
+  request_id: string | null; occurred_at: string }[] };
+type Config = Record<string, string | number | boolean | string[]>;
+const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("fr-FR") : "—");
+
+function Organizations() {
+  return <>
+    <p className="note">Tenant de la clé du cockpit uniquement (l'API ne permet pas d'en désigner un autre). Gestion : scripts/keys.py.</p>
+    <View load={useApi<Org>("/api/organizations")}>{(d) => (
+      <>
+        <div className="kpis"><Kpi label="Tenant" value={d.tenant} /><Kpi label="Applications" value={d.applications.length} />
+          <Kpi label="Clés actives" value={d.credentials.filter((c) => c.status !== "expired").length} /></div>
+        <Table head={["Clé", "Application", "Scopes", "Expiration", "État"]}
+          rows={d.credentials.map((c) => [c.id, c.app, c.scopes.join(", "), when(c.expires_at),
+            <span data-status={c.status}>{c.status}</span>])} />
+      </>)}</View>
+  </>;
+}
+
+function Documents() {
+  return <View load={useApi<Docs>("/api/documents")}>{(d) => d.documents.length
+    ? <Table head={["Fichier", "Collection", "Type", "Taille (Ko)", "État", "Reçu le"]}
+      rows={d.documents.map((x) => [x.filename, x.collection, x.mime_type, (x.size_bytes / 1024).toFixed(1), x.status, when(x.created_at)])} />
+    : <p className="state" data-state="empty">Aucun document ingéré pour {d.tenant}.</p>}</View>;
+}
+
 function Jobs() {
   return <>
     <View load={useApi<Overview>("/api/overview")}>{(d) => d.metrics
       ? <Table head={["État", "Travaux"]} rows={Object.entries(d.metrics.queue_depth).map(([k, v]) => [k, v])} />
       : <p className="state unavailable">Métriques indisponibles.</p>}</View>
-    <h3>Liste des travaux</h3>
-    <View load={useApi("/api/jobs")}>{json}</View>
+    <h3>Travaux actifs du tenant</h3>
+    <View load={useApi<AdminJobs>("/api/jobs")}>{(d) => d.jobs.length
+      ? <Table head={["Travail", "Type", "État", "Priorité", "Tentatives", "Créé le"]}
+        rows={d.jobs.map((j) => [j.id, j.type, j.status, j.priority, j.attempts, when(j.created_at)])} />
+      : <p className="state" data-state="empty">Aucun travail en attente ou en cours pour {d.tenant}.</p>}</View>
+  </>;
+}
+
+function Security() {
+  return <View load={useApi<Sec>("/api/security")}>{(d) => (
+    <Table head={["Contrôle", "Résultat", "Détail"]}
+      rows={d.checks.map((c) => [c.id, <span className={c.ok ? "ok" : "ko"} data-ok={c.ok}>{c.ok ? "conforme" : "à traiter"}</span>, c.detail])} />
+  )}</View>;
+}
+
+function AuditScreen() {
+  return <>
+    <p className="note">Métadonnées uniquement (le détail des événements n'est jamais exposé). Journal immuable en base.</p>
+    <View load={useApi<Audit>("/api/audit")}>{(d) => d.entries.length
+      ? <Table head={["Date", "Acteur", "Action", "Cible", "Requête"]}
+        rows={d.entries.map((e) => [when(e.occurred_at), e.actor, e.action, e.target ?? "—", e.request_id ?? "—"])} />
+      : <p className="state" data-state="empty">Aucun événement d'audit pour {d.tenant}.</p>}</View>
+  </>;
+}
+
+function ConfigScreen() {
+  return <>
+    <p className="note">Paramètres effectifs non secrets (liste blanche côté passerelle : aucune URL, aucun chemin, aucune clé).</p>
+    <View load={useApi<Config>("/api/config")}>{(d) => (
+      <Table head={["Paramètre", "Valeur"]}
+        rows={Object.entries(d).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") : typeof v === "boolean" ? (v ? "oui" : "non") : String(v)])} />
+    )}</View>
   </>;
 }
 
@@ -169,16 +232,14 @@ function Backups() {
     </>)}</View>;
 }
 
-const Unavailable = ({ path }: { path: string }) => <View load={useApi(path)}>{json}</View>;
-
 const SCREENS: [string, string, () => ReactNode][] = [
   ["cockpit", "Cockpit", Cockpit], ["modeles", "Modèles", ModelsScreen], ["applications", "Applications", Applications],
-  ["organisations", "Organisations", () => <Unavailable path="/api/organizations" />],
+  ["organisations", "Organisations", Organizations],
   ["quotas", "Abonnements et quotas", Quotas], ["playground", "Playground", Playground],
-  ["documents", "Documents et RAG", () => <Unavailable path="/api/documents" />], ["travaux", "File de travaux", Jobs],
-  ["infrastructure", "Infrastructure", Infrastructure], ["securite", "Sécurité", () => <Unavailable path="/api/security" />],
-  ["audit", "Audit", () => <Unavailable path="/api/audit" />], ["sauvegardes", "Sauvegardes", Backups],
-  ["configuration", "Configuration", () => <Unavailable path="/api/config" />],
+  ["documents", "Documents et RAG", Documents], ["travaux", "File de travaux", Jobs],
+  ["infrastructure", "Infrastructure", Infrastructure], ["securite", "Sécurité", Security],
+  ["audit", "Audit", AuditScreen], ["sauvegardes", "Sauvegardes", Backups],
+  ["configuration", "Configuration", ConfigScreen],
 ];
 
 function Login({ onDone }: { onDone: () => void }) {

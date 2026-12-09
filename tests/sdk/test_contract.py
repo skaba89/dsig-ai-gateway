@@ -24,6 +24,7 @@ from dsig_gateway import (  # noqa: E402
     InvalidRequestError,
     PermissionDeniedError,
     QuotaExceededError,
+    UnavailableError,
     types,
 )
 from gateway.auth import digest  # noqa: E402
@@ -38,6 +39,9 @@ COVERAGE = {
     ("POST", "/v1/jobs"): "submit_job", ("GET", "/v1/jobs/{job_id}"): "job",
     ("DELETE", "/v1/jobs/{job_id}"): "cancel_job", ("POST", "/v1/documents/extract"): "extract",
     ("POST", "/v1/rag/documents"): "rag_ingest", ("POST", "/v1/rag/query"): "rag_query",
+    ("GET", "/v1/admin/organization"): "admin_organization", ("GET", "/v1/admin/security"): "admin_security",
+    ("GET", "/v1/admin/config"): "admin_config", ("GET", "/v1/admin/jobs"): "admin_jobs",
+    ("GET", "/v1/admin/documents"): "admin_documents", ("GET", "/v1/admin/audit"): "admin_audit",
 }
 
 
@@ -114,3 +118,23 @@ def test_auth_and_scope_errors_are_typed(gw):
     with pytest.raises(PermissionDeniedError):
         sdk(tc, VIEWER).chat("x")
     assert sdk(tc, VIEWER).models()["engine_state"] in ("up", "down", "unknown")
+
+
+def test_admin_read_round_trip(gw):
+    """V21 : le SDK lit l'administration du tenant ; la clé viewer est refusée."""
+    _, tc = gw
+    c = sdk(tc)
+    org = c.admin_organization()
+    assert org["tenant"] == "kora-finance"
+    assert {x["id"] for x in org["credentials"]} == {"c-full", "c-view"}
+    assert all("sha256" not in x for x in org["credentials"])
+    assert {x["id"] for x in c.admin_security()["checks"]} >= {"no_wildcard_keys", "quotas_enforced"}
+    assert c.admin_config()["quotas_enabled"] is True
+    job = c.submit_job("ocr", {"document": "adm"})
+    assert [j["id"] for j in c.admin_jobs()["jobs"]] == [job["id"]]
+    with pytest.raises(UnavailableError):
+        c.admin_documents()
+    with pytest.raises(UnavailableError):
+        c.admin_audit(limit=10)
+    with pytest.raises(PermissionDeniedError):
+        sdk(tc, VIEWER).admin_organization()

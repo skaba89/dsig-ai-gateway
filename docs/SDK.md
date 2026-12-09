@@ -22,6 +22,13 @@ Version 0.5.0 = version de l'API de la passerelle (`info.version` de l'OpenAPI, 
 - TypeScript : test bout en bout contre la passerelle réelle lancée par `tests/sdk/serve_fake.py` (même principe).
 - Ce que ces tests ne prouvent pas : la qualité des réponses du modèle, le comportement sur le VPS.
 
+### Administration en lecture (V21, scope `admin:read`)
+
+`admin_organization()`, `admin_security()`, `admin_config()`, `admin_jobs()`,
+`admin_documents(limit)`, `admin_audit(limit)` (TypeScript : `adminOrganization()`…).
+Toujours le tenant de la clé ; jamais d'empreinte de clé, d'URL ni de contenu de
+document. Documents et audit : `UnavailableError` (503) sans PostgreSQL.
+
 ## Erreurs
 
 `GatewayError` (status, code, message, request_id, retry_after) et ses sous-classes :

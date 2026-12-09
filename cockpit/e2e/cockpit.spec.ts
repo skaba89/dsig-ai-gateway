@@ -9,7 +9,8 @@ const TOKEN = readFileSync(process.env.COCKPIT_TOKEN_FILE!, "utf-8").trim();
 const KEY = readFileSync(process.env.GATEWAY_KEY_FILE!, "utf-8").trim();
 const SCREENS = ["cockpit", "modeles", "applications", "organisations", "quotas", "playground", "documents",
   "travaux", "infrastructure", "securite", "audit", "sauvegardes", "configuration"];
-const UNAVAILABLE = new Set(["organisations", "documents", "securite", "audit", "configuration"]);
+// Passerelle de test en profil Ultra-Lite (sans PostgreSQL) : documents et audit sont absents, pas en erreur.
+const UNAVAILABLE = new Set(["documents", "audit"]);
 
 async function login(page: Page) {
   await page.goto("/");
@@ -45,6 +46,18 @@ test("les 13 écrans : données réelles ou état « indisponible » explicite, 
   await expect(page.getByRole("cell", { name: "qwen3:0.6b" })).toBeVisible();
   await page.goto("/#applications");
   await expect(page.getByRole("cell", { name: "suspended" })).toBeVisible();
+  // V21 : écrans d'administration alimentés par la passerelle (tenant de la clé du cockpit).
+  await page.goto("/#organisations");
+  await expect(page.locator(".kpi").filter({ hasText: "Tenant" })).toContainText("sdk-e2e");
+  await expect(page.getByRole("cell", { name: "c-e2e" })).toBeVisible();
+  await page.goto("/#securite");
+  await expect(page.getByRole("row").filter({ hasText: "no_wildcard_keys" })).toContainText("à traiter");
+  await page.goto("/#configuration");
+  await expect(page.getByRole("row").filter({ hasText: "profile" })).toContainText("ultra-lite");
+  await page.goto("/#travaux");
+  await expect(page.locator('[data-state="empty"]')).toContainText("Aucun travail");
+  await page.goto("/#audit");
+  await expect(page.locator('[data-state="unavailable"]')).toContainText("profil Enterprise");
   // La clé de la passerelle n'apparaît dans aucune réponse ni dans le stockage du navigateur.
   expect(bodies.some((b) => b.includes(KEY))).toBe(false);
   const storage = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }) + document.cookie);

@@ -23,7 +23,7 @@ from .metrics import Metrics
 from .quota import QuotaExceeded, Unlimited
 from .quotas import QuotaUnavailable
 from .router import DEFAULT_REGISTRY, ModelRouter, NoRoute, host_headroom_mib, load_registry
-from .routers import chat, documents, health, jobs, metrics, models, rag, usage
+from .routers import admin, chat, documents, health, jobs, metrics, models, rag, usage
 
 log = logging.getLogger("dsig.gateway")
 
@@ -208,5 +208,6 @@ def create_app(
     app.include_router(documents.router)
     BODY_LIMIT_OVERRIDES[documents.router.prefix] = documents.UPLOAD_BODY_LIMIT
     app.include_router(rag.router)
+    app.include_router(admin.router)
     BODY_LIMIT_OVERRIDES[rag.router.prefix + "/documents"] = documents.UPLOAD_BODY_LIMIT
     return app
