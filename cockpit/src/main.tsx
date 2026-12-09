@@ -1,5 +1,6 @@
-import { StrictMode, useEffect, useState, type ReactNode } from "react";
+import { StrictMode, useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
+import type { Latency, summarizeMetrics } from "../server/metrics";
 import "./styles.css";
 
 /** Résultat d'un appel au BFF : chaque écran rend explicitement chacun de ces états. */
@@ -39,9 +40,9 @@ function useApi<T>(path: string, tick = 0): Load<T> {
 
 function View<T>({ load, children, empty = "Aucune donnée." }: { load: Load<T>; children: (d: T) => ReactNode; empty?: string }) {
   switch (load.state) {
-    case "loading": return <p className="state" data-state="loading" aria-busy="true">Chargement…</p>;
+    case "loading": return <p className="state" data-state="loading" role="status">Chargement…</p>;
     case "denied": return <p className="state denied" data-state="denied">Accès refusé : session expirée ou droits insuffisants.</p>;
-    case "unavailable": return <p className="state unavailable" data-state="unavailable">Indisponible : {load.reason}.</p>;
+    case "unavailable": return <p className="state unavailable" data-state="unavailable" role="status">Indisponible : {load.reason}.</p>;
     case "error": return <p className="state error" data-state="error" role="alert">{load.message}.</p>;
     case "empty": return <p className="state" data-state="empty">{empty}</p>;
     case "ok": return <>{children(load.data)}</>;
@@ -51,17 +52,17 @@ function View<T>({ load, children, empty = "Aucune donnée." }: { load: Load<T>;
 const Kpi = ({ label, value }: { label: string; value: ReactNode }) => (
   <div className="kpi"><span>{label}</span><strong>{value}</strong></div>
 );
-const Table = ({ head, rows }: { head: string[]; rows: ReactNode[][] }) => (
-  <table><thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
-    <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody></table>
+const Table = ({ head, rows, label = `Tableau — ${head[0]}` }: { head: string[]; rows: ReactNode[][]; label?: string }) => (
+  <div className="table-scroll" tabIndex={0} role="region" aria-label={label}>
+    <table><thead><tr>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+      <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody></table>
+  </div>
 );
 const json = (v: unknown) => <pre>{JSON.stringify(v, null, 1)}</pre>;
 
 type Overview = {
   readiness: { status: string; model: string; checks: Record<string, string> };
-  metrics: null | { http_requests: number; http_5xx: number; inference_by_outcome: Record<string, number>;
-    tokens_by_direction: Record<string, number>; quota_rejections: number; queue_depth: Record<string, number>;
-    breakers_open: string[] };
+  metrics: ReturnType<typeof summarizeMetrics> | null;
   metrics_status: number;
 };
 type Models = { engine_state: string; default_model: string; models: { name: string; engine: string; tasks: string[];
@@ -69,21 +70,58 @@ type Models = { engine_state: string; default_model: string; models: { name: str
 type Usage = { tenant: string; app: string; plan: string; limits: { counter: string; period: string; limit: number | null; used: number }[] };
 type Catalog = Record<string, { name: string; status: string; priority: boolean; flag: string | null; sensitive: string | null }>;
 
+const numberFormat = new Intl.NumberFormat("fr-FR");
+
+function latencyRow(label: string, value: Latency | null): ReactNode[] {
+  if (!value) return [label, "Aucune mesure", "—", "—", "—"];
+  const display = ({ side, seconds }: Latency["p50"]) => {
+    const duration = seconds < 1 ? `${numberFormat.format(seconds * 1000)} ms` : `${numberFormat.format(seconds)} s`;
+    return <span className="latency-bound">{side === "atMost" ? "≤" : ">"} {duration}</span>;
+  };
+  return [label, numberFormat.format(value.count), display(value.p50), display(value.p95), display(value.p99)];
+}
+
 function Cockpit() {
-  const o = useApi<Overview>("/api/overview");
-  return <View load={o}>{(d) => (
+  const [refresh, setRefresh] = useState(0);
+  const o = useApi<Overview>("/api/overview", refresh);
+  return <>
+    <div className="dashboard-actions">
+      <button type="button" className="secondary" onClick={() => setRefresh((tick) => tick + 1)}
+        aria-busy={o.state === "loading"}>Actualiser</button>
+    </div>
+    <View load={o}>{(d) => (
     <>
-      <div className="kpis">
+      {d.readiness.status !== "ready" &&
+        <p className="state unavailable" data-state="degraded" role="status">
+          Passerelle en mode dégradé. Vérifiez les contrôles de disponibilité.
+        </p>}
+      <div className="kpis dashboard-kpis">
         <Kpi label="Passerelle" value={d.readiness.status === "ready" ? "prête" : "non prête"} />
         <Kpi label="Modèle par défaut" value={d.readiness.model} />
         <Kpi label="Requêtes HTTP (depuis le démarrage)" value={d.metrics?.http_requests ?? "—"} />
         <Kpi label="Réponses 5xx" value={d.metrics?.http_5xx ?? "—"} />
         <Kpi label="Refus de quota" value={d.metrics?.quota_rejections ?? "—"} />
+        <Kpi label="Tokens de réponse (depuis le démarrage)"
+          value={d.metrics ? numberFormat.format(d.metrics.tokens_by_direction.completion ?? 0) : "—"} />
       </div>
-      {d.metrics === null && <p className="state unavailable">Métriques indisponibles (HTTP {d.metrics_status}) : clé sans scope metrics:read ?</p>}
-      <h3>Contrôles de disponibilité</h3>
+      {d.metrics === null ? (
+        <p className="state unavailable" data-state="unavailable" role="status">
+          Métriques indisponibles (HTTP {d.metrics_status}).
+        </p>
+      ) : (
+        <section>
+          <h2>Latences observées</h2>
+          <p className="note">Bornes des histogrammes depuis le démarrage. L’inférence couvre les réponses du chat abouties.</p>
+          <Table label="Latences depuis le démarrage" head={["Mesure", "Nombre", "P50", "P95", "P99"]}
+            rows={[latencyRow("Requêtes HTTP", d.metrics.http_latency), latencyRow("Inférences de chat", d.metrics.inference_latency)]} />
+          {d.metrics.breakers_open.length > 0 &&
+            <p className="state unavailable" role="status">Disjoncteurs ouverts pour {d.metrics.breakers_open.join(", ")}.</p>}
+        </section>
+      )}
+      <h2>Contrôles de disponibilité</h2>
       <Table head={["Contrôle", "État"]} rows={Object.entries(d.readiness.checks).map(([k, v]) => [k, <b className={v === "ok" ? "ok" : "ko"}>{v}</b>])} />
-    </>)}</View>;
+    </>)}</View>
+  </>;
 }
 
 function ModelsScreen() {
@@ -171,7 +209,7 @@ function Jobs() {
     <View load={useApi<Overview>("/api/overview")}>{(d) => d.metrics
       ? <Table head={["État", "Travaux"]} rows={Object.entries(d.metrics.queue_depth).map(([k, v]) => [k, v])} />
       : <p className="state unavailable">Métriques indisponibles.</p>}</View>
-    <h3>Travaux actifs du tenant</h3>
+    <h2>Travaux actifs du tenant</h2>
     <View load={useApi<AdminJobs>("/api/jobs")}>{(d) => d.jobs.length
       ? <Table head={["Travail", "Type", "État", "Priorité", "Tentatives", "Créé le"]}
         rows={d.jobs.map((j) => [j.id, j.type, j.status, j.priority, j.attempts, when(j.created_at)])} />
@@ -211,7 +249,7 @@ function Infrastructure() {
     inference: { file: string; data: unknown } | null }>("/api/qualification")}>{(d) => (
     <>
       {[["Budget mémoire", d.budget], ["Mesure d'inférence", d.inference], ["Qualification OVH", d.qualification]].map(([t, v]) => (
-        <section key={t as string}><h3>{t as string}</h3>
+        <section key={t as string}><h2>{t as string}</h2>
           {v ? <><small>{(v as { file: string }).file}</small>{json((v as { data: unknown }).data)}</>
             : <p className="state" data-state="empty">Aucune preuve dans state/ (qualification non exécutée sur cet hôte).</p>}
         </section>))}
@@ -222,12 +260,12 @@ function Backups() {
   return <View load={useApi<{ archives: { name: string; bytes: number; modified: string; checksum: boolean }[] | null;
     last_restore_test: { file: string; data: unknown } | null }>("/api/backups")}>{(d) => (
     <>
-      <h3>Archives</h3>
+      <h2>Archives</h2>
       {d.archives?.length
         ? <Table head={["Archive", "Taille (Mo)", "Date", "Empreinte"]}
           rows={d.archives.map((a) => [a.name, (a.bytes / 1048576).toFixed(1), a.modified, a.checksum ? "oui" : "NON"])} />
         : <p className="state" data-state="empty">Aucune sauvegarde trouvée.</p>}
-      <h3>Dernier test de restauration</h3>
+      <h2>Dernier test de restauration</h2>
       {d.last_restore_test ? json(d.last_restore_test.data) : <p className="state" data-state="empty">Aucun test de restauration enregistré.</p>}
     </>)}</View>;
 }
@@ -260,17 +298,39 @@ function Login({ onDone }: { onDone: () => void }) {
 function App() {
   const [screen, setScreen] = useState(() => location.hash.slice(1) || "cockpit");
   const [authed, setAuthed] = useState<boolean | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const navigating = useRef(false);
   useEffect(() => { fetch("/auth/session").then((r) => setAuthed(r.ok), () => setAuthed(false)); }, []);
-  useEffect(() => { const f = () => setScreen(location.hash.slice(1) || "cockpit"); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
+  useEffect(() => {
+    const navigate = () => {
+      navigating.current = true;
+      setScreen(location.hash.slice(1) || "cockpit");
+    };
+    addEventListener("hashchange", navigate);
+    return () => removeEventListener("hashchange", navigate);
+  }, []);
+  useEffect(() => {
+    if (authed && navigating.current) {
+      navigating.current = false;
+      heading.current?.focus();
+    }
+  }, [screen, authed]);
   if (authed === null) return <p className="state">Chargement…</p>;
   if (!authed) return <Login onDone={() => setAuthed(true)} />;
   const current = SCREENS.find(([id]) => id === screen) ?? SCREENS[0]!;
   const Screen = current[2];
   return <div className="layout">
-    <nav><div className="brand">DSIG <span>AI Gateway</span></div>
+    <a className="skip-link" href="#cockpit-content" onClick={(event) => {
+      event.preventDefault();
+      document.getElementById("cockpit-content")?.focus();
+    }}>Aller au contenu</a>
+    <nav aria-label="Navigation principale"><div className="brand">DSIG <span>AI Gateway</span></div>
       {SCREENS.map(([id, label]) => <a key={id} href={`#${id}`} aria-current={id === current[0] ? "page" : undefined}>{label}</a>)}
     </nav>
-    <main><h2>{current[1]}</h2><Screen key={current[0]} /></main>
+    <main id="cockpit-content" tabIndex={-1}>
+      <h1 className="screen-title" tabIndex={-1} ref={heading}>{current[1]}</h1>
+      <Screen key={current[0]} />
+    </main>
   </div>;
 }
 
