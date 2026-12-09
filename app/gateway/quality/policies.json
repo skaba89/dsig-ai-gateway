@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "policies": [
+    {
+      "id": "kora-finance.invoice",
+      "app": "kora-finance",
+      "description": "Facture fournisseur avant toute suggestion d'écriture comptable.",
+      "currency_field": "devise",
+      "fields": [
+        {"name": "numero", "kind": "identifier", "required": true, "min_confidence": 70},
+        {"name": "date_document", "kind": "date", "required": true, "min_confidence": 70},
+        {"name": "date_echeance", "kind": "date"},
+        {"name": "devise", "kind": "currency", "required": true, "min_confidence": 70},
+        {"name": "montant_ht", "kind": "amount", "required": true, "min_confidence": 90},
+        {"name": "tva", "kind": "amount", "required": true, "min_confidence": 90},
+        {"name": "montant_ttc", "kind": "amount", "required": true, "min_confidence": 90},
+        {"name": "nif", "kind": "identifier", "pattern": "^[0-9A-Z][0-9A-Z./-]{3,29}$"}
+      ],
+      "checks": [
+        {"type": "sum", "total": "montant_ttc", "parts": ["montant_ht", "tva"]},
+        {"type": "positive", "field": "montant_ht"},
+        {"type": "date_order", "before": "date_document", "after": "date_echeance"},
+        {"type": "date_window", "field": "date_document", "max_past_days": 730, "max_future_days": 0}
+      ]
+    },
+    {
+      "id": "guinea-tender.dao",
+      "app": "guinea-tender",
+      "description": "Dossier d'appel d'offres avant la matrice de conformité.",
+      "fields": [
+        {"name": "numero", "kind": "identifier", "required": true, "min_confidence": 70},
+        {"name": "date_document", "kind": "date"},
+        {"name": "date_limite_depot", "kind": "date", "required": true, "min_confidence": 90}
+      ],
+      "checks": [
+        {"type": "date_order", "before": "date_document", "after": "date_limite_depot"},
+        {"type": "date_window", "field": "date_limite_depot", "max_past_days": 0}
+      ]
+    },
+    {
+      "id": "generic.document",
+      "app": "dsig",
+      "description": "Contrôles minimaux pour tout document analysé.",
+      "currency_field": "devise",
+      "fields": [
+        {"name": "numero", "kind": "identifier"},
+        {"name": "date_document", "kind": "date"},
+        {"name": "devise", "kind": "currency"},
+        {"name": "montant_ttc", "kind": "amount"}
+      ]
+    }
+  ]
+}

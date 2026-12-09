@@ -1,0 +1,395 @@
+"""V31 Business Quality Engine : valeurs, politiques, décisions (sans service externe)."""
+from __future__ import annotations
+
+import json
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date
+from decimal import Decimal
+
+import pytest
+from gateway.contracts import OcrResult
+from gateway.contracts.documents import OcrPage
+from gateway.documents.intelligence import analyze
+from gateway.quality import (
+    APPROVER_ROLE,
+    Candidate,
+    MemoryQualityHistory,
+    Problem,
+    QualityConflict,
+    QualityPolicy,
+    QualityRefused,
+    decide,
+    evaluate,
+    from_analysis,
+    get_policy,
+    load_policies,
+    parse_amount,
+    parse_date,
+)
+from gateway.quality.policy import _POLICIES
+from gateway.workflows import AuditUnavailable
+from pydantic import ValidationError
+
+TODAY = date(2026, 12, 9)
+KORA = get_policy("kora-finance.invoice")
+DAO = get_policy("guinea-tender.dao")
+ROLES = frozenset({APPROVER_ROLE})
+
+
+def c(field, raw, conf=90, origin="rule", page=1):
+    return Candidate(field, raw, conf, origin, page, f"{field} : {raw}")
+
+
+def invoice(**over):
+    base = {"numero": "FAC-2026-118", "date_document": "02/12/2026", "devise": "GNF",
+            "montant_ht": "1 250 000", "tva": "225 000", "montant_ttc": "1 475 000 GNF"}
+    base.update(over)
+    return [c(k, v) for k, v in base.items() if v is not None]
+
+
+def codes(report):
+    return sorted(i.code for i in report.issues)
+
+
+# --- valeurs -------------------------------------------------------------------
+
+@pytest.mark.parametrize(("raw", "currency", "expected"), [
+    ("1 500 000", "GNF", Decimal(1500000)),
+    ("1.500.000", "GNF", Decimal(1500000)),
+    ("1,500", "GNF", Decimal(1500)),            # GNF sans décimales : milliers
+    ("1 500,00 GNF", "GNF", Decimal(1500)),     # centimes nuls tolérés
+    ("1 500,00 FG", "GNF", Decimal(1500)),      # alias guinéen
+    ("12 000 FCFA", None, Decimal(12000)),
+    ("1,50", "EUR", Decimal("1.50")),
+    ("1.500,00", "EUR", Decimal("1500.00")),
+    ("1,500.00", "USD", Decimal("1500.00")),
+    ("1.234.567,89", "EUR", Decimal("1234567.89")),
+    ("EUR 1 200,50", "EUR", Decimal("1200.50")),
+    ("1475000", "GNF", Decimal(1475000)),       # valeur déjà normalisée (V23)
+])
+def test_amounts_read_deterministically(raw, currency, expected):
+    got = parse_amount(raw, currency)
+    assert not isinstance(got, Problem), got
+    assert got.value == expected and isinstance(got.value, Decimal)
+
+
+@pytest.mark.parametrize(("raw", "currency", "code"), [
+    ("1,500", "EUR", "ambiguous_amount"),       # 1,5 ou 1 500 ?
+    ("1.500", None, "ambiguous_amount"),
+    ("1500,50", "GNF", "invalid_amount"),       # pas de centimes en GNF
+    ("1.5000", "EUR", "invalid_amount"),
+    ("15 00", "GNF", "invalid_amount"),          # groupement irrégulier
+    ("1 2 3", None, "invalid_amount"),
+    ("(1 500)", "GNF", "negative_amount"),       # avoir : non pris en charge
+    ("-200 EUR", "EUR", "negative_amount"),
+    ("1 500 EUR", "GNF", "conflicting_currency"),
+    ("1 500 EUR GNF", None, "conflicting_currency"),
+    ("100 EUR 50", "EUR", "invalid_amount"),
+    ("douze mille", "GNF", "invalid_amount"),
+    ("", "GNF", "missing_value"),
+    ("9" * 80, "GNF", "invalid_amount"),
+])
+def test_amount_problems_are_named_never_guessed(raw, currency, code):
+    got = parse_amount(raw, currency)
+    assert isinstance(got, Problem) and got.code == code
+
+
+@pytest.mark.parametrize(("raw", "expected"), [
+    ("2026-03-01", date(2026, 3, 1)), ("01/03/2026", date(2026, 3, 1)), ("1.3.2026", date(2026, 3, 1)),
+    ("1er mars 2026", date(2026, 3, 1)), ("15 févr. 2026", date(2026, 2, 15)), ("3 Août 2026", date(2026, 8, 3)),
+])
+def test_dates(raw, expected):
+    assert parse_date(raw) == expected
+
+
+@pytest.mark.parametrize(("raw", "code"), [
+    ("01/03/26", "ambiguous_date"), ("31/02/2026", "invalid_date"), ("3 brumaire 2026", "invalid_date"),
+    ("2026/03/01", "invalid_date"), ("", "missing_value"),
+])
+def test_date_problems(raw, code):
+    got = parse_date(raw)
+    assert isinstance(got, Problem) and got.code == code
+
+
+# --- politiques ----------------------------------------------------------------------
+
+def test_shipped_policies_load_and_are_coherent():
+    policies = load_policies()
+    assert {"kora-finance.invoice", "guinea-tender.dao", "generic.document"} <= set(policies)
+    assert all(p.human_validation for p in policies.values())
+    with pytest.raises(KeyError):
+        get_policy("inconnue")
+
+
+@pytest.mark.parametrize("bad", [
+    {"fields": [{"name": "m", "kind": "amount"}]},                                    # montant sans devise
+    {"fields": [{"name": "d", "kind": "date"}], "checks": [{"type": "sum", "total": "d", "parts": ["d"]}]},
+    {"fields": [{"name": "d", "kind": "date"}, {"name": "d", "kind": "date"}]},
+    {"fields": [{"name": "d", "kind": "date"}], "human_validation": False},          # non désactivable
+    {"fields": [{"name": "d", "kind": "date"}], "allowed_currencies": ["BTC"]},
+    {"fields": [{"name": "d", "kind": "date"}], "checks": [{"type": "exec", "code": "x"}]},
+])
+def test_incoherent_policies_are_refused(bad):
+    with pytest.raises(ValidationError):
+        QualityPolicy.model_validate({"id": "t.x", "app": "t", "description": "t", **bad})
+
+
+def test_policy_file_is_plain_data():
+    raw = json.loads(_POLICIES.read_text(encoding="utf-8"))
+    assert raw["version"] == 1 and isinstance(raw["policies"], list)
+
+
+# --- évaluation : facture Kora -------------------------------------------------------------
+
+def test_clean_invoice_is_ready_but_still_needs_a_human():
+    r = evaluate(KORA, invoice(), today=TODAY)
+    assert r.decision == "ready" and r.issues == () and r.human_validation_required
+    assert r.values["montant_ttc"] == "1475000" and r.values["date_document"] == "2026-12-02"
+    assert "sum:montant_ttc/montant_ht/tva" in r.checks_passed
+    assert "date_order:date_document/date_echeance" in r.checks_skipped   # échéance facultative absente
+
+
+def test_eur_amounts_are_quantized_to_cents():
+    r = evaluate(KORA, invoice(devise="EUR", montant_ht="100", tva="18,00", montant_ttc="118"), today=TODAY)
+    assert r.decision == "ready", codes(r)
+    assert (r.values["montant_ht"], r.values["tva"], r.values["montant_ttc"]) == ("100.00", "18.00", "118.00")
+
+
+def test_sum_mismatch_blocks_with_explanation():
+    r = evaluate(KORA, invoice(montant_ttc="1 475 001"), today=TODAY)
+    assert r.decision == "blocked" and codes(r) == ["sum_mismatch"]
+    assert "1475001" in r.issues[0].message and "1475000" in r.issues[0].message
+
+
+def test_missing_required_field_blocks():
+    r = evaluate(KORA, invoice(numero=None), today=TODAY)
+    assert r.decision == "blocked" and codes(r) == ["missing_field"] and r.issues[0].field == "numero"
+
+
+def test_two_different_totals_block_and_keep_both_sources():
+    cands = invoice() + [c("montant_ttc", "1 745 000", page=2)]
+    r = evaluate(KORA, cands, today=TODAY)
+    issue = next(i for i in r.issues if i.code == "conflicting_values")
+    assert issue.severity == "block" and {s.page for s in issue.sources} == {1, 2}
+    assert "montant_ttc" not in r.values
+
+
+def test_same_value_written_twice_is_not_a_conflict():
+    r = evaluate(KORA, invoice() + [c("montant_ttc", "1.475.000", page=2)], today=TODAY)
+    assert r.decision == "ready", codes(r)
+
+
+def test_ambiguous_eur_amount_blocks_and_no_suggestion_value_is_kept():
+    r = evaluate(KORA, invoice(devise="EUR", montant_ht="1,500", tva="0", montant_ttc="1,500"), today=TODAY)
+    assert r.decision == "blocked" and "ambiguous_amount" in codes(r)
+    assert "montant_ht" not in r.values and "montant_ttc" not in r.values
+
+
+def test_credit_note_is_blocked_not_silently_accepted():
+    r = evaluate(KORA, invoice(montant_ht="(1 250 000)"), today=TODAY)
+    assert r.decision == "blocked" and "negative_amount" in codes(r)
+
+
+def test_zero_net_amount_blocks():
+    r = evaluate(KORA, invoice(montant_ht="0", tva="0", montant_ttc="0"), today=TODAY)
+    assert codes(r) == ["nonpositive_amount"] and r.decision == "blocked"
+
+
+def test_currency_unknown_blocks_amounts():
+    r = evaluate(KORA, invoice(devise="BTC"), today=TODAY)
+    assert r.decision == "blocked"
+    assert {"unsupported_currency", "amount_without_currency"} <= set(codes(r))
+
+
+def test_inline_currency_contradicting_document_blocks():
+    r = evaluate(KORA, invoice(montant_ttc="1 475 000 EUR"), today=TODAY)
+    assert "conflicting_currency" in codes(r) and r.decision == "blocked"
+
+
+def test_due_date_before_issue_date_blocks():
+    r = evaluate(KORA, invoice(date_echeance="01/12/2026"), today=TODAY)
+    assert codes(r) == ["date_order"] and r.decision == "blocked"
+
+
+def test_future_or_very_old_invoice_needs_review():
+    assert codes(evaluate(KORA, invoice(date_document="10/12/2026"), today=TODAY)) == ["date_out_of_window"]
+    old = evaluate(KORA, invoice(date_document="01/01/2020"), today=TODAY)
+    assert old.decision == "review" and codes(old) == ["date_out_of_window"]
+
+
+def test_two_digit_year_blocks():
+    assert "ambiguous_date" in codes(evaluate(KORA, invoice(date_document="02/12/26"), today=TODAY))
+
+
+def test_low_confidence_needs_review_not_block():
+    cands = [x if x.field != "montant_ht" else c("montant_ht", x.raw, conf=70) for x in invoice()]
+    r = evaluate(KORA, cands, today=TODAY)
+    assert r.decision == "review" and codes(r) == ["low_confidence"]
+
+
+def test_llm_amount_is_never_a_certain_business_value():
+    cands = [x if x.field != "tva" else c("tva", "225 000", conf=99, origin="llm") for x in invoice()]
+    r = evaluate(KORA, cands, today=TODAY)
+    assert r.decision == "blocked" and "llm_estimate" in codes(r) and "tva" not in r.values
+    assert "sum:montant_ttc/montant_ht/tva" in r.checks_skipped
+
+
+def test_llm_optional_text_only_needs_review():
+    r = evaluate(KORA, invoice() + [c("nif", "123456789", origin="llm")], today=TODAY)
+    assert r.decision == "review" and codes(r) == ["llm_estimate"]
+
+
+def test_human_correction_supersedes_automatic_reads():
+    cands = invoice(montant_ttc="1 745 000") + [c("montant_ttc", "1 475 000", conf=100, origin="human")]
+    r = evaluate(KORA, cands, today=TODAY)
+    assert r.decision == "ready" and r.values["montant_ttc"] == "1475000"
+
+
+def test_identifier_pattern_and_unknown_fields():
+    r = evaluate(KORA, invoice() + [c("nif", "??"), c("iban", "GN00")], today=TODAY)
+    assert codes(r) == ["invalid_identifier"] and r.ignored_fields == ("iban",)
+
+
+def test_upstream_reasons_are_kept_for_review():
+    r = evaluate(KORA, invoice(), today=TODAY, upstream_reasons=["confiance OCR faible page 2"])
+    assert r.decision == "review" and codes(r) == ["upstream_review"]
+
+
+def test_report_is_replayable_and_digest_depends_on_inputs():
+    a, b = evaluate(KORA, invoice(), today=TODAY), evaluate(KORA, list(reversed(invoice())), today=TODAY)
+    assert a == b
+    assert evaluate(KORA, invoice(tva="225 001"), today=TODAY).digest != a.digest
+    assert evaluate(KORA, invoice(), today=date(2026, 12, 10)).digest != a.digest
+
+
+def test_bounds():
+    with pytest.raises(ValueError):
+        Candidate("x", "1", 101)
+    with pytest.raises(ValueError):
+        evaluate(KORA, [c("numero", str(i)) for i in range(201)], today=TODAY)
+
+
+# --- évaluation : DAO Guinea Tender ---------------------------------------------------
+
+def test_dao_deadline_must_be_certain_and_in_the_future():
+    ok = evaluate(DAO, [c("numero", "AO-2026-04"), c("date_limite_depot", "15 janvier 2027")], today=TODAY)
+    assert ok.decision == "ready", codes(ok)
+    passed = evaluate(DAO, [c("numero", "AO-2026-04"), c("date_limite_depot", "01/12/2026")], today=TODAY)
+    assert codes(passed) == ["date_out_of_window"]
+    missing = evaluate(DAO, [c("numero", "AO-2026-04")], today=TODAY)
+    assert missing.decision == "blocked" and codes(missing) == ["missing_field"]
+    weak = evaluate(DAO, [c("numero", "AO-2026-04"), c("date_limite_depot", "15/01/2027", conf=70)], today=TODAY)
+    assert codes(weak) == ["low_confidence"]
+
+
+# --- adaptateur V23 ----------------------------------------------------------------------
+
+def test_from_document_analysis_end_to_end_with_v23():
+    """Texte de facture synthétique → analyse V23 réelle → moteur V31."""
+    page = ("FACTURE N° FAC-2026-118\nDate : 02/12/2026\nFournisseur : Société Exemple SARL\n"
+            "Total HT : 1 250 000 GNF\nTVA 18 % : 225 000 GNF\nTotal TTC : 1 475 000 GNF\n")
+    analysis = analyze(OcrResult(mime_type="application/pdf",
+                                 pages=[OcrPage(number=1, text=page, method="text_layer")]))
+    cands, reasons = from_analysis(analysis)
+    assert {x.field for x in cands} >= {"numero", "montant_ttc", "devise"} and all(x.origin == "rule" for x in cands)
+    r = evaluate(KORA, cands, today=TODAY, upstream_reasons=reasons)
+    assert r.values.get("montant_ttc") == "1475000", (codes(r), [(x.field, x.raw) for x in cands])
+    assert r.decision in ("ready", "review") and not r.blocking, codes(r)
+    # Le même document, total falsifié : V31 bloque.
+    bad = analyze(OcrResult(mime_type="application/pdf", pages=[OcrPage(
+        number=1, text=page.replace("1 475 000", "1 745 000"), method="text_layer")]))
+    cands, reasons = from_analysis(bad)
+    assert evaluate(KORA, cands, today=TODAY, upstream_reasons=reasons).decision == "blocked"
+
+
+# --- décision humaine --------------------------------------------------------------------
+
+def test_blocked_report_cannot_be_approved_but_can_be_rejected():
+    r = evaluate(KORA, invoice(montant_ttc="1"), today=TODAY)
+    with pytest.raises(QualityRefused) as e:
+        decide(r, submitted_by="agent", reviewer="chef", reviewer_roles=ROLES, approve=True)
+    assert e.value.code == "blocked"
+    d = decide(r, submitted_by="agent", reviewer="chef", reviewer_roles=ROLES, approve=False, reason="total faux")
+    assert d.decision == "rejected" and d.issue_codes == ("sum_mismatch",)
+
+
+def test_review_points_must_each_be_acknowledged():
+    cands = [x if x.field != "montant_ht" else c("montant_ht", x.raw, conf=70) for x in invoice()]
+    r = evaluate(KORA, cands, today=TODAY, upstream_reasons=["page 2 floue"])
+    with pytest.raises(QualityRefused) as e:
+        decide(r, submitted_by="agent", reviewer="chef", reviewer_roles=ROLES, approve=True,
+               acknowledged=("low_confidence",))
+    assert e.value.code == "unacknowledged" and "upstream_review" in str(e.value)
+    d = decide(r, submitted_by="agent", reviewer="chef", reviewer_roles=ROLES, approve=True,
+               acknowledged=("low_confidence", "upstream_review"))
+    assert d.decision == "approved" and d.report_decision == "review"
+
+
+@pytest.mark.parametrize(("kwargs", "code"), [
+    ({"submitted_by": "chef", "reviewer": "chef"}, "self_validation"),
+    ({"submitted_by": "agent", "reviewer": "chef", "reviewer_roles": frozenset({"viewer"})}, "missing_role"),
+    ({"submitted_by": " ", "reviewer": "chef"}, "missing_actor"),
+    ({"submitted_by": "agent", "reviewer": "chef", "approve": False}, "missing_reason"),
+])
+def test_decision_refusals(kwargs, code):
+    r = evaluate(KORA, invoice(), today=TODAY)
+    args = {"reviewer_roles": ROLES, "approve": True, **kwargs}
+    with pytest.raises(QualityRefused) as e:
+        decide(r, **args)
+    assert e.value.code == code
+
+
+def test_reason_is_cleaned_of_secrets():
+    r = evaluate(KORA, invoice(), today=TODAY)
+    d = decide(r, submitted_by="a", reviewer="b", reviewer_roles=ROLES, approve=False,
+               reason="refus, token=abcd1234 voir Bearer xyz")
+    assert "abcd1234" not in d.reason and "xyz" not in d.reason
+
+
+def test_history_single_decision_idempotent_replay_and_conflict():
+    h = MemoryQualityHistory()
+    r = evaluate(KORA, invoice(), today=TODAY)
+    ok = decide(r, submitted_by="a", reviewer="b", reviewer_roles=ROLES, approve=True)
+    assert h.record("t1", ok)["decision"] == "approved"
+    assert h.record("t1", ok)["decision"] == "approved" and len(h.history("t1", r.digest)) == 1
+    no = decide(r, submitted_by="a", reviewer="b", reviewer_roles=ROLES, approve=False, reason="non")
+    with pytest.raises(QualityConflict):
+        h.record("t1", no)
+    assert h.record("t2", no)["decision"] == "rejected"       # autre tenant : autre historique
+    assert h.history("t1", r.digest)[0]["decision"] == "approved"
+
+
+def test_concurrent_contrary_decisions_only_one_wins():
+    h = MemoryQualityHistory()
+    r = evaluate(KORA, invoice(), today=TODAY)
+    ds = [decide(r, submitted_by="a", reviewer=f"r{i}", reviewer_roles=ROLES, approve=i % 2 == 0,
+                 reason="motif") for i in range(8)]
+
+    def attempt(d):
+        try:
+            return h.record("t", d)["reviewer"]
+        except QualityConflict:
+            return None
+
+    with ThreadPoolExecutor(8) as pool:
+        winners = {w for w in pool.map(attempt, ds) if w}
+    assert len(winners) == 1 and len(h.history("t", r.digest)) == 1
+
+
+def test_audit_failure_means_no_decision():
+    h = MemoryQualityHistory()
+    h.fail = True
+    d = decide(evaluate(KORA, invoice(), today=TODAY), submitted_by="a", reviewer="b", reviewer_roles=ROLES,
+               approve=True)
+    with pytest.raises(AuditUnavailable):
+        h.record("t", d)
+    h.fail = False
+    assert h.history("t", d.digest) == []
+
+
+def test_history_detail_holds_no_document_values():
+    h = MemoryQualityHistory()
+    r = evaluate(KORA, invoice(), today=TODAY)
+    h.record("t", decide(r, submitted_by="a", reviewer="b", reviewer_roles=ROLES, approve=True))
+    blob = json.dumps(h.history("t", r.digest))
+    assert "1475000" not in blob and "FAC-2026-118" not in blob
