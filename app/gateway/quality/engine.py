@@ -34,6 +34,10 @@ from .values import MINOR_UNITS, Amount, Problem, normalize_currency, parse_amou
 Origin = Literal["rule", "ocr", "llm", "human"]
 Decision = Literal["blocked", "review", "ready"]
 MAX_EVIDENCE = 160
+MAX_TEXT = 200
+# En dessous, une lecture automatique d'un montant, d'une date ou d'une devise est
+# bloquante (pas seulement à relire) : seule une saisie humaine peut la remplacer.
+BLOCK_BELOW_CONFIDENCE = 50
 MAX_CANDIDATES = 200
 _CERTAIN_KINDS = frozenset({"amount", "date", "currency"})
 
@@ -63,6 +67,9 @@ class Source:
 
 @dataclass(frozen=True)
 class Issue:
+    # Identifiant stable du point (« code:champ », suffixé « #n » s'il se répète) : la
+    # prise en compte humaine se fait point par point, jamais par code.
+    id: str
     code: str
     severity: Literal["block", "review"]
     field: str | None
@@ -72,6 +79,8 @@ class Issue:
 
 @dataclass(frozen=True)
 class QualityReport:
+    # Ce qui est évalué (document, dossier et sa version) : clé des décisions.
+    subject: str
     policy_id: str
     app: str
     decision: Decision
@@ -82,6 +91,8 @@ class QualityReport:
     checks_passed: tuple[str, ...]
     checks_skipped: tuple[str, ...]
     ignored_fields: tuple[str, ...]
+    # Champs dont la valeur vient d'une saisie humaine (noms seulement).
+    corrected_fields: tuple[str, ...]
     evaluated_on: date
     digest: str
     human_validation_required: bool = True
@@ -101,23 +112,39 @@ class _State:
     today: date
     issues: list[Issue] = field(default_factory=list)
     values: dict[str, object] = field(default_factory=dict)
+    corrected: list[str] = field(default_factory=list)
 
     def add(self, code: str, severity: str, rule: FieldRule | None, message: str,
             cands: Iterable[Candidate] = ()) -> None:
         sources = tuple(Source(c.origin, c.page, c.evidence[:MAX_EVIDENCE]) for c in cands)
-        self.issues.append(Issue(code, severity, rule.name if rule else None, message, sources))  # type: ignore[arg-type]
+        name = rule.name if rule else None
+        base = f"{code}:{name or 'document'}"
+        n = sum(1 for i in self.issues if i.id == base or i.id.startswith(base + "#"))
+        self.issues.append(Issue(base if n == 0 else f"{base}#{n + 1}", code, severity,  # type: ignore[arg-type]
+                                 name, message, sources))
+
+
+_NUMERIC_DATE = re.compile(r"\s*(\d{1,2})[/.\-](\d{1,2})[/.\-]\d{4}\s*")
+# Devises dont les documents peuvent suivre la convention mois/jour.
+_MONTH_FIRST_CURRENCIES = frozenset({"USD"})
 
 
 def _parse(rule: FieldRule, raw: str, currency: str | None) -> object | Problem:
     if rule.kind == "amount":
         return parse_amount(raw, currency)
     if rule.kind == "date":
+        m = _NUMERIC_DATE.fullmatch(raw)
+        if (m and currency in _MONTH_FIRST_CURRENCIES and m[1] != m[2]
+                and int(m[1]) <= 12 and int(m[2]) <= 12):
+            return Problem("ambiguous_date", "jour et mois interchangeables (convention JJ/MM ou MM/JJ)")
         return parse_date(raw)
     if rule.kind == "currency":
         return normalize_currency(raw)
     text = " ".join(raw.split())
     if not text:
         return Problem("missing_value", "valeur vide")
+    if len(text) > MAX_TEXT:
+        return Problem("invalid_value", "valeur trop longue")
     return text if rule.kind == "text" else text.upper()
 
 
@@ -132,7 +159,16 @@ def _field(state: _State, rule: FieldRule, cands: list[Candidate], currency: str
         return
     human = [c for c in cands if c.origin == "human"]
     if human:
-        cands = human  # une correction humaine remplace les lectures automatiques
+        # Une valeur saisie à la main remplace les lectures automatiques, mais n'efface
+        # pas le doute : le validateur doit la voir et la prendre en compte explicitement
+        # (sinon le demandeur pourrait transformer une estimation en valeur « certaine »).
+        replaced = [c for c in cands if c.origin != "human"]
+        state.add("human_correction", "review", rule,
+                  f"« {rule.name} » a été saisi ou corrigé à la main"
+                  + (f", en remplacement de {len(replaced)} lecture(s) automatique(s)" if replaced else "")
+                  + " : à vérifier sur le document source.", [*replaced, *human])
+        state.corrected.append(rule.name)
+        cands = human
     parsed: list[tuple[Candidate, object]] = []
     for cand in cands:
         value = _parse(rule, cand.raw, currency)
@@ -154,14 +190,22 @@ def _field(state: _State, rule: FieldRule, cands: list[Candidate], currency: str
     value = parsed[0][1]
     llm = [c for c in cands if c.origin == "llm"]
     if llm:
-        if rule.kind in _CERTAIN_KINDS or rule.required:
+        confirmed = len(llm) < len(cands)  # une lecture déterministe donne la même valeur
+        if not confirmed and (rule.kind in _CERTAIN_KINDS or rule.required):
             state.add("llm_estimate", "block", rule,
                       f"« {rule.name} » n'a été proposé que par un modèle : une estimation n'est pas une "
                       "valeur métier ; à saisir ou confirmer par une personne.", llm)
             return
         state.add("llm_estimate", "review", rule,
-                  f"« {rule.name} » a été proposé par un modèle : à relire.", llm)
+                  f"« {rule.name} » a été proposé par un modèle"
+                  + (" et confirmé par une lecture déterministe" if confirmed else "") + " : à relire.",
+                  cands)
     best = max(c.confidence for c in cands)
+    if best < BLOCK_BELOW_CONFIDENCE and not human and rule.kind in _CERTAIN_KINDS:
+        state.add("very_low_confidence", "block", rule,
+                  f"« {rule.name} » lu avec une confiance de {best} : trop faible pour un montant, une date "
+                  "ou une devise ; à saisir par une personne.", cands)
+        return
     if best < rule.min_confidence and not human:
         state.add("low_confidence", "review", rule,
                   f"« {rule.name} » lu avec une confiance de {best} (seuil {rule.min_confidence}).", cands)
@@ -244,18 +288,37 @@ def _normalized(state: _State, currency: str | None) -> dict[str, str]:
     return out
 
 
-def _digest(policy: QualityPolicy, cands: Sequence[Candidate], today: date) -> str:
-    body = {"policy": policy.id, "today": today.isoformat(),
-            "candidates": sorted([c.field, c.raw, c.origin, c.confidence, c.page] for c in cands)}
+SUBJECT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/#-]{0,127}")
+
+
+def policy_fingerprint(policy: QualityPolicy) -> str:
+    """Empreinte du CONTENU de la politique (seuils, contrôles, gravités), pas seulement de son id."""
+    return hashlib.sha256(policy.model_dump_json().encode()).hexdigest()
+
+
+def _digest(subject: str, policy: QualityPolicy, cands: Sequence[Candidate], today: date,
+            upstream: Sequence[str]) -> str:
+    # Mêmes entrées ⇒ même condensat ⇒ même rapport : sujet, contenu de la politique,
+    # date d'évaluation (contrôles de période), candidats et motifs amont.
+    body = {"subject": subject, "policy": policy_fingerprint(policy), "today": today.isoformat(),
+            "candidates": sorted([c.field, c.raw, c.origin, c.confidence, c.page] for c in cands),
+            "upstream": list(upstream)}
     blob = json.dumps(body, ensure_ascii=False, sort_keys=True, default=str)
     return hashlib.sha256(blob.encode()).hexdigest()
 
 
-def evaluate(policy: QualityPolicy, candidates: Sequence[Candidate], *, today: date,
+def evaluate(policy: QualityPolicy, candidates: Sequence[Candidate], *, subject: str, today: date,
              upstream_reasons: Sequence[str] = ()) -> QualityReport:
-    """Évalue ``candidates`` selon ``policy`` au jour ``today`` (fourni : rejouable)."""
+    """Évalue ``candidates`` de ``subject`` selon ``policy`` au jour ``today`` (fourni : rejouable).
+
+    ``subject`` identifie ce qui est jugé (empreinte du document, ou dossier et version) :
+    une décision humaine porte sur un sujet, pas sur un jour d'évaluation.
+    """
+    if not SUBJECT.fullmatch(subject):
+        raise ValueError("sujet invalide")
     if len(candidates) > MAX_CANDIDATES:
         raise ValueError("trop de valeurs candidates")
+    upstream_reasons = [r[:200] for r in upstream_reasons]
     state = _State(policy, today)
     by_field: dict[str, list[Candidate]] = {}
     for cand in candidates:
@@ -274,14 +337,18 @@ def evaluate(policy: QualityPolicy, candidates: Sequence[Candidate], *, today: d
                   "Des montants sont présents mais la devise n'est pas établie : ils ne peuvent pas être "
                   "interprétés avec certitude.")
     for reason in upstream_reasons:
-        state.add("upstream_review", "review", None, f"Extraction : {reason[:200]}")
+        state.add("upstream_review", "review", None, f"Extraction : {reason}")
+    if not candidates:
+        state.add("no_values", "block", None, "Aucune valeur proposée : rien ne peut être validé.")
     passed, skipped = _checks(state)
     decision: Decision = ("blocked" if any(i.severity == "block" for i in state.issues)
                           else "review" if state.issues else "ready")
     return QualityReport(
-        policy_id=policy.id, app=policy.app, decision=decision, values=_normalized(state, currency),
+        subject=subject, policy_id=policy.id, app=policy.app, decision=decision,
+        values=_normalized(state, currency),
         issues=tuple(state.issues), checks_passed=tuple(passed), checks_skipped=tuple(skipped),
-        ignored_fields=ignored, evaluated_on=today, digest=_digest(policy, candidates, today))
+        ignored_fields=ignored, corrected_fields=tuple(sorted(state.corrected)), evaluated_on=today,
+        digest=_digest(subject, policy, candidates, today, upstream_reasons))
 
 
 def from_analysis(analysis) -> tuple[list[Candidate], list[str]]:

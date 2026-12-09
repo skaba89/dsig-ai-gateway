@@ -4,6 +4,7 @@ Rôle applicatif ``dsig_app`` (NOBYPASSRLS). Données synthétiques uniquement.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -39,10 +40,15 @@ ROLES = frozenset({APPROVER_ROLE})
 TODAY = date(2026, 12, 9)
 
 
+def ev(policy, cands, *, subject="doc-1", **kw):
+    return evaluate(policy, cands, subject=subject, **kw)
+
+
 def report(ttc="1 475 000"):
     raw = {"numero": "FAC-Q-1", "date_document": "02/12/2026", "devise": "GNF", "montant_ht": "1 250 000",
            "tva": "225 000", "montant_ttc": ttc}
-    return evaluate(KORA, [Candidate(k, v, 95) for k, v in raw.items()], today=TODAY)
+    subject = "doc:" + hashlib.sha256(ttc.encode()).hexdigest()[:16]  # un sujet par document de test
+    return ev(KORA, [Candidate(k, v, 95) for k, v in raw.items()], subject=subject, today=TODAY)
 
 
 @pytest.fixture(scope="module")
@@ -70,11 +76,11 @@ def test_decision_is_durable_isolated_and_holds_no_document_values(db):
     stored = h.record("qual-a", d, correlation_id="corr-31")
     assert stored["decision"] == "approved" and stored["digest"] == r.digest
     assert h.record("qual-a", d)["decision"] == "approved"            # rejeu idempotent
-    assert len(h.history("qual-a", r.digest)) == 1
-    assert h.history("qual-b", r.digest) == []                         # RLS : autre tenant
+    assert len(h.history("qual-a", r.subject)) == 1
+    assert h.history("qual-b", r.subject) == []                         # RLS : autre tenant
     with owner.begin() as c:
         row = c.execute(text("SELECT actor, request_id, detail::text FROM audit_log "
-                             "WHERE action = 'quality.decision' AND target = :d"), {"d": r.digest}).one()
+                             "WHERE action = 'quality.decision' AND target = :d"), {"d": r.subject}).one()
     assert row[0] == "chef-1" and row[1] == "corr-31"
     assert "1475000" not in row[2] and "FAC-Q-1" not in row[2] and json.loads(row[2])["policy_id"] == KORA.id
 
@@ -120,7 +126,7 @@ def test_concurrent_decisions_from_several_gateways_leave_exactly_one_row(db):
     assert len(winners) == 1
     with owner.begin() as c:
         count = c.execute(text("SELECT count(*) FROM audit_log WHERE action = 'quality.decision' "
-                               "AND target = :d"), {"d": r.digest}).scalar()
+                               "AND target = :d"), {"d": r.subject}).scalar()
     assert count == 1
 
 
@@ -128,6 +134,16 @@ def test_history_cannot_be_altered_even_by_owner(db):
     owner, _ = db
     with pytest.raises(DBAPIError), owner.begin() as c:
         c.execute(text("UPDATE audit_log SET detail = '{}'::jsonb WHERE action = 'quality.decision'"))
+
+
+def test_history_refuses_isolation_levels_where_the_lock_would_not_protect(db):
+    _, app = db
+    d = decide(report("1 475 003"), submitted_by="a", reviewer="b", reviewer_roles=ROLES, approve=False,
+               reason="total faux")
+    rr = app.execution_options(isolation_level="REPEATABLE READ")
+    with pytest.raises(AuditUnavailable):
+        PostgresQualityHistory(rr).record("qual-a", d)
+    assert PostgresQualityHistory(app).history("qual-a", d.subject) == []
 
 
 def test_unknown_tenant_and_database_failure_mean_no_decision(db):
@@ -140,3 +156,20 @@ def test_unknown_tenant_and_database_failure_mean_no_decision(db):
     with pytest.raises(AuditUnavailable):
         PostgresQualityHistory(dead).record("qual-a", d)
     dead.dispose()
+
+
+def test_rejection_is_not_bypassed_by_reevaluating_the_same_subject_later(db):
+    _, app = db
+    h = PostgresQualityHistory(app)
+    raw = {"numero": "FAC-Q-9", "date_document": "02/12/2026", "devise": "GNF", "montant_ht": "1 250 000",
+           "tva": "225 000", "montant_ttc": "1 475 000"}
+    cands = [Candidate(k, v, 95) for k, v in raw.items()]
+    day1 = evaluate(KORA, cands, subject="doc:facture-q9", today=TODAY)
+    h.record("qual-a", decide(day1, submitted_by="agent", reviewer="chef-1", reviewer_roles=ROLES,
+                              approve=False, reason="fournisseur inconnu"))
+    day2 = evaluate(KORA, cands, subject="doc:facture-q9", today=date(2026, 12, 10))
+    assert day2.digest != day1.digest
+    with pytest.raises(QualityConflict):
+        h.record("qual-a", decide(day2, submitted_by="agent", reviewer="chef-2", reviewer_roles=ROLES,
+                                  approve=True))
+    assert [d["decision"] for d in h.history("qual-a", "doc:facture-q9")] == ["rejected"]

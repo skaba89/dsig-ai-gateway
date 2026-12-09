@@ -34,7 +34,7 @@
       ],
       "checks": [
         {"type": "date_order", "before": "date_document", "after": "date_limite_depot"},
-        {"type": "date_window", "field": "date_limite_depot", "max_past_days": 0}
+        {"type": "date_window", "field": "date_limite_depot", "max_past_days": 0, "severity": "block"}
       ]
     },
     {
