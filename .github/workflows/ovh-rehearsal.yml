@@ -44,7 +44,7 @@ jobs:
           echo "::add-mask::$key"
           echo "QUALIFICATION_KEY=$key" >> "$GITHUB_ENV"
           rm /tmp/keys.txt
-          printf 'DSIG_UID=%s\nDSIG_GID=%s\nAI_MODEL=qwen3:0.6b\nAI_ALLOWED_MODELS=qwen3:0.6b,qwen3:1.7b\nGATEWAY_PORT=18080\n' \
+          printf 'DSIG_UID=%s\nDSIG_GID=%s\nAI_MODEL=qwen3:0.6b\nAI_ALLOWED_MODELS=qwen3:0.6b,qwen3:1.7b\nGATEWAY_PORT=18080\nOLLAMA_MEM_LIMIT=2g\n' \
             "$(id -u)" "$(id -g)" > .env
       - name: étape 2 — installation Ultra-Lite + inférence réelle mesurée (0.6B et 1.7B)
         # Runner 2 vCPU : dérogation journalisée, propre à la répétition.

@@ -7,11 +7,13 @@ PSI_FILE="${PSI_FILE:-/proc/pressure/memory}"
 
 meminfo_kib() { awk -v k="$1:" '$1==k{print $2}' "$MEMINFO_FILE"; }
 
-# Réserve mémoire (Mio) : max(1024, 10 % de MemTotal). Même formule que membudget.py.
+# Réserve mémoire (Mio) : max(3072, 10 % de MemTotal). Même formule et même
+# plancher que membudget.py ; DSIG_RESERVE_MIN_MIB ne peut que le relever.
 reserve_mib() {
   local total=$(( $(meminfo_kib MemTotal) / 1024 ))
-  local pct=$(( total / 10 ))
-  (( pct > 1024 )) && echo "$pct" || echo 1024
+  local floor=3072 pct=$(( total / 10 ))
+  [[ "${DSIG_RESERVE_MIN_MIB:-}" =~ ^[0-9]+$ ]] && (( DSIG_RESERVE_MIN_MIB > floor )) && floor=$DSIG_RESERVE_MIN_MIB
+  (( pct > floor )) && echo "$pct" || echo "$floor"
 }
 
 # Pression mémoire PSI "full avg10" (0 si le noyau ne l'expose pas).
