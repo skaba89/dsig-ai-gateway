@@ -99,7 +99,7 @@ RLS, rôle `dsig_app`), avec `target` = sujet :
   (montants, NIF, téléphones) sont masquées (`[nombre]`), mais un nom saisi par le validateur y resterait —
   consigne : motiver sans données personnelles.
 
-Le `digest` couvre le sujet, le **contenu** de la politique (empreinte de sa forme canonique : seuils,
+Le `digest` couvre le sujet, le **contenu** de la politique (empreinte canonique, ensembles triés, identique d’un processus à l’autre : seuils,
 contrôles, gravités), la date d'évaluation, tous les candidats et les motifs amont : mêmes entrées ⇒
 même rapport.
 
@@ -107,7 +107,7 @@ même rapport.
 
 | Suite | Environnement | Résultat |
 |---|---|---|
-| `tests/unit/test_quality_engine.py` | local | 99 passés, 0 ignoré |
+| `tests/unit/test_quality_engine.py` | local | 100 passés, 0 ignoré (dont empreinte stable sous 4 `PYTHONHASHSEED`) |
 | `tests/unit` complet | local | 299 passés, 3 ignorés (préexistants, hors V31) |
 | `tests/integration/test_v31_quality.py` | PostgreSQL réel `pgvector/pgvector:1.0.0-pg17`, rôle `dsig_app` | 8 passés, 0 ignoré : durabilité, RLS, rejeu, décision contraire refusée, rejet non contournable le lendemain, 6 passerelles concurrentes → 1 ligne, isolation REPEATABLE READ refusée, `UPDATE` refusé même au propriétaire, base indisponible |
 | V03 (21) + V27 gouvernance (12) + V31 (8) ensemble | idem + Valkey réel | 41 passés, 0 ignoré |

@@ -130,7 +130,7 @@ def _settle(decision: QualityDecision, stored: dict | None) -> dict:
     if stored is None:
         return decision.detail()
     if not decision.same_decision(stored):
-        raise QualityConflict("une décision différente a déjà été enregistrée pour ce rapport")
+        raise QualityConflict("une autre décision, ou un autre rapport, est déjà enregistré pour ce sujet")
     return stored
 
 

@@ -5,6 +5,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from gateway.contracts import OcrResult
@@ -530,3 +531,20 @@ def test_same_subject_other_report_is_never_covered_by_the_stored_decision():
     assert other.digest != first.digest
     with pytest.raises(QualityConflict):
         h.record("t", decide(other, submitted_by="a", reviewer="b", reviewer_roles=ROLES, approve=True))
+
+
+def test_policy_fingerprint_and_digest_are_stable_across_processes():
+    """Relecture V11-V20 de 136be52 : frozenset sérialisé selon PYTHONHASHSEED."""
+    import os
+    import subprocess
+    import sys
+
+    code = ("from datetime import date;from gateway.quality import Candidate, evaluate, get_policy;"
+            "from gateway.quality.engine import policy_fingerprint;p=get_policy('kora-finance.invoice');"
+            "r=evaluate(p,[Candidate('numero','F-1',90)],subject='s',today=date(2026,12,9));"
+            "print(policy_fingerprint(p), r.digest)")
+    app_dir = str(Path(__file__).resolve().parents[2] / "app")
+    outs = {subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True,  # noqa: S603
+                           env={**os.environ, "PYTHONHASHSEED": seed, "PYTHONPATH": app_dir}).stdout
+            for seed in ("1", "2", "3", "4")}
+    assert len(outs) == 1, outs

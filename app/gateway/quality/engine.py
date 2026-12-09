@@ -292,8 +292,15 @@ SUBJECT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/#-]{0,127}")
 
 
 def policy_fingerprint(policy: QualityPolicy) -> str:
-    """Empreinte du CONTENU de la politique (seuils, contrôles, gravités), pas seulement de son id."""
-    return hashlib.sha256(policy.model_dump_json().encode()).hexdigest()
+    """Empreinte du CONTENU de la politique (seuils, contrôles, gravités), pas seulement de son id.
+
+    Canonique : identique d'un processus à l'autre. ``model_dump_json`` sérialise un
+    ``frozenset`` dans l'ordre de hachage (``PYTHONHASHSEED``) : les ensembles sont triés.
+    """
+    data = policy.model_dump(mode="json")
+    data["allowed_currencies"] = sorted(data["allowed_currencies"])
+    blob = json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(blob.encode()).hexdigest()
 
 
 def _digest(subject: str, policy: QualityPolicy, cands: Sequence[Candidate], today: date,
