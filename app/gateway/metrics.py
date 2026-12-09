@@ -34,5 +34,8 @@ class Metrics:
         self.route_decisions = Counter(
             "dsig_route_decisions", "Décisions du routeur de modèles",
             ["task", "model", "reason"], registry=r)
+        self.rag_ungrounded = Counter(
+            "dsig_rag_ungrounded", "Réponses RAG non fondées (V24), par premier motif", ["reason"],
+            registry=r)
         self.queue_depth = Gauge(
             "dsig_queue_depth", "Travaux par état", ["state"], registry=r)

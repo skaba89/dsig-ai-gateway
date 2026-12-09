@@ -15,9 +15,9 @@ def test_single_head_and_linear_chain():
     cfg = Config(str(APP / "alembic.ini"))
     cfg.set_main_option("script_location", str(APP / "migrations"))
     scripts = ScriptDirectory.from_config(cfg)
-    assert scripts.get_heads() == ["0005_audit_trail"]
+    assert scripts.get_heads() == ["0006_rag_hybrid"]
     chain = [r.revision for r in scripts.walk_revisions("base", "heads")]
-    assert chain == ["0005_audit_trail", "0004_retention", "0003_usage_history", "0002_rag_support", "0001_initial"]
+    assert chain == ["0006_rag_hybrid", "0005_audit_trail", "0004_retention", "0003_usage_history", "0002_rag_support", "0001_initial"]
 
 
 def test_0005_downgrade_really_removes_the_audit_writes():

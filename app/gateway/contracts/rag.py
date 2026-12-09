@@ -1,6 +1,8 @@
 """Retrieval-augmented generation contract (V06)."""
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -12,6 +14,9 @@ class RagQuery(BaseModel):
     top_k: int = Field(default=4, ge=1, le=10)
     # Chunks scoring below this cosine similarity are ignored.
     min_score: float = Field(default=0.35, ge=0, le=1)
+    # V24 : "hybrid" = vecteurs + plein texte français (fusion RRF). Défaut inchangé
+    # tant que la mesure (rag-eval) n'a pas montré un gain.
+    mode: Literal["vector", "hybrid"] = "vector"
 
 
 class Citation(BaseModel):
@@ -32,3 +37,8 @@ class RagAnswer(BaseModel):
     request_id: str | None = None
     # V11 : version du prompt système utilisé (traçabilité des réponses).
     prompt_version: str | None = None
+    # V24 : contrôle déterministe de la réponse. ``grounded`` faux = au moins une
+    # référence absente/invalide ou un nombre absent des sources citées : la réponse
+    # NE DOIT PAS être présentée comme vérifiée. ``None`` = modèle non appelé.
+    grounded: bool | None = None
+    grounding_issues: list[str] = Field(default_factory=list)

@@ -122,16 +122,81 @@ class Hit:
     score: float
 
 
+# V24 : recherche hybride. Les deux classements (vecteurs, plein texte français) sont
+# fusionnés par Reciprocal Rank Fusion ; le score affiché et filtré par ``min_score``
+# reste la similarité cosinus, pour que le seuil garde le même sens dans les deux modes.
+RRF_K = 60
+_HYBRID_TEMPLATE = (
+    "WITH cand AS ("
+    "  SELECT c.id FROM document_chunks c JOIN documents d ON d.id = c.document_id "
+    "  WHERE c.tenant_id = :t AND d.tenant_id = :t AND d.collection = :col AND c.embedding_model = :m "
+    "  ORDER BY c.embedding::vector(DIM) <=> CAST(:q AS vector(DIM)) LIMIT :n), "
+    "v AS (SELECT c.id, "
+    "  row_number() OVER (ORDER BY c.embedding::vector(DIM) <=> CAST(:q AS vector(DIM))) AS r "
+    "  FROM document_chunks c WHERE c.id IN (SELECT id FROM cand)), "
+    "l AS (SELECT c.id, row_number() OVER (ORDER BY ts_rank_cd(c.tsv, to_tsquery('french', :lq)) DESC) AS r "
+    "  FROM document_chunks c JOIN documents d ON d.id = c.document_id "
+    "  WHERE c.tenant_id = :t AND d.tenant_id = :t AND d.collection = :col AND c.embedding_model = :m "
+    "  AND :lq <> '' AND c.tsv @@ to_tsquery('french', :lq) "
+    "  ORDER BY ts_rank_cd(c.tsv, to_tsquery('french', :lq)) DESC LIMIT :n) "
+    "SELECT c.document_id, c.id, c.page, c.content, "
+    "1 - (c.embedding::vector(DIM) <=> CAST(:q AS vector(DIM))) AS score, "
+    "COALESCE(1.0 / (:rk + v.r), 0) + COALESCE(1.0 / (:rk + l.r), 0) AS fused "
+    "FROM document_chunks c LEFT JOIN v ON v.id = c.id LEFT JOIN l ON l.id = c.id "
+    "WHERE c.tenant_id = :t AND (v.id IS NOT NULL OR l.id IS NOT NULL) "
+    "ORDER BY fused DESC, score DESC LIMIT :k")
+_HYBRID_SQL = {d: text(_HYBRID_TEMPLATE.replace("DIM", str(d))) for d in (384, 768, 1024)}
+_LEX_WORD = re.compile(r"[0-9a-zàâäçéèêëîïôöùûüÿœæ]{3,}")
+
+
+def lexical_query(question: str) -> str:
+    """Requête ``to_tsquery`` en OU sur les mots de la question.
+
+    Seuls des mots alphanumériques passent (pas d'opérateur ni de guillemet venus de
+    l'appelant) ; la racinisation et les mots vides sont laissés à PostgreSQL."""
+    words = list(dict.fromkeys(_LEX_WORD.findall(question.lower())))[:32]
+    return " | ".join(words)
+
+
 def search(engine: Engine, tenant_id: uuid.UUID, embedder: Embedder, question: str, *,
-           collection: str, top_k: int, min_score: float) -> list[Hit]:
+           collection: str, top_k: int, min_score: float, mode: str = "vector") -> list[Hit]:
     qvec = "[" + ",".join(f"{x:.7f}" for x in embedder.embed([question])[0]) + "]"
     if embedder.dimensions not in _SEARCH_SQL:
         raise ValueError("unsupported embedding dimensions")
-    sql = _SEARCH_SQL[embedder.dimensions]
+    params = {"q": qvec, "t": tenant_id, "col": collection, "m": embedder.model, "k": top_k}
+    if mode == "hybrid":
+        sql = _HYBRID_SQL[embedder.dimensions]
+        params.update(lq=lexical_query(question), n=max(top_k * 4, 20), rk=RRF_K)
+    elif mode == "vector":
+        sql = _SEARCH_SQL[embedder.dimensions]
+    else:
+        raise ValueError("unknown search mode")
     with tenant_tx(engine, tenant_id) as conn:
-        rows = conn.execute(sql, {"q": qvec, "t": tenant_id, "col": collection, "m": embedder.model,
-                                  "k": top_k}).all()
+        rows = conn.execute(sql, params).all()
     return [Hit(str(r[0]), str(r[1]), r[2], r[3], float(r[4])) for r in rows if float(r[4]) >= min_score]
+
+
+def delete_document(engine: Engine, tenant_id: uuid.UUID, document_id: str, *, actor: str,
+                    request_id: str | None = None) -> int | None:
+    """Suppression effective (V24) : document, fragments et vecteurs (cascade), tracée.
+
+    Retourne le nombre de fragments supprimés, ``None`` si le document n'existe pas pour
+    ce tenant (aucune fuite d'existence entre tenants)."""
+    try:
+        doc = uuid.UUID(document_id)
+    except ValueError:
+        return None
+    with tenant_tx(engine, tenant_id) as conn:
+        params = {"t": tenant_id, "d": doc}
+        n = conn.execute(text("SELECT count(*) FROM document_chunks "
+                              "WHERE tenant_id = :t AND document_id = :d"), params).scalar_one()
+        gone = conn.execute(text("DELETE FROM documents WHERE tenant_id = :t AND id = :d "
+                                 "RETURNING collection"), params).first()
+        if gone is None:
+            return None
+        audit(conn, actor, "document.delete", target=str(doc), request_id=request_id,
+              detail=json.dumps({"collection": gone.collection, "chunks": n}))
+    return int(n)
 
 
 _TAG = re.compile(r"</?\s*source[^>]*>", re.IGNORECASE)
@@ -146,7 +211,44 @@ def build_messages(question: str, hits: list[Hit]) -> list[dict[str, str]]:
 
 
 def cited(answer: str, hits: list[Hit]) -> list[Citation]:
+    """Sources réellement citées par la réponse. V24 : sans référence ``[n]`` valide,
+    AUCUNE citation (auparavant toutes les sources étaient rattachées, ce qui
+    présentait une réponse non sourcée comme vérifiée)."""
     nums = {int(n) for n in re.findall(r"\[(\d{1,2})\]", answer)}
-    chosen = [h for i, h in enumerate(hits, start=1) if i in nums] or hits
+    chosen = [h for i, h in enumerate(hits, start=1) if i in nums]
     return [Citation(document_id=h.document_id, chunk_id=h.chunk_id, page=h.page, score=round(h.score, 4),
                      excerpt=h.content[:500]) for h in chosen]
+
+
+_NUMBER = re.compile(r"\d[\d\s.,]*\d|\d")
+
+
+def _digits(token: str) -> str:
+    return re.sub(r"\D", "", token)
+
+
+def grounding_issues(answer: str, hits: list[Hit]) -> list[str]:
+    """Contrôle déterministe des réponses non fondées (V24). Liste vide = fondée.
+
+    - ``no_citation`` : aucune référence ``[n]`` vers une source fournie ;
+    - ``invalid_citation`` : référence vers un numéro de source inexistant ;
+    - ``unsupported_number:<n>`` : un nombre de la réponse n'apparaît dans aucune
+      source citée (montants, dates, pourcentages : les erreurs les plus coûteuses).
+    """
+    refs = [int(n) for n in re.findall(r"\[(\d{1,2})\]", answer)]
+    issues = []
+    valid = [r for r in refs if 1 <= r <= len(hits)]
+    if not valid:
+        issues.append("no_citation")
+    if any(not 1 <= r <= len(hits) for r in refs):
+        issues.append("invalid_citation")
+    if not valid:
+        return issues  # rien n'est sourcé : inutile de vérifier les nombres un par un
+    sources = " ".join(hits[r - 1].content for r in set(valid))
+    source_digits = {_digits(m) for m in _NUMBER.findall(sources)}
+    body = re.sub(r"\[\d{1,2}\]", " ", answer)
+    for m in _NUMBER.findall(body):
+        d = _digits(m)
+        if len(d) >= 2 and d not in source_digits and not any(d in s for s in source_digits):
+            issues.append(f"unsupported_number:{m.strip()}")
+    return issues

@@ -500,6 +500,24 @@
     "title": "CredentialInfo",
     "type": "object"
    },
+   "DeleteResult": {
+    "properties": {
+     "deleted_chunks": {
+      "title": "Deleted Chunks",
+      "type": "integer"
+     },
+     "document_id": {
+      "title": "Document Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "document_id",
+     "deleted_chunks"
+    ],
+    "title": "DeleteResult",
+    "type": "object"
+   },
    "EngineState": {
     "enum": [
      "up",
@@ -966,6 +984,24 @@
       "title": "Citations",
       "type": "array"
      },
+     "grounded": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Grounded"
+     },
+     "grounding_issues": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Grounding Issues",
+      "type": "array"
+     },
      "insufficient_information": {
       "title": "Insufficient Information",
       "type": "boolean"
@@ -1027,6 +1063,15 @@
       "minimum": 0.0,
       "title": "Min Score",
       "type": "number"
+     },
+     "mode": {
+      "default": "vector",
+      "enum": [
+       "vector",
+       "hybrid"
+      ],
+      "title": "Mode",
+      "type": "string"
      },
      "question": {
       "maxLength": 2000,
@@ -2011,6 +2056,65 @@
      }
     },
     "summary": "Ingest Document",
+    "tags": [
+     "rag"
+    ]
+   }
+  },
+  "/v1/rag/documents/{document_id}": {
+   "delete": {
+    "description": "Suppression effective du document, de ses fragments et vecteurs (V24), tracée dans l'audit.",
+    "operationId": "delete_document_v1_rag_documents__document_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "document_id",
+      "required": true,
+      "schema": {
+       "title": "Document Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeleteResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Document",
     "tags": [
      "rag"
     ]

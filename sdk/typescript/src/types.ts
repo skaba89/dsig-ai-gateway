@@ -95,6 +95,11 @@ export interface CredentialInfo {
   status: string;
 }
 
+export interface DeleteResult {
+  deleted_chunks: number;
+  document_id: string;
+}
+
 export type EngineState = "up" | "down" | "unknown";
 
 export interface IngestResult {
@@ -179,6 +184,8 @@ export interface QuotaLimit {
 export interface RagAnswer {
   answer: string;
   citations: Citation[];
+  grounded?: boolean | null;
+  grounding_issues?: string[];
   insufficient_information: boolean;
   model?: string | null;
   prompt_version?: string | null;
@@ -188,6 +195,7 @@ export interface RagAnswer {
 export interface RagQuery {
   collection?: string;
   min_score?: number;
+  mode?: string;
   question: string;
   top_k?: number;
 }
