@@ -213,10 +213,48 @@ def test_wait_job_passes_remaining_budget_to_http_and_waits(clock, reply):
         return httpx.Response(200, json={"id": "j1", "status": "succeeded" if reply == "late_success" else "queued"})
 
     with GatewayClient("http://gw", KEY, timeout_s=20, transport=httpx.MockTransport(handle)) as c:
-        with pytest.raises(DeadlineExceededError, match="j1"):
-            c.wait_job("j1", timeout_s=3, poll_s=10)
+        if reply == "late_success":
+            # Réponse reçue : elle est rendue, même arrivée après l'échéance (correctif post-#51).
+            assert c.wait_job("j1", timeout_s=3, poll_s=10)["status"] == "succeeded"
+        else:
+            with pytest.raises(DeadlineExceededError, match="j1"):
+                c.wait_job("j1", timeout_s=3, poll_s=10)
     assert seen == [3]
     assert clock.waits == ([3] if reply != "late_success" else [])
+
+
+@pytest.mark.parametrize("status,expected", [(200, None), (422, InvalidRequestError)])
+def test_response_received_at_the_deadline_is_never_replaced_by_a_timeout(clock, status, expected):
+    """Un appel non idempotent (chat) traité et facturé par la passerelle ne doit pas
+    devenir DeadlineExceededError parce que l'échéance tombe pendant la réponse."""
+    calls = []
+
+    def handle(req):
+        calls.append(1)
+        clock.now += 7  # la réponse arrive après l'échéance de 6 s
+        if status == 200:
+            return httpx.Response(200, json={"text": "4", "model": "m", "request_id": "r1"})
+        return err(422, "invalid_request")
+
+    with GatewayClient("http://gw", KEY, timeout_s=6, transport=httpx.MockTransport(handle)) as c:
+        if expected is None:
+            assert c.chat("2+2")["text"] == "4"
+        else:
+            with pytest.raises(expected):
+                c.chat("2+2")
+    assert calls == [1]
+
+
+def test_cancel_job_encodes_the_job_identifier():
+    paths = []
+
+    def handle(req):
+        paths.append(req.url.raw_path)
+        return httpx.Response(200, json={"id": "a/b", "status": "cancelled"})
+
+    with client(handle) as c:
+        c.cancel_job("a/b?x")
+    assert paths == [b"/v1/jobs/a%2Fb%3Fx"]
 
 
 def test_timeout_config_rejects_nonfinite_values():

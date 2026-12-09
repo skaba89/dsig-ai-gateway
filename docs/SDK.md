@@ -37,6 +37,9 @@ document. Documents et audit : `UnavailableError` (503) sans PostgreSQL.
 TypeScript ajoute `TransportError` (pas de réponse HTTP).
 `DeadlineExceededError` signale l’épuisement du délai global. En Python, cette
 erreur hérite de `TimeoutError`. En TypeScript, elle hérite de `TransportError`.
+Elle n’est levée que si **aucune réponse** n’a été reçue à temps : une réponse reçue
+(succès ou erreur HTTP) est toujours rendue telle quelle, même si l’échéance tombe
+pendant son traitement, car la passerelle a déjà exécuté et facturé la requête.
 
 ## Nouvelles tentatives (bornées : `max_retries`, `max_retry_wait_s`)
 
