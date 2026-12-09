@@ -38,9 +38,16 @@ Un runner GitHub n'est **pas** l'environnement cible : rien ne dépasse 70.
 | V14 Cockpit | — | **70** | Playwright navigateur → BFF → passerelle, **deux profils** : Ultra-Lite, et Enterprise contre **PostgreSQL et Valkey réels** (document ingéré, travail soumis, ligne d'audit et compteurs de quota relus à l'écran, 4/4 sans test ignoré) ; 13 écrans sur sources réelles ; modèle et embedding simulés (mesurés par `rag-eval`) | déploiement sur le VPS |
 | V15 SDK Python / TypeScript | — | **70** | contrat contre l'application réelle ; TS bout en bout ; types générés et vérifiés | publication + adoption par une application |
 | V17 Observabilité | — | **50** | règles et configuration validées (promtool, amtool), tests unitaires d'alertes ; jamais exécutée contre la passerelle en marche | Prometheus réel sur le VPS, envoi Telegram vérifié |
+| V27 Workflows et gouvernance des approbations | — | **70** | PR #56 (`2d1c4b7`) : audit PostgreSQL durable d'abord, puis Valkey ; annulation durable restaurée après une perte de Valkey ; `TRUNCATE` du journal refusé ; séparation des responsabilités ; 12 tests d'intégration contre PostgreSQL et Valkey réels ; relecture indépendante de chaque SHA (`docs/QUALIFICATION.md`) | consommateur d'événements, planificateur et routes raccordés, puis qualification sur le VPS |
 | V19 Livraison (GHCR, signature, porte) | — | **50** | images, Trivy, SBOM, signature/vérification réelles (registre jetable) ; porte testée ; **aucune publication réelle** | clé DSIG + première version publiée + REC |
 
-## Score global : **64 / 100** (1 145 / 18)
+## Score global : **64 / 100** (1 215 / 19 = 63,9)
+
+Après V27 (#56, 2026-12-09) : V27 a été ajouté à 70. Ce niveau correspond à des tests en CI
+contre des services réels : rien n'a été exécuté sur le VPS. Le score global ne change pas.
+Avant : 64 (1 145 / 18). Les lots V23, V25–V26 et V28, fusionnés dans `integration/v21-v30`,
+ne sont pas encore notés ici. Leurs propriétaires doivent les ajouter avec leurs preuves.
+Aucune note n'est attribuée sans preuve.
 
 Après la fenêtre E du 2026-12-09 (VPS) : socle 80 → 85, routeur 70 → 80. Avant : 63.
 

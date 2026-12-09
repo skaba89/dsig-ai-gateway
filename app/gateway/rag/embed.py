@@ -35,6 +35,9 @@ class OllamaEmbedder:
         self._clock, self._sleep = clock, sleep
         self._http = httpx.Client(base_url=base_url, timeout=timeout_s, trust_env=False, transport=transport)
 
+    def close(self) -> None:
+        self._http.close()
+
     def _resident(self) -> bool:
         res = self._http.get("/api/ps", timeout=2)
         res.raise_for_status()

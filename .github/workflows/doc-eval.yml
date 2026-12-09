@@ -1,0 +1,64 @@
+name: doc-eval
+# V23 : évaluation mesurée de l'intelligence documentaire (type + champs) sur un
+# corpus synthétique annoté, en PDF texte, DOCX et scans lus par Tesseract réel.
+# Runner GitHub, jamais le VPS ni des documents client.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "app/gateway/documents/**"
+      - "app/gateway/contracts/documents.py"
+      - "tests/doc_eval/**"
+      - ".github/workflows/doc-eval.yml"
+  push:
+    branches: [main, "integration/**"]
+    paths:
+      - "app/gateway/documents/**"
+      - "tests/doc_eval/**"
+permissions:
+  contents: read
+concurrency:
+  group: doc-eval-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: "app/requirements*.txt" }
+      - name: Tesseract (fra, eng) et police des scans synthétiques
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng fonts-dejavu-core
+          tesseract --version | head -1
+      - run: pip install -r app/requirements-dev.txt
+      - name: évaluation (PDF texte, DOCX, scans Tesseract)
+        run: python -m pytest -v -rs -p no:cacheprovider --junitxml=reports/doc-eval.xml tests/doc_eval
+      - name: aucun test ignoré
+        run: |
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          r = ET.parse("reports/doc-eval.xml").getroot()
+          s = r if r.tag == "testsuite" else r.find("testsuite")
+          skipped, total = int(s.get("skipped")), int(s.get("tests"))
+          print(f"tests={total} skipped={skipped}")
+          assert total > 0 and skipped == 0, "des tests d'évaluation ont été ignorés"
+          PY
+      - name: résumé des mesures
+        if: always()
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, pathlib
+          print("| format | documents | type | précision | rappel | F1 | durée (s) |")
+          print("|---|---|---|---|---|---|---|")
+          for p in sorted(pathlib.Path("reports").glob("doc-eval-*.json")):
+              r = json.loads(p.read_text("utf-8"))
+              print(f"| {r['format']} | {r['documents']} | {r['exactitude_type']} | {r['precision_champs']} "
+                    f"| {r['rappel_champs']} | {r['f1_champs']} | {r['duree_s']} |")
+          PY
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with: { name: doc-eval-report, path: reports/ }
