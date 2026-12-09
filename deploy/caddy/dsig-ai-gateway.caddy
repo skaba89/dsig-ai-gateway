@@ -1,0 +1,39 @@
+# Extrait Caddy pour la DSIG AI Gateway (V19) — FICHIER DE RÉFÉRENCE, JAMAIS APPLIQUÉ
+# AUTOMATIQUEMENT. Le Caddy du VPS est partagé par toutes les applications DSIG :
+# toute modification passe par l'exploitant, après `caddy validate` et accord DSIG.
+#
+# Exposition recommandée : AUCUNE. Les SaaS DSIG appellent la passerelle depuis
+# leurs backends, sur le même hôte (http://127.0.0.1:18080). Ce bloc ne sert que
+# si un backend hors du VPS doit l'appeler ; il n'est alors ouvert qu'aux
+# adresses de ces backends.
+#
+# Remplacer : ia.example.dsig.gn (nom DNS validé), 203.0.113.10 (IP autorisées).
+ia.example.dsig.gn {
+	@allowed remote_ip 203.0.113.10
+	handle @allowed {
+		# Jamais d'accès public aux métriques ni à la documentation interactive.
+		@internal path /metrics /docs /redoc /openapi.json
+		respond @internal 404
+
+		request_body {
+			max_size 12MB
+		}
+		reverse_proxy 127.0.0.1:18080 {
+			transport http {
+				response_header_timeout 300s
+			}
+		}
+	}
+	respond 403
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+	log {
+		output file /var/log/caddy/dsig-ai-gateway.log
+		format json
+	}
+}
