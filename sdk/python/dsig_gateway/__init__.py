@@ -22,6 +22,7 @@ import time
 import uuid
 from email.utils import parsedate_to_datetime
 from typing import Any, cast
+from urllib.parse import quote
 
 import httpx
 
@@ -31,6 +32,7 @@ from .types import (
     AuditList,
     ChatResponse,
     ConfigView,
+    DeleteResult,
     IngestResult,
     JobType,
     JobView,
@@ -251,7 +253,13 @@ class GatewayClient:
                                                 data={"collection": collection}))
 
     def rag_query(self, question: str, collection: str = "default", top_k: int = 4,
-                  request_id: str | None = None) -> RagAnswer:
-        body = {"question": question, "collection": collection, "top_k": top_k}
+                  request_id: str | None = None, mode: str = "vector") -> RagAnswer:
+        """``grounded`` faux dans la réponse : ne pas présenter le texte comme vérifié."""
+        body = {"question": question, "collection": collection, "top_k": top_k, "mode": mode}
         return cast(RagAnswer, self._request("POST", "/v1/rag/query", idempotent=False, request_id=request_id,
                                              json=body))
+
+    def rag_delete(self, document_id: str) -> DeleteResult:
+        """Suppression effective du document, de ses fragments et vecteurs (V24)."""
+        path = f"/v1/rag/documents/{quote(document_id, safe='')}"
+        return cast(DeleteResult, self._request("DELETE", path, idempotent=True))

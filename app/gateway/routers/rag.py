@@ -73,7 +73,7 @@ async def query(body: RagQuery, request: Request,
                                                estimate_tokens=estimate) as reservation:
         hits = await run_in_threadpool(rag.search, engine, tid, embedder, body.question,
                                        collection=body.collection, top_k=body.top_k,
-                                       min_score=body.min_score)
+                                       min_score=body.min_score, mode=body.mode)
         rid = request.state.request_id
         if not hits:
             # Aucune source pertinente : on ne sollicite pas le modele (pas d'invention).
@@ -92,6 +92,35 @@ async def query(body: RagQuery, request: Request,
         reservation.tokens = (out.prompt_tokens or 0) + (out.completion_tokens or 0)
         reservation.meta["prompt_version"] = rag.PROMPT_VERSION
     insufficient = rag.INSUFFICIENT.lower()[:60] in out.text.lower()
+    issues = [] if insufficient else rag.grounding_issues(out.text, hits)
+    if issues:
+        request.app.state.metrics.rag_ungrounded.labels(issues[0].split(":")[0]).inc()
     return RagAnswer(answer=out.text, citations=[] if insufficient else rag.cited(out.text, hits),
                      insufficient_information=insufficient, model=model, request_id=rid,
-                     prompt_version=rag.PROMPT_VERSION)
+                     prompt_version=rag.PROMPT_VERSION, grounded=None if insufficient else not issues,
+                     grounding_issues=issues)
+
+
+class DeleteResult(BaseModel):
+    document_id: str
+    deleted_chunks: int
+
+
+@router.delete("/documents/{document_id}", response_model=DeleteResult)
+async def delete_document(document_id: str, request: Request,
+                          principal: Principal = Depends(require_scope("rag:write"))) -> DeleteResult:
+    """Suppression effective du document, de ses fragments et vecteurs (V24), tracée dans l'audit."""
+    engine = getattr(request.app.state, "db", None)
+    if engine is None:
+        raise HTTPException(503, "rag_unavailable")
+    tid = rag.tenant_uuid(engine, principal.tenant)
+    if tid is None:
+        raise HTTPException(403, "tenant_not_provisioned")
+    try:
+        n = await run_in_threadpool(rag.delete_document, engine, tid, document_id,
+                                    actor=principal.credential_id, request_id=request.state.request_id)
+    except SQLAlchemyError:
+        raise HTTPException(500, "delete_failed") from None
+    if n is None:
+        raise HTTPException(404, "document_not_found")
+    return DeleteResult(document_id=document_id, deleted_chunks=n)

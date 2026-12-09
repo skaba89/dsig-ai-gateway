@@ -82,13 +82,14 @@ def _ingest(engine, tenant, embedder):
     return tid, ids, time.monotonic() - started
 
 
-def _measure(engine, tid, ids, embedder):
+def _measure(engine, tid, ids, embedder, mode="vector"):
     r1 = r3 = 0
     rr, lat, top_rel, scores_out = [], [], [], []
     misses = []
     for item in CORPUS["queries"]:
         t = time.monotonic()
-        hits = rag.search(engine, tid, embedder, item["q"], collection="eval", top_k=10, min_score=-1.0)
+        hits = rag.search(engine, tid, embedder, item["q"], collection="eval", top_k=10, min_score=-1.0,
+                          mode=mode)
         lat.append(time.monotonic() - t)
         ranked = list(dict.fromkeys(ids[h.document_id] for h in hits))[:5]
         rel = set(item["relevant"])
@@ -104,7 +105,7 @@ def _measure(engine, tid, ids, embedder):
         hits = rag.search(engine, tid, embedder, q, collection="eval", top_k=1, min_score=-1.0)
         scores_out.append(hits[0].score if hits else 0.0)
     n = len(CORPUS["queries"])
-    return {"model": embedder.model, "recall_at_1": round(r1 / n, 3), "recall_at_3": round(r3 / n, 3),
+    return {"model": embedder.model, "mode": mode, "recall_at_1": round(r1 / n, 3), "recall_at_3": round(r3 / n, 3),
             "mrr_at_5": round(sum(rr) / n, 3), "query_latency_median_s": round(statistics.median(lat), 3),
             "top1_score_in_corpus": {"min": round(min(top_rel), 3), "median": round(statistics.median(top_rel), 3)},
             "top1_score_out_of_corpus": {"max": round(max(scores_out), 3),
@@ -120,7 +121,10 @@ def test_retrieval_bge_m3_against_lexical_baseline(engines):
     real["ingest_seconds"] = round(ingest_s, 1)
     htid, hids, _ = _ingest(engine, "eval-hash", HashingEmbedder())
     base = _measure(engine, htid, hids, HashingEmbedder())
-    RESULTS["retrieval"] = {"bge-m3": real, "baseline_lexical": base,
+    # V24 : même corpus en mode hybride (plein texte français + vecteurs, RRF). Mesuré
+    # et publié sans seuil : il ne devient le défaut que s'il fait au moins aussi bien.
+    hybrid = _measure(engine, tid, ids, bge, mode="hybrid")
+    RESULTS["retrieval"] = {"bge-m3": real, "bge-m3-hybrid": hybrid, "baseline_lexical": base,
                             "thresholds": {"recall_at_3": MIN_RECALL_AT_3, "mrr_at_5": MIN_MRR_AT_5}}
     _save()
     print(json.dumps(RESULTS["retrieval"], ensure_ascii=False, indent=1))
