@@ -50,7 +50,8 @@ async def ingest_document(request: Request, file: UploadFile = File(...),
                 result = await run_in_threadpool(extract_isolated, data, file.filename, MAX_BYTES)
                 doc_id, n, created = await run_in_threadpool(
                     rag.ingest, engine, tid, embedder, result, filename=file.filename or "document",
-                    data=data, collection=collection)
+                    data=data, collection=collection,
+                    actor=principal.credential_id, request_id=request.state.request_id)
         except Busy as exc:
             raise HTTPException(429, "busy", headers={"Retry-After": str(exc.retry_after)}) from None
         except Rejected as exc:

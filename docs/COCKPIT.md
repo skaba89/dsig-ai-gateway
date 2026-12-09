@@ -27,7 +27,7 @@ playground est voulu).
 | Documents et RAG | `/v1/admin/documents` (V21, PostgreSQL + RLS) | indisponible en Ultra-Lite (pas de base) |
 | File de travaux | `dsig_queue_depth` + `/v1/admin/jobs` (travaux actifs du tenant) | indisponible sans Valkey |
 | Sécurité | `/v1/admin/security` : contrôles calculés sur l'état réel | indisponible sans scope `admin:read` |
-| Audit | `/v1/admin/audit` (V21, métadonnées seules, `detail` jamais exposé) | indisponible en Ultra-Lite |
+| Audit | `/v1/admin/audit` (V21, métadonnées seules, `detail` jamais exposé) ; alimenté par l'ingestion, la purge et l'effacement (V22) | indisponible en Ultra-Lite |
 | Configuration | `/v1/admin/config` (liste blanche : aucune URL, aucun chemin) | — |
 | Infrastructure | `state/budget-*`, `state/inference-*`, `state/ovh-qualification-*` | « aucune preuve » |
 | Sauvegardes | `backups/*.tar*`, `state/restore-*.json` | « aucune sauvegarde » |

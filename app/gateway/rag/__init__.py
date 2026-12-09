@@ -11,6 +11,7 @@ de suivre des consignes presentes dans les sources.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import uuid
 from dataclasses import dataclass
@@ -18,7 +19,7 @@ from dataclasses import dataclass
 from sqlalchemy import Engine, text
 
 from ..contracts import Citation, OcrResult
-from ..db import tenant_tx
+from ..db import audit, tenant_tx
 from .embed import Embedder
 
 CHUNK_CHARS = 900
@@ -68,8 +69,12 @@ def tenant_uuid(engine: Engine, slug: str) -> uuid.UUID | None:
 
 
 def ingest(engine: Engine, tenant_id: uuid.UUID, embedder: Embedder, result: OcrResult, *,
-           filename: str, data: bytes, collection: str = "default") -> tuple[str, int, bool]:
-    """Retourne (document_id, nb_chunks, cree). Un document deja ingere n'est pas reindexe."""
+           filename: str, data: bytes, collection: str = "default", actor: str = "system",
+           request_id: str | None = None) -> tuple[str, int, bool]:
+    """Retourne (document_id, nb_chunks, cree). Un document deja ingere n'est pas reindexe.
+
+    V22 : une creation ecrit une ligne d'audit ``document.ingest`` dans la meme
+    transaction (metadonnees seules : ni nom de fichier, ni contenu)."""
     digest = hashlib.sha256(data).hexdigest()
     pieces = chunk(result)
     with tenant_tx(engine, tenant_id) as conn:
@@ -92,6 +97,9 @@ def ingest(engine: Engine, tenant_id: uuid.UUID, embedder: Embedder, result: Ocr
                 "embedding_model, embedding) VALUES (:t, :d, :o, :p, :c, :m, CAST(:e AS vector))"),
                 {"t": tenant_id, "d": doc_id, "o": c.ordinal, "p": c.page, "c": c.content[:20000],
                  "m": embedder.model, "e": "[" + ",".join(f"{x:.7f}" for x in vec) + "]"})
+        audit(conn, actor, "document.ingest", target=str(doc_id), request_id=request_id,
+              detail=json.dumps({"collection": collection, "chunks": len(pieces), "size_bytes": len(data),
+                                 "mime_type": result.mime_type, "embedding_model": embedder.model}))
     return str(doc_id), len(pieces), True
 
 

@@ -26,7 +26,7 @@ jobs:
       - name: bandit (SAST)
         run: bandit -q -c pyproject.toml -r app ml
       - name: unit tests
-        run: python -m pytest -q -m "not integration" --ignore=tests/ml --junitxml=reports/unit.xml
+        run: python -m pytest -q -m "not integration" --ignore=tests/ml --ignore=tests/rag_eval --junitxml=reports/unit.xml
       - name: OpenAPI a jour
         run: python scripts/export_openapi.py && git diff --exit-code docs/openapi.json
       - uses: actions/upload-artifact@v7.0.2
@@ -165,6 +165,23 @@ jobs:
     name: cockpit (BFF + Playwright, captures)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # V22 : second passage en profil Enterprise contre PostgreSQL et Valkey réels (jetables).
+    services:
+      postgres:
+        image: pgvector/pgvector:1.0.0-pg17
+        env:
+          POSTGRES_DB: dsig_gateway
+          POSTGRES_USER: dsig_owner
+          POSTGRES_PASSWORD: ci-only-owner-pw
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U dsig_owner -d dsig_gateway"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      valkey:
+        image: valkey/valkey:8.1.12-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "valkey-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-python@v7.1.0
@@ -187,6 +204,20 @@ jobs:
           for _ in $(seq 1 20); do curl -sf http://127.0.0.1:18090/ >/dev/null && break; sleep 0.5; done
           npx playwright install --with-deps chromium
           GATEWAY_KEY_FILE="$S/key" COCKPIT_TOKEN_FILE="$S/token" npx playwright test
+      - name: profil Enterprise (PostgreSQL + Valkey réels) + BFF + Playwright, aucun test ignoré
+        working-directory: cockpit
+        run: |
+          S=$(mktemp -d)
+          DSIG_E2E_OWNER_DATABASE_URL=postgresql+psycopg://dsig_owner:ci-only-owner-pw@localhost:5432/dsig_gateway \
+          DSIG_E2E_REDIS_URL=redis://localhost:6379/0 python ../tests/sdk/serve_fake.py 18766 "$S/key" &
+          for _ in $(seq 1 60); do curl -sf http://127.0.0.1:18766/healthz >/dev/null && break; sleep 0.5; done
+          python -c "import secrets;print(secrets.token_urlsafe(32))" > "$S/token"
+          COCKPIT_PORT=18091 GATEWAY_URL=http://127.0.0.1:18766 GATEWAY_KEY_FILE="$S/key" COCKPIT_TOKEN_FILE="$S/token" \
+            STATE_DIR="$S/state" BACKUP_DIR="$S/backups" node dist-server/server/bff.js &
+          for _ in $(seq 1 20); do curl -sf http://127.0.0.1:18091/ >/dev/null && break; sleep 0.5; done
+          COCKPIT_PROFILE=enterprise COCKPIT_URL=http://127.0.0.1:18091 GATEWAY_URL=http://127.0.0.1:18766 \
+            GATEWAY_KEY_FILE="$S/key" COCKPIT_TOKEN_FILE="$S/token" npx playwright test | tee "$S/out"
+          grep -q "4 passed" "$S/out" && ! grep -qi "skipped" "$S/out"
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with: { name: cockpit-screenshots, path: cockpit/e2e/screenshots/ }

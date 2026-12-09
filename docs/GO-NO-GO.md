@@ -1,4 +1,4 @@
-# Décision GO / NO-GO (2026-12-09, après V11–V20)
+# Décision GO / NO-GO (2026-12-09, après qualification réelle sur le VPS)
 
 La décision précédente (V03–V10) reste consultable dans l'historique git de ce fichier.
 
@@ -6,12 +6,13 @@ La décision précédente (V03–V10) reste consultable dans l'historique git de
 
 | Périmètre | Décision | Raison principale |
 |---|---|---|
-| Production (PRD) de la passerelle IA | **NO-GO** | aucune qualification sur le VPS ; signature DSIG inexistante ; porte PRD refuserait |
-| Profil Enterprise sur le VPS actuel | **NO-GO** | budget calculé 9 024 Mio pour 5,6–5,9 Gio disponibles |
-| qwen3:0.6b comme modèle de réponse | **NO-GO** | 8 à 10 cas sur 16 en français (calcul, capitale, sentiment faux) |
-| Étape 1 de qualification OVH (lecture seule) | **GO** sur décision de l'exploitant | ne démarre rien, ne modifie rien |
-| Étape 2 (installation Ultra-Lite + inférence mesurée) | **GO conditionnel** | seulement si `OLLAMA_MEM_LIMIT=2g`, `AI_MODEL=qwen3:1.7b`, budget GO **mesuré sur le VPS** (≥ 5 760 Mio), un seul garde-fou actif, accord DSIG |
-| Pilote applicatif (Kora Finance ou Guinea Tender IA) en REC | **NO-GO** tant que l'étape 2 n'est pas GO | drapeaux V16 restent désactivés |
+| Production (PRD) de la passerelle IA | **NO-GO** | étape 2 non GO ; signature DSIG inexistante ; porte PRD refuserait |
+| Profil Enterprise sur le VPS actuel | **NO-GO** | budget calculé 9 024 Mio pour 5,9–6,0 Gio disponibles |
+| qwen3:0.6b comme modèle de réponse | **NO-GO** | runner 8–10/16 ; sur le VPS réponses parfois tronquées ou imprécises (exploitant) |
+| Étape 1 de qualification OVH (lecture seule) | **exécutée : GO** (2026-12-09) | marge mémoire 143 Mio |
+| Étape 2 (installation Ultra-Lite + inférence mesurée) | **exécutée : NO-GO** (2026-12-09) | technique PASS (installation, readiness, sécurité 8/8, 0 OOM) ; fonctionnel qwen3:1.7b **PARTIAL 21/24** (connaissance sans RAG) ; seuil non abaissé |
+| Usage limité de qwen3:1.7b via la passerelle (extraction, traduction, calcul, classification) | **décision DSIG** | 18/18 sur ces cas au VPS ; jamais pour des questions de connaissance sans RAG |
+| Pilote applicatif (Kora Finance ou Guinea Tender IA) en REC | **NO-GO** | non-régression fonctionnelle des SaaS non faite ; drapeaux V16 restent désactivés |
 
 ## Ce qui est prouvé (CI, runner GitHub — pas le VPS)
 
@@ -28,9 +29,16 @@ La décision précédente (V03–V10) reste consultable dans l'historique git de
   Le seul échec de 1.7B est la capitale de la Guinée : **aucune question de
   connaissance sans RAG**.
 
+## Prouvé sur le VPS (2026-12-09, détail : `docs/QUALIFICATION.md`)
+
+Installation Ultra-Lite `b8dee3c` et readiness réelle ; passerelle authentifiée :
+qwen3:1.7b 21/24, médiane 3,1 s, pic 1 879 / 2 048 Mio, 0 OOM ; sécurité HTTP 8/8 ;
+conteneurs SaaS inchangés. Exploitant (installation V0.1) : qwen3:0.6b 10/10
+techniques, BGE-M3 1 024 dimensions opérationnel.
+
 ## Ce qui n'est pas prouvé
 
-Exécution sur le VPS ; latence et mémoire sur le VPS ; coexistence avec les SaaS
+Non-régression fonctionnelle des SaaS ; coexistence avec les SaaS
 DSIG en charge réelle ; envoi Telegram ; publication GHCR ; signature avec la clé
 DSIG ; restauration sur le VPS ; toute donnée client réelle.
 
@@ -42,7 +50,9 @@ DSIG ; restauration sur le VPS ; toute donnée client réelle.
 
 ## Décisions attendues de DSIG
 
-1. Autoriser l'étape 1 puis, si GO, l'étape 2 sur le VPS (commandes : `docs/DEPLOY-OVH.md`).
+1. Fournir `config/saas-endpoints.txt` (URLs de santé des SaaS) pour la non-régression
+   fonctionnelle ; décider de l'usage limité de qwen3:1.7b ; un seul intervenant à la fois
+   sur le projet Compose `dsig-ai-gateway` du VPS.
 2. Créer la clé de signature cosign et le secret `COSIGN_PRIVATE_KEY` (`docs/DELIVERY.md`).
 3. Choisir le premier pilote (Kora Finance ou Guinea Tender IA).
 4. Valider juridiquement RGPD/DPIA et la loi guinéenne citée (`docs/RGPD.md`).

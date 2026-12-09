@@ -21,33 +21,40 @@ Un runner GitHub n'est **pas** l'environnement cible : rien ne dépasse 70.
 
 | Objectif | Avant | Maintenant | Preuve | Pour monter d'un niveau |
 |---|---|---|---|---|
-| Socle Ultra-Lite (auth, limites, readiness, scripts) | 70 | **70** | CI + répétition OVH sur runner (installation réelle) | qualification sur le VPS (85) |
-| Inférence locale (Qwen3) | 10 | **55** | Ollama 0.40.21 réel sur runner : 0.6B 8–10/16, **1.7B 14/16**, pic 1 830 Mio sous limite 2 Gio, 0 OOM (runs 48189333927, 48191091618) ; verdict fonctionnel PARTIAL | mesure sur le VPS + RAG pour les questions de connaissance |
+| Socle Ultra-Lite (auth, limites, readiness, scripts) | 70 | **80** | **sur le VPS** (2026-12-09) : budget GO, sauvegarde, installation et readiness réelle PASS, sécurité HTTP **8/8**, 0 OOM, conteneurs SaaS inchangés | étape 2 GO complète + non-régression fonctionnelle des SaaS (85) |
+| Inférence locale (Qwen3) | 10 | **70** | **sur le VPS** via la passerelle authentifiée : qwen3:1.7b **21/24**, médiane 3,1 s, pic 1 879 / 2 048 Mio, 0 OOM ; exploitant : qwen3:0.6b 10/10 techniques (16 s, 7–8 tokens/s), BGE-M3 opérationnel ; fonctionnel PARTIAL (connaissance sans RAG) | RAG cité sur le VPS + validation métier |
 | V03 PostgreSQL, RLS, migrations | 70 | **70** | 63 tests d'intégration réels ; chaîne 0001→0004 testée (une tête) | restauration sur gabarit cible |
 | V04 File, worker, cache | 70 | **70** | inchangé | coupure Valkey en isolé |
 | V05 Documents / OCR | 60 | **60** | inchangé | corpus réel DSIG |
-| V06 RAG | 55 | **55** | inchangé ; modèle et embeddings simulés | BGE-M3 mesuré, rappel@k annoté |
+| V06 RAG | 55 | **70** | BGE-M3 et qwen3:1.7b réels sous 2 Gio (run 48231583485) : rappel@3 0,972, MRR@5 0,959 ; réponses 6/6 citées, hors corpus 4/4 refusé ; pic 1 831 Mio, 0 OOM ; corpus **synthétique** annoté (`docs/RAG-EVAL.md`) | même mesure sur le VPS + corpus DSIG réel annoté |
 | V07/V10 ML | 50 | **50** | données synthétiques uniquement | données client + validation métier |
 | V08/V09 Voix, vision | 25 | **25** | contrats seulement | mesures isolées |
 | Sécurité / DevSecOps | 70 | **70** | + rotation de clés à expiration, rôles, rétention, SBOM, chaîne de signature cosign vérifiée | test d'intrusion externe |
 | Intégrations DSIG | 30 | **45** | adaptateurs V16 testés contre la passerelle réelle (Kora idempotent, drapeaux, mode dégradé) ; **aucune application connectée** | pilote Kora ou Guinea Tender en REC |
 | Exploitation (sauvegarde, restauration, retour arrière) | 35 | **70** | sauvegarde chiffrée age + empreinte, archive altérée refusée, restauration isolée **RTO 1,7 s** (runner, 1 000 docs synthétiques) | restauration chronométrée sur le VPS |
-| Licences commerciales | 65 | **65** | inchangé ; licences npm non contrôlées en CI | validation juridique |
+| Licences commerciales | 65 | **70** | pip et **npm** contrôlés en CI, bloquants (`scripts/check_npm_licences.py`) | validation juridique |
 | V11 Routeur de modèles | — | **70** | 14 tests + routage réel avec Ollama dans la répétition | qualification VPS |
 | V12 Quotas et facturation | — | **70** | réservation atomique Lua contre Valkey réel : 40 appels concurrents, limite 7 → exactement 7 ; remboursements | charge réelle en REC |
-| V14 Cockpit | — | **50** | Playwright navigateur → BFF → passerelle réelle (Ollama simulé) ; 8 écrans sur données réelles, **5 indisponibles** (pas d'API d'administration) | API d'administration + déploiement |
+| V14 Cockpit | — | **70** | Playwright navigateur → BFF → passerelle, **deux profils** : Ultra-Lite, et Enterprise contre **PostgreSQL et Valkey réels** (document ingéré, travail soumis, ligne d'audit et compteurs de quota relus à l'écran, 4/4 sans test ignoré) ; 13 écrans sur sources réelles ; modèle et embedding simulés (mesurés par `rag-eval`) | déploiement sur le VPS |
 | V15 SDK Python / TypeScript | — | **70** | contrat contre l'application réelle ; TS bout en bout ; types générés et vérifiés | publication + adoption par une application |
 | V17 Observabilité | — | **50** | règles et configuration validées (promtool, amtool), tests unitaires d'alertes ; jamais exécutée contre la passerelle en marche | Prometheus réel sur le VPS, envoi Telegram vérifié |
 | V19 Livraison (GHCR, signature, porte) | — | **50** | images, Trivy, SBOM, signature/vérification réelles (registre jetable) ; porte testée ; **aucune publication réelle** | clé DSIG + première version publiée + REC |
 
-## Score global : **59 / 100** (1 065 / 18)
+## Score global : **63 / 100** (1 130 / 18)
 
-Sur les 12 objectifs de la campagne précédente seuls : 705 / 12 ≈ **59** (contre 51).
+Après V22 (2026-12-09) : cockpit 50 → 70 (e2e Enterprise contre PostgreSQL et Valkey réels). Avant : 62 (1 110 / 18).
+
+Après la qualification VPS du 2026-12-09 : socle 70 → 80, inférence 55 → 70
+(qualification **technique** ; aucune qualification métier). Avant : 60.
+
+Après V21 (2026-12-09) : V06 55 → 70, Licences 65 → 70. Avant : 59 (1 065 / 18).
+
+Sur les 12 objectifs de la campagne V03–V10 seuls : 725 / 12 ≈ **60** (contre 51).
 
 ## Pourquoi ni 85 ni 99
 
-- **85** exige une qualification sur le VPS OVH. Aucun accès au VPS n'a été utilisé
-  par cette campagne : l'étape d'installation (`CONFIRM_OVH=yes`) reste à exécuter
-  par l'exploitant, et le budget mémoire n'y est GO qu'avec `OLLAMA_MEM_LIMIT=2g`
-  et ≥ 5 760 Mio disponibles (5,6 à 5,9 Gio mesurés au repos par l'audit Q01).
+- **85** exige une qualification complète sur le VPS OVH. Le socle et l'inférence y
+  sont qualifiés techniquement (2026-12-09), mais l'étape 2 reste NO-GO (fonctionnel
+  PARTIAL 21/24), la non-régression fonctionnelle des SaaS n'est pas faite et la
+  marge mémoire ne dépasse pas 250 Mio.
 - **99** exige production supervisée, client réel et audit externe : aucun test ne le remplace.

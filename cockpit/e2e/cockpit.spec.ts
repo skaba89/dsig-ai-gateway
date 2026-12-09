@@ -1,6 +1,8 @@
 /**
  * Cockpit bout en bout : navigateur réel -> BFF réel -> passerelle réelle (Ollama simulé).
  * Captures d'écran écrites dans e2e/screenshots/ (artefact CI).
+ * COCKPIT_PROFILE=enterprise (V22) : passerelle avec PostgreSQL et Valkey réels ;
+ * documents, travaux et audit sont alors créés par de vrais appels puis relus.
  */
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
@@ -9,8 +11,10 @@ const TOKEN = readFileSync(process.env.COCKPIT_TOKEN_FILE!, "utf-8").trim();
 const KEY = readFileSync(process.env.GATEWAY_KEY_FILE!, "utf-8").trim();
 const SCREENS = ["cockpit", "modeles", "applications", "organisations", "quotas", "playground", "documents",
   "travaux", "infrastructure", "securite", "audit", "sauvegardes", "configuration"];
-// Passerelle de test en profil Ultra-Lite (sans PostgreSQL) : documents et audit sont absents, pas en erreur.
-const UNAVAILABLE = new Set(["documents", "audit"]);
+const ENTERPRISE = process.env.COCKPIT_PROFILE === "enterprise";
+const SHOTS = ENTERPRISE ? "e2e/screenshots/enterprise" : "e2e/screenshots";
+// Ultra-Lite (sans PostgreSQL) : documents et audit sont absents, pas en erreur.
+const UNAVAILABLE = new Set(ENTERPRISE ? [] : ["documents", "audit"]);
 
 async function login(page: Page) {
   await page.goto("/");
@@ -25,7 +29,7 @@ test("accès refusé sans jeton valide, et API fermée sans session", async ({ p
   await page.getByLabel("Jeton opérateur").fill("mauvais-jeton-mauvais-jeton-0000");
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page.getByRole("alert")).toHaveText("Jeton refusé.");
-  await page.screenshot({ path: "e2e/screenshots/00-acces-refuse.png", fullPage: true });
+  await page.screenshot({ path: `${SHOTS}/00-acces-refuse.png`, fullPage: true });
 });
 
 test("les 13 écrans : données réelles ou état « indisponible » explicite, jamais la clé", async ({ page }) => {
@@ -40,7 +44,7 @@ test("les 13 écrans : données réelles ou état « indisponible » explicite, 
     } else {
       await expect(page.locator('[data-state="error"]')).toHaveCount(0);
     }
-    await page.screenshot({ path: `e2e/screenshots/${String(i + 1).padStart(2, "0")}-${id}.png`, fullPage: true });
+    await page.screenshot({ path: `${SHOTS}/${String(i + 1).padStart(2, "0")}-${id}.png`, fullPage: true });
   }
   await page.goto("/#modeles");
   await expect(page.getByRole("cell", { name: "qwen3:0.6b" })).toBeVisible();
@@ -53,11 +57,13 @@ test("les 13 écrans : données réelles ou état « indisponible » explicite, 
   await page.goto("/#securite");
   await expect(page.getByRole("row").filter({ hasText: "no_wildcard_keys" })).toContainText("à traiter");
   await page.goto("/#configuration");
-  await expect(page.getByRole("row").filter({ hasText: "profile" })).toContainText("ultra-lite");
-  await page.goto("/#travaux");
-  await expect(page.locator('[data-state="empty"]')).toContainText("Aucun travail");
-  await page.goto("/#audit");
-  await expect(page.locator('[data-state="unavailable"]')).toContainText("profil Enterprise");
+  await expect(page.getByRole("row").filter({ hasText: "profile" })).toContainText(ENTERPRISE ? "enterprise" : "ultra-lite");
+  if (!ENTERPRISE) {
+    await page.goto("/#travaux");
+    await expect(page.locator('[data-state="empty"]')).toContainText("Aucun travail");
+    await page.goto("/#audit");
+    await expect(page.locator('[data-state="unavailable"]')).toContainText("profil Enterprise");
+  }
   // La clé de la passerelle n'apparaît dans aucune réponse ni dans le stockage du navigateur.
   expect(bodies.some((b) => b.includes(KEY))).toBe(false);
   const storage = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }) + document.cookie);
@@ -71,5 +77,40 @@ test("playground : appel réel via le BFF", async ({ page }) => {
   await page.getByLabel("Invite").fill("Combien font 2+2 ?");
   await page.getByRole("button", { name: "Envoyer" }).click();
   await expect(page.getByTestId("answer")).toHaveText("4");   // réponse fixe de l'Ollama simulé
-  await page.screenshot({ path: "e2e/screenshots/14-playground-reponse.png", fullPage: true });
+  await page.screenshot({ path: `${SHOTS}/14-playground-reponse.png`, fullPage: true });
+});
+
+test("profil Enterprise : document, travail et audit réels relus par le cockpit", async ({ page, request }) => {
+  test.skip(!ENTERPRISE, "passerelle Ultra-Lite");
+  const gw = process.env.GATEWAY_URL!;
+  const auth = { Authorization: `Bearer ${KEY}` };
+  // Appels directs à la passerelle (comme une application DSIG), jamais depuis le navigateur.
+  const up = await request.post(`${gw}/v1/rag/documents`, { headers: { ...auth, "X-Request-ID": "cockpit-e2e-ingest-01" },
+    multipart: { file: { name: "dao-2027-014.txt", mimeType: "text/plain",
+      buffer: Buffer.from("Date limite de dépôt des offres : 15 mars 2027 à 10 heures.") }, collection: "dao-2027" } });
+  expect(up.status()).toBe(200);
+  const doc = (await up.json()).document_id as string;
+  const job = await request.post(`${gw}/v1/jobs`, { headers: auth,
+    data: { type: "ocr", payload: { document: doc }, idempotency_key: "cockpit-e2e-job-0001" } });
+  expect(job.status()).toBe(202);
+  const jobId = (await job.json()).id as string;
+
+  await login(page);
+  await page.goto("/#documents");
+  const row = page.getByRole("row").filter({ hasText: "dao-2027-014.txt" });
+  await expect(row).toContainText("dao-2027");
+  await expect(row).toContainText("ready");
+  await page.screenshot({ path: `${SHOTS}/20-documents-reels.png`, fullPage: true });
+  await page.goto("/#travaux");
+  await expect(page.getByRole("cell", { name: jobId })).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/21-travaux-reels.png`, fullPage: true });
+  await page.goto("/#audit");
+  const entry = page.getByRole("row").filter({ hasText: "cockpit-e2e-ingest-01" });
+  await expect(entry).toContainText("document.ingest");
+  await expect(entry).toContainText("c-e2e");
+  await page.screenshot({ path: `${SHOTS}/22-audit-reel.png`, fullPage: true });
+  await page.goto("/#quotas");
+  // Compteurs décomptés dans Valkey réel : 1 document ce mois, 1 travail aujourd'hui.
+  await expect(page.getByRole("row").filter({ hasText: "documents_per_month" }).getByRole("cell").nth(2)).toHaveText("1");
+  await expect(page.getByRole("row").filter({ hasText: "jobs_per_day" }).getByRole("cell").nth(2)).toHaveText("1");
 });
