@@ -9,6 +9,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.server.json && tsc -p tsconfig.json --noEmit && vite build",
     "start": "node dist-server/server/bff.js",
+    "test:metrics": "node --test tests/metrics.test.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {

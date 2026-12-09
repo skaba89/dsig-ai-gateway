@@ -18,7 +18,7 @@ playground est voulu).
 
 | Écran | Source réelle | État si absente |
 |---|---|---|
-| Cockpit | `/readyz`, `/metrics` (requêtes, 5xx, refus de quota) | erreur « passerelle injoignable » |
+| Cockpit | `/readyz` et `/metrics` (requêtes, 5xx, quotas, tokens de réponse, latences et disjoncteurs) | message de mode dégradé pour une passerelle non prête, ou état d'indisponibilité des métriques |
 | Modèles | `/v1/models` | — |
 | Applications | `catalog.json` (V16) | indisponible |
 | Abonnements et quotas | `/v1/usage` (clé du cockpit uniquement) | — |
@@ -32,10 +32,23 @@ playground est voulu).
 | Infrastructure | `state/budget-*`, `state/inference-*`, `state/ovh-qualification-*` | « aucune preuve » |
 | Sauvegardes | `backups/*.tar*`, `state/restore-*.json` | « aucune sauvegarde » |
 
-Aucun indicateur n'est calculé ou simulé côté cockpit : ce qui n'a pas de source
-réelle est affiché comme indisponible, avec la raison. Les API d'administration
+Le cockpit agrège les mesures exposées par la passerelle. Les mesures
+indisponibles affichent la raison. Les API d'administration
 (V21) sont en **lecture seule** et limitées au tenant de la clé du cockpit : la vue
 multi-tenant et l'écriture (création de clés, plans) restent dans `scripts/keys.py`.
+
+### Latences et accessibilité
+
+Le tableau de bord relève les histogrammes réels des requêtes HTTP et des
+inférences de chat réussies à chaque ouverture et sur « Actualiser ». Le BFF
+additionne les compteurs d'une même borne. Pour P50, P95 et P99, il affiche la
+borne supérieure observée ou un dépassement de la dernière borne finie.
+Les compteurs et les observations couvrent l'instance depuis son démarrage.
+Les lignes sans observation affichent « Aucune mesure ».
+
+Le lien de contournement « Aller au contenu » est visible au focus. Sur écran
+étroit, la navigation se compacte et les tableaux larges défilent à l'intérieur
+de leur région, accessible au clavier.
 
 ## Exécution
 
@@ -45,6 +58,10 @@ GATEWAY_URL=http://127.0.0.1:18080 GATEWAY_KEY_FILE=../secrets/cockpit_key \
 COCKPIT_TOKEN_FILE=../secrets/cockpit_token node dist-server/server/bff.js
 ```
 
-Tests : `npx playwright test` (CI : passerelle réelle avec Ollama simulé, captures
-des 13 écrans en artefact `cockpit-screenshots`). Non fait : déploiement du
-cockpit sur le VPS (budget mémoire : ≈ 60 Mio pour Node, à intégrer).
+Après compilation, `npm run test:metrics` vérifie les bornes, le dépassement
+de la dernière borne et les histogrammes incomplets. `npx playwright test`
+parcourt les 13 écrans contre une passerelle réelle avec Ollama simulé.
+L'artefact CI `cockpit-screenshots` inclut les vues desktop, tablette et mobile
+du tableau de bord ainsi que le tableau des modèles défilé au clavier.
+Le déploiement sur le VPS reste à qualifier, avec un budget d'environ 60 Mio
+pour Node.
