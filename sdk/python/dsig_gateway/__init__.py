@@ -1,46 +1,123 @@
-"""Client Python de la DSIG AI Gateway — A UTILISER COTE SERVEUR UNIQUEMENT.
+"""Client Python de la DSIG AI Gateway — À UTILISER CÔTÉ SERVEUR UNIQUEMENT.
 
-La cle d'acces ne doit jamais etre embarquee dans un frontend (navigateur,
+La clé d'accès ne doit jamais être embarquée dans un frontend (navigateur,
 application mobile) : elle est lue dans l'environnement du backend.
 
     from dsig_gateway import GatewayClient
-    gw = GatewayClient.from_env()            # DSIG_GATEWAY_URL, DSIG_GATEWAY_KEY
-    print(gw.chat("Resume ce texte : ...").text)
+    with GatewayClient.from_env() as gw:          # DSIG_GATEWAY_URL, DSIG_GATEWAY_KEY
+        print(gw.chat("Résume ce texte : ...")["text"])
+
+Politique de nouvelle tentative (bornée, jamais de doublon facturé) :
+- 429 et 503 : la passerelle n'a rien traité ; on attend Retry-After (borné).
+- Erreur de connexion : la requête n'est pas partie ; on réessaie.
+- Délai de lecture dépassé : on ne réessaie QUE les appels idempotents
+  (GET, DELETE, travaux avec clé d'idempotence) ; un chat pourrait avoir été
+  traité et décompté, l'erreur est donc remontée telle quelle.
+- 429 ``quota_exceeded`` : quota du plan épuisé, jamais réessayé.
 """
 from __future__ import annotations
 
 import os
 import time
 import uuid
-from dataclasses import dataclass
-from typing import Any
+from email.utils import parsedate_to_datetime
+from typing import Any, cast
 
 import httpx
 
-__all__ = ["GatewayClient", "GatewayError", "ChatResult"]
+from .types import ChatResponse, IngestResult, JobType, JobView, ModelList, OcrResult, RagAnswer, UsageView
+
+__version__ = "0.5.0"
+__all__ = [
+    "GatewayClient", "GatewayError", "AuthenticationError", "PermissionDeniedError", "QuotaExceededError",
+    "RateLimitedError", "UnavailableError", "InvalidRequestError", "TERMINAL_JOB_STATUSES", "__version__",
+]
+TERMINAL_JOB_STATUSES = frozenset({"succeeded", "failed", "cancelled", "dead_lettered"})
 
 
 class GatewayError(Exception):
-    def __init__(self, status: int, code: str, request_id: str | None = None) -> None:
-        super().__init__(f"{status} {code} (request_id={request_id})")
-        self.status, self.code, self.request_id = status, code, request_id
+    """Erreur renvoyée par la passerelle (enveloppe ``{"error": {...}}``)."""
+
+    def __init__(self, status: int, code: str, message: str = "", request_id: str | None = None,
+                 retry_after: float | None = None) -> None:
+        super().__init__(f"{status} {code}: {message} (request_id={request_id})")
+        self.status, self.code, self.message = status, code, message
+        self.request_id, self.retry_after = request_id, retry_after
 
 
-@dataclass(frozen=True)
-class ChatResult:
-    text: str
-    model: str
-    request_id: str | None
+class AuthenticationError(GatewayError):
+    """401 : clé absente, invalide, désactivée ou expirée."""
+
+
+class PermissionDeniedError(GatewayError):
+    """403 : la clé n'a pas le scope requis."""
+
+
+class QuotaExceededError(GatewayError):
+    """429 quota_exceeded : quota du plan épuisé (``retry_after`` = début de la période suivante)."""
+
+
+class RateLimitedError(GatewayError):
+    """429 de débit : la passerelle est occupée (une inférence à la fois)."""
+
+
+class UnavailableError(GatewayError):
+    """503 : modèle, file ou compteur de quotas indisponible."""
+
+
+class InvalidRequestError(GatewayError):
+    """400, 404, 409, 413, 415, 422 : requête à corriger, jamais réessayée."""
+
+
+def _retry_after(value: str | None) -> float | None:
+    if not value:
+        return None
+    try:
+        return max(0.0, float(value))
+    except ValueError:
+        try:
+            return max(0.0, parsedate_to_datetime(value).timestamp() - time.time())
+        except (TypeError, ValueError):
+            return None
+
+
+def _error(r: httpx.Response) -> GatewayError:
+    try:
+        err = r.json().get("error") or {}
+    except ValueError:
+        err = {}
+    code = err.get("code", "http_error")
+    request_id = err.get("request_id") or r.headers.get("X-Request-ID")
+    retry_after = _retry_after(r.headers.get("Retry-After"))
+    args = (r.status_code, code, err.get("message", ""), request_id, retry_after)
+    if r.status_code == 401:
+        return AuthenticationError(*args)
+    if r.status_code == 403:
+        return PermissionDeniedError(*args)
+    if r.status_code == 429:
+        return (QuotaExceededError if code == "quota_exceeded" else RateLimitedError)(*args)
+    if r.status_code == 503:
+        return UnavailableError(*args)
+    if 400 <= r.status_code < 500:
+        return InvalidRequestError(*args)
+    return GatewayError(*args)
 
 
 class GatewayClient:
-    def __init__(self, base_url: str, api_key: str, *, timeout_s: float = 240, max_retries: int = 3,
-                 max_retry_wait_s: float = 60, transport: httpx.BaseTransport | None = None) -> None:
+    def __init__(self, base_url: str, api_key: str, *, timeout_s: float = 240, connect_timeout_s: float = 5,
+                 max_retries: int = 3, max_retry_wait_s: float = 60,
+                 transport: httpx.BaseTransport | None = None,
+                 http_client: httpx.Client | None = None) -> None:
         if not api_key or len(api_key) < 32:
-            raise ValueError("cle d'acces absente ou invalide")
-        self._http = httpx.Client(base_url=base_url.rstrip("/"), timeout=timeout_s, transport=transport,
-                                  headers={"Authorization": f"Bearer {api_key}"})
-        self.max_retries = max_retries
+            raise ValueError("clé d'accès absente ou invalide")
+        headers = {"Authorization": f"Bearer {api_key}", "User-Agent": f"dsig-gateway-python/{__version__}"}
+        if http_client is not None:  # client fourni (tests de contrat, proxy d'entreprise)
+            http_client.headers.update(headers)
+            self._http = http_client
+        else:
+            self._http = httpx.Client(base_url=base_url.rstrip("/"), transport=transport, headers=headers,
+                                      timeout=httpx.Timeout(timeout_s, connect=connect_timeout_s))
+        self.max_retries = max(0, max_retries)
         self.max_retry_wait_s = max_retry_wait_s
 
     @classmethod
@@ -56,59 +133,89 @@ class GatewayClient:
     def __exit__(self, *exc: object) -> None:
         self.close()
 
-    def _request(self, method: str, path: str, **kw: Any) -> dict[str, Any]:
+    def _sleep(self, attempt: int, hint: float | None) -> None:
+        time.sleep(min(hint if hint is not None else 2 ** attempt, self.max_retry_wait_s))
+
+    def _request(self, method: str, path: str, *, idempotent: bool, request_id: str | None = None,
+                 **kw: Any) -> Any:
+        headers = {"X-Request-ID": request_id} if request_id else None
         for attempt in range(self.max_retries + 1):
-            r = self._http.request(method, path, **kw)
-            retryable = r.status_code in (429, 503) and attempt < self.max_retries
-            if retryable:
-                wait = float(r.headers.get("Retry-After", 2 ** attempt))
-                time.sleep(min(wait, self.max_retry_wait_s))
+            last = attempt == self.max_retries
+            try:
+                r = self._http.request(method, path, headers=headers, **kw)
+            except httpx.ConnectError:
+                if last:
+                    raise
+                self._sleep(attempt, None)
                 continue
-            if r.status_code >= 400:
-                try:
-                    err = r.json().get("error", {})
-                except ValueError:
-                    err = {}
-                raise GatewayError(r.status_code, err.get("code", "http_error"), err.get("request_id"))
-            return r.json()
+            except httpx.TimeoutException:
+                if last or not idempotent:
+                    raise
+                self._sleep(attempt, None)
+                continue
+            if r.status_code < 400:
+                return r.json()
+            err = _error(r)
+            if isinstance(err, (RateLimitedError, UnavailableError)) and not last:
+                self._sleep(attempt, err.retry_after)
+                continue
+            raise err
         raise AssertionError("unreachable")
 
-    # --- endpoints -----------------------------------------------------------
-    def chat(self, prompt: str, max_tokens: int = 128) -> ChatResult:
-        d = self._request("POST", "/v1/chat", json={"prompt": prompt, "max_tokens": max_tokens})
-        return ChatResult(d["text"], d["model"], d.get("request_id"))
+    # --- inférence -------------------------------------------------------------
+    def chat(self, prompt: str, *, max_tokens: int = 128, model: str | None = None,
+             request_id: str | None = None) -> ChatResponse:
+        body: dict[str, Any] = {"prompt": prompt, "max_tokens": max_tokens}
+        if model:
+            body["model"] = model
+        return cast(ChatResponse, self._request("POST", "/v1/chat", idempotent=False, request_id=request_id,
+                                                json=body))
 
-    def submit_job(self, job_type: str, payload: dict[str, Any], *, priority: int = 5,
-                   idempotency_key: str | None = None) -> dict[str, Any]:
-        # Cle d'idempotence par defaut : un retry reseau ne cree jamais de doublon.
+    def models(self) -> ModelList:
+        return cast(ModelList, self._request("GET", "/v1/models", idempotent=True))
+
+    def usage(self) -> UsageView:
+        return cast(UsageView, self._request("GET", "/v1/usage", idempotent=True))
+
+    # --- travaux asynchrones ---------------------------------------------------
+    def submit_job(self, job_type: JobType, payload: dict[str, Any], *, priority: int = 5,
+                   idempotency_key: str | None = None, request_id: str | None = None) -> JobView:
+        # Clé d'idempotence par défaut : une nouvelle tentative ne crée jamais de doublon.
         key = idempotency_key or uuid.uuid4().hex
-        return self._request("POST", "/v1/jobs", json={"type": job_type, "payload": payload,
-                                                        "priority": priority, "idempotency_key": key})
+        return cast(JobView, self._request(
+            "POST", "/v1/jobs", idempotent=True, request_id=request_id,
+            json={"type": job_type, "payload": payload, "priority": priority, "idempotency_key": key}))
 
-    def job(self, job_id: str) -> dict[str, Any]:
-        return self._request("GET", f"/v1/jobs/{job_id}")
+    def job(self, job_id: str) -> JobView:
+        return cast(JobView, self._request("GET", f"/v1/jobs/{job_id}", idempotent=True))
 
-    def cancel_job(self, job_id: str) -> dict[str, Any]:
-        return self._request("DELETE", f"/v1/jobs/{job_id}")
+    def cancel_job(self, job_id: str) -> JobView:
+        return cast(JobView, self._request("DELETE", f"/v1/jobs/{job_id}", idempotent=True))
 
-    def wait_job(self, job_id: str, timeout_s: float = 600, poll_s: float = 2) -> dict[str, Any]:
+    def wait_job(self, job_id: str, timeout_s: float = 600, poll_s: float = 2) -> JobView:
         deadline = time.monotonic() + timeout_s
         while True:
             j = self.job(job_id)
-            if j["status"] in ("succeeded", "cancelled", "dead_lettered"):
+            if j["status"] in TERMINAL_JOB_STATUSES:
                 return j
             if time.monotonic() > deadline:
                 raise TimeoutError(job_id)
             time.sleep(poll_s)
             poll_s = min(poll_s * 1.5, 15)
 
-    def extract(self, filename: str, data: bytes) -> dict[str, Any]:
-        return self._request("POST", "/v1/documents/extract", files={"file": (filename, data)})
+    # --- documents et RAG ------------------------------------------------------
+    def extract(self, filename: str, data: bytes) -> OcrResult:
+        return cast(OcrResult, self._request("POST", "/v1/documents/extract", idempotent=False,
+                                             files={"file": (filename, data)}))
 
-    def rag_ingest(self, filename: str, data: bytes, collection: str = "default") -> dict[str, Any]:
-        return self._request("POST", "/v1/rag/documents", files={"file": (filename, data)},
-                             data={"collection": collection})
+    def rag_ingest(self, filename: str, data: bytes, collection: str = "default") -> IngestResult:
+        # Idempotent côté passerelle (déduplication par empreinte du contenu).
+        return cast(IngestResult, self._request("POST", "/v1/rag/documents", idempotent=True,
+                                                files={"file": (filename, data)},
+                                                data={"collection": collection}))
 
-    def rag_query(self, question: str, collection: str = "default", top_k: int = 4) -> dict[str, Any]:
-        return self._request("POST", "/v1/rag/query",
-                             json={"question": question, "collection": collection, "top_k": top_k})
+    def rag_query(self, question: str, collection: str = "default", top_k: int = 4,
+                  request_id: str | None = None) -> RagAnswer:
+        body = {"question": question, "collection": collection, "top_k": top_k}
+        return cast(RagAnswer, self._request("POST", "/v1/rag/query", idempotent=False, request_id=request_id,
+                                             json=body))

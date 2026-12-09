@@ -1,0 +1,116 @@
+"""Contrat SDK Python <-> passerelle réelle (application FastAPI, Ollama simulé).
+
+Le SDK parle à la vraie application (validation Pydantic, authentification,
+quotas Valkey via fakeredis) : un champ mal nommé, un scope ou un code
+d'erreur divergent font échouer ces tests. Le modèle est simulé : ces tests
+prouvent le contrat HTTP, jamais la qualité des réponses.
+"""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import fakeredis
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "sdk" / "python"))
+from dsig_gateway import (  # noqa: E402
+    AuthenticationError,
+    GatewayClient,
+    InvalidRequestError,
+    PermissionDeniedError,
+    QuotaExceededError,
+    types,
+)
+from gateway.auth import digest  # noqa: E402
+from gateway.config import Settings  # noqa: E402
+from gateway.main import create_app  # noqa: E402
+
+FULL = "full-" + "f" * 44
+VIEWER = "view-" + "v" * 44
+# Chaque opération /v1 de l'OpenAPI doit être couverte par une méthode du SDK.
+COVERAGE = {
+    ("POST", "/v1/chat"): "chat", ("GET", "/v1/models"): "models", ("GET", "/v1/usage"): "usage",
+    ("POST", "/v1/jobs"): "submit_job", ("GET", "/v1/jobs/{job_id}"): "job",
+    ("DELETE", "/v1/jobs/{job_id}"): "cancel_job", ("POST", "/v1/documents/extract"): "extract",
+    ("POST", "/v1/rag/documents"): "rag_ingest", ("POST", "/v1/rag/query"): "rag_query",
+}
+
+
+@pytest.fixture
+def gw(tmp_path, fake_ollama):
+    keys = tmp_path / "keys.json"
+    keys.write_text(json.dumps({"version": 2, "credentials": [
+        {"id": "c-full", "tenant": "kora-finance", "app": "kora-backend", "scopes": ["*"], "sha256": digest(FULL)},
+        {"id": "c-view", "tenant": "kora-finance", "app": "kora-cockpit", "scopes": ["models:read", "usage:read"],
+         "sha256": digest(VIEWER)},
+    ]}))
+    plans = tmp_path / "plans.json"
+    base = json.loads((ROOT / "app/gateway/quotas/plans.json").read_text("utf-8"))
+    base["plans"]["starter"]["limits"]["requests_per_day"] = 3
+    plans.write_text(json.dumps(base))
+    app = create_app(Settings(keys_file=keys, min_interval_s=0, max_wait_s=1, quotas_enabled=True, plans_file=plans),
+                     httpx.MockTransport(fake_ollama.handler), redis_client=fakeredis.FakeRedis())
+    with TestClient(app) as tc:
+        yield app, tc
+
+
+def sdk(tc, key=FULL):
+    return GatewayClient("http://testserver", key, http_client=tc, max_retries=0)
+
+
+def test_every_v1_operation_is_covered_by_the_sdk():
+    spec = json.loads((ROOT / "docs/openapi.json").read_text("utf-8"))
+    ops = {(m.upper(), p) for p, item in spec["paths"].items() if p.startswith("/v1/") for m in item}
+    assert ops == set(COVERAGE)
+    assert all(callable(getattr(GatewayClient, name)) for name in COVERAGE.values())
+
+
+def test_chat_models_and_usage_round_trip(gw):
+    _, tc = gw
+    c = sdk(tc)
+    r = c.chat("Combien font 2+2 ?", max_tokens=16, request_id="sdk-contract-0001")
+    assert set(r) <= set(types.ChatResponse.__annotations__) and r["text"] == "4"
+    assert r["request_id"] == "sdk-contract-0001"
+    m = c.models()
+    assert m["default_model"] == "qwen3:0.6b" and {"name", "engine", "licence"} <= set(m["models"][0])
+    u = c.usage()
+    assert (u["tenant"], u["app"], u["plan"]) == ("kora-finance", "kora-backend", "starter")
+    chat_day = next(x for x in u["limits"] if x["counter"] == "requests_per_day")
+    assert (chat_day["used"], chat_day["limit"]) == (1, 3)
+
+
+def test_quota_exhaustion_surfaces_as_quota_exceeded(gw):
+    _, tc = gw
+    c = sdk(tc)
+    for _ in range(3):
+        c.chat("x", max_tokens=4)
+    with pytest.raises(QuotaExceededError) as e:
+        c.chat("x", max_tokens=4)
+    assert e.value.status == 429 and e.value.retry_after and e.value.retry_after > 0
+
+
+def test_jobs_lifecycle_and_idempotency(gw):
+    _, tc = gw
+    c = sdk(tc)
+    a = c.submit_job("ocr", {"document": "d1"}, idempotency_key="facture-2026-0001")
+    b = c.submit_job("ocr", {"document": "d1"}, idempotency_key="facture-2026-0001")
+    assert a["id"] == b["id"] and a["status"] == "queued"
+    assert c.job(a["id"])["status"] == "queued"
+    assert c.cancel_job(a["id"])["status"] == "cancelled"
+    with pytest.raises(InvalidRequestError) as e:
+        c.job("00000000-0000-0000-0000-000000000000")
+    assert e.value.status == 404
+
+
+def test_auth_and_scope_errors_are_typed(gw):
+    _, tc = gw
+    with pytest.raises(AuthenticationError):
+        sdk(tc, "nope-" + "n" * 44).models()
+    with pytest.raises(PermissionDeniedError):
+        sdk(tc, VIEWER).chat("x")
+    assert sdk(tc, VIEWER).models()["engine_state"] in ("up", "down", "unknown")

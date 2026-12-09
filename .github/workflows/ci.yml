@@ -33,6 +33,32 @@ jobs:
         if: always()
         with: { name: unit-report, path: reports/ }
 
+  sdk:
+    name: SDK Python + TypeScript (contrat)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: "app/requirements*.txt" }
+      - uses: actions/setup-node@v7.2.0
+        with: { node-version: "20.19.6", cache: npm, cache-dependency-path: sdk/typescript/package-lock.json }
+      - run: pip install -r app/requirements-dev.txt
+      - name: types des SDK a jour (genere depuis docs/openapi.json)
+        run: python scripts/gen_sdk_types.py && git diff --exit-code sdk/
+      - name: SDK Python (politique de reessai + contrat contre l'application reelle)
+        run: python -m pytest -v tests/sdk
+      - name: SDK TypeScript (unitaires + bout en bout contre la passerelle, Ollama simule)
+        working-directory: sdk/typescript
+        run: |
+          npm ci --no-audit --no-fund
+          K=$(mktemp)
+          python ../../tests/sdk/serve_fake.py 18765 "$K" &
+          for _ in $(seq 1 40); do curl -sf http://127.0.0.1:18765/healthz >/dev/null && break; sleep 0.5; done
+          npm run build
+          DSIG_E2E_URL=http://127.0.0.1:18765 DSIG_E2E_KEY="$(cat "$K")" node --test dist/test/ | tee /tmp/ts.tap
+          grep -qx "# skipped 0" /tmp/ts.tap && grep -qx "# fail 0" /tmp/ts.tap
+
   ml:
     name: ML (V07/V10) + image
     runs-on: ubuntu-24.04
