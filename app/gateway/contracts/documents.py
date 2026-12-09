@@ -18,6 +18,11 @@ class DocumentView(BaseModel):
     created_at: datetime
 
 
+class OcrTable(BaseModel):
+    rows: list[list[str | None]]
+    name: str | None = None
+
+
 class OcrPage(BaseModel):
     number: int = Field(ge=1)
     text: str
@@ -25,6 +30,7 @@ class OcrPage(BaseModel):
     method: Literal["text_layer", "tesseract", "paddleocr", "office"]
     # Mean word confidence 0-100 when an OCR engine was used.
     confidence: float | None = Field(default=None, ge=0, le=100)
+    tables: list[OcrTable] = Field(default_factory=list, exclude_if=lambda tables: not tables)
 
 
 class OcrResult(BaseModel):

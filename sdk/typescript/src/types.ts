@@ -157,6 +157,7 @@ export interface OcrPage {
   confidence?: number | null;
   method: string;
   number: number;
+  tables?: OcrTable[];
   text: string;
 }
 
@@ -166,6 +167,11 @@ export interface OcrResult {
   mime_type: string;
   pages: OcrPage[];
   warnings?: string[];
+}
+
+export interface OcrTable {
+  name?: string | null;
+  rows: Array<Array<string | null>>;
 }
 
 export interface OrganizationView {

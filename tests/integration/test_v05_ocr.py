@@ -17,6 +17,7 @@ from conftest import V2_KEY, bearer
 from fastapi.testclient import TestClient
 from gateway.auth import digest
 from gateway.config import Settings
+from gateway.documents import extract as extraction
 from gateway.documents import validate as v
 from gateway.documents.extract import extract
 from gateway.documents.isolate import extract_isolated
@@ -174,11 +175,71 @@ def test_text_pdf_uses_text_layer_per_page():
 def test_docx_with_table():
     r = extract(docx_bytes(), "c.docx")
     assert r.mime_type == v.DOCX and "Contrat de prestation" in r.text and "1 500 000 GNF" in r.text
+    assert r.pages[0].tables[0].rows == [["Montant", "1 500 000 GNF"]]
 
 
 def test_xlsx_sheets_as_pages():
     r = extract(xlsx_bytes(), "s.xlsx")
     assert r.pages[0].text.startswith("# Stock") and "Ciment | 42" in r.pages[0].text
+    assert r.pages[0].tables[0].name == "Stock"
+    assert r.pages[0].tables[0].rows == [["Article", "Quantite"], ["Ciment", "42"]]
+
+
+def test_xlsx_preserves_coordinates_without_evaluating_formulas():
+    import openpyxl
+
+    book = openpyxl.Workbook()
+    sheet = book.active
+    sheet.append(["Budget", "Montant"])
+    sheet["B3"] = "=10+20"
+    sheet["A3"] = "Prevision"
+    book.create_sheet("Depenses").append(["Compte", "Valeur"])
+    buf = io.BytesIO()
+    book.save(buf)
+    pages = extract(buf.getvalue(), "budget.xlsx").pages
+    assert pages[0].tables[0].rows == [["Budget", "Montant"], [None, None], ["Prevision", None]]
+    assert pages[1].tables[0].name == "Depenses"
+    assert "Prevision | " in pages[0].text and "=10+20" not in pages[0].text
+
+
+@pytest.mark.parametrize(
+    "filename,raw,rows",
+    [
+        ("stocks.csv", 'Article,Quantite\r\n"Vis, 3 mm",42\r\n', [["Article", "Quantite"], ["Vis, 3 mm", "42"]]),
+        ("budget.CSV", '\ufeffPoste;Montant\n"Fournitures\nT1";120\n', [["Poste", "Montant"], ["Fournitures\nT1", "120"]]),
+        ("mouvements.csv", "Article\tQuantite\nDisque\t7\n", [["Article", "Quantite"], ["Disque", "7"]]),
+    ],
+)
+def test_csv_parses_dialects_without_flattening_cells(filename, raw, rows):
+    result = extract(raw.encode("utf-8"), filename)
+    assert result.mime_type == v.CSV
+    assert result.pages[0].tables[0].rows == rows
+    assert result.text == raw.removeprefix("\ufeff")
+
+
+def test_csv_rejects_malformed_rows_and_does_not_override_binary_signature():
+    with pytest.raises(v.Rejected, match="invalid_csv"):
+        extract(b'Item,Value\n"unclosed,1', "broken.csv")
+    assert extract(docx_bytes(), "contrat.csv").mime_type == v.DOCX
+
+
+@pytest.mark.parametrize(
+    "filename,data,error_code",
+    [
+        ("contrat.docx", docx_bytes, "document_table_too_large"),
+        ("budget.xlsx", xlsx_bytes, "spreadsheet_too_large"),
+        ("articles.csv", lambda: b"Article,Quantite\nCiment,42\n", "spreadsheet_too_large"),
+    ],
+)
+def test_tabular_budgets_reject_excess_cells_and_chars(monkeypatch, filename, data, error_code):
+    content = data()
+    with monkeypatch.context() as limits:
+        limits.setattr(extraction, "MAX_TABLE_CELLS", 1)
+        with pytest.raises(v.Rejected, match=error_code):
+            extract(content, filename)
+    monkeypatch.setattr(extraction, "MAX_TABLE_CHARS", 3)
+    with pytest.raises(v.Rejected, match=error_code):
+        extract(content, filename)
 
 
 def test_plain_text():
@@ -188,6 +249,7 @@ def test_plain_text():
 def test_isolated_process_returns_same_result():
     r = extract_isolated(docx_bytes(), "c.docx", v.MAX_BYTES, timeout_s=60)
     assert "Contrat de prestation" in r.text
+    assert r.pages[0].tables[0].rows == [["Montant", "1 500 000 GNF"]]
 
 
 def test_isolated_process_propagates_rejection():
@@ -223,6 +285,39 @@ def test_ocr_scanned_pdf_falls_back_to_tesseract():
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize(
+    "kind,format_,lines",
+    [
+        ("facture", "PNG", ("FACTURE DSIG", "REFERENCE F2026", "TOTAL 125000 GNF")),
+        ("contrat", "PDF", ("CONTRAT DE SERVICES", "FOURNISSEUR SIMANDOU", "DUREE 24 MOIS")),
+        ("commande", "PNG", ("BON DE COMMANDE", "ARTICLE CIMENT", "QUANTITE 42")),
+        ("livraison", "PDF", ("BON DE LIVRAISON", "DESTINATION KANKAN", "QUANTITE 84")),
+        ("appel-offres", "PDF", ("APPEL OFFRES PUBLIC", "CERTIFICAT FISCAL", "MARCHE ROUTIER")),
+        ("administratif", "PNG", ("ATTESTATION ADMINISTRATIVE", "COMMUNE DE MATAM", "DOSSIER ADMIN2026")),
+        ("finance", "PNG", ("TABLEAU FINANCIER", "RECETTES 850000 GNF", "DEPENSES 620000 GNF")),
+    ],
+)
+def test_ocr_synthetic_corpus(kind, format_, lines):
+    assert shutil.which("tesseract"), "Tesseract est requis pour qualifier le corpus"
+    from PIL import Image, ImageDraw
+
+    image = Image.new("RGB", (1450, 460), "white")
+    canvas = ImageDraw.Draw(image)
+    for index, line in enumerate(lines):
+        canvas.text((75, 65 + 105 * index), line, fill="black", font=font(46))
+    buf = io.BytesIO()
+    save_options = {"resolution": 200} if format_ == "PDF" else {}
+    image.save(buf, format=format_, **save_options)
+    result = extract_isolated(buf.getvalue(), f"{kind}.{format_.lower()}", v.MAX_BYTES)
+    page = result.pages[0]
+    assert page.method == "tesseract"
+    assert page.confidence is not None and page.confidence >= 60
+    normalized = " ".join(page.text.upper().split())
+    matched = sum(line in normalized for line in lines)
+    assert matched == len(lines), f"{kind}: {matched}/{len(lines)} champs exacts, texte: {page.text!r}"
+
+
+@pytest.mark.integration
 def test_decompression_bomb_image_rejected():
     if shutil.which("tesseract") is None:
         pytest.skip("tesseract absent")
@@ -251,6 +346,21 @@ def test_api_extract_docx(api):
                  headers=bearer(V2_KEY))
     assert r.status_code == 200, r.text
     assert r.json()["mime_type"] == v.DOCX  # Content-Type client ignore
+    assert r.json()["pages"][0]["tables"][0]["rows"] == [["Montant", "1 500 000 GNF"]]
+
+
+def test_api_extract_csv_and_preserves_legacy_text_shape(api):
+    text = "Poste;Montant\nTransport;50000\n"
+    csv_result = api.post("/v1/documents/extract", files={"file": ("budget.csv", text, "text/plain")},
+                          headers=bearer(V2_KEY))
+    assert csv_result.status_code == 200, csv_result.text
+    assert csv_result.json()["mime_type"] == v.CSV
+    assert csv_result.json()["pages"][0]["tables"][0]["rows"] == [["Poste", "Montant"], ["Transport", "50000"]]
+    text_result = api.post("/v1/documents/extract", files={"file": ("budget.txt", text, "text/csv")},
+                           headers=bearer(V2_KEY))
+    assert text_result.status_code == 200, text_result.text
+    assert text_result.json()["mime_type"] == v.TEXT
+    assert text_result.json()["pages"] == [{"number": 1, "text": text, "method": "text_layer", "confidence": None}]
 
 
 def test_api_rejects_unsupported(api):
