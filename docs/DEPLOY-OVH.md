@@ -14,14 +14,24 @@ autoriser une installation qui menace les autres SaaS).
 ```
 requis = Σ mem_limit des services IA   (pire cas : un conteneur peut atteindre sa limite)
        + 64 Mio × nombre de conteneurs (shim containerd, réseau, tampons)
-       + max(1 Gio, 10 % de la RAM)    (réserve pour les SaaS DSIG et le cache disque)
+       + max(3 Gio, 10 % de la RAM)    (réserve pour les SaaS DSIG et le cache disque)
 GO ⇔ MemAvailable (+ mémoire déjà prise par les services IA de ce projet) ≥ requis
 ```
 
-| Profil | Services | Limites | Surcoût | Réserve (11,4 Gio) | **Requis** | VPS (~5,6 Gio dispo.) |
+Réserve de **3 Gio** minimum : le VPS n'a pas de swap et a subi un OOM global
+le 2026-12-07 (audit indépendant, `docs/qualification/AUDIT-Q01.md` §7).
+L'ancien plancher (1 Gio, soit 1 167 Mio avec 10 %) est abandonné.
+
+| Profil | Services | Limites | Surcoût | Réserve | **Requis** | VPS (5,6 à 5,9 Gio dispo. au repos) |
 |---|---|---|---|---|---|---|
-| Ultra-Lite | ollama 3 Gio, gateway 512 Mio | 3 584 Mio | 128 Mio | 1 167 Mio | **4 879 Mio** | GO calculé, marge ≈ 0,8 Gio |
-| Enterprise | + postgres 768 Mio, valkey 256 Mio, worker 1 Gio | 5 632 Mio | 320 Mio | 1 167 Mio | **7 119 Mio** | NO-GO calculé |
+| Ultra-Lite, défaut | ollama 3 Gio, gateway 512 Mio | 3 584 Mio | 128 Mio | 3 072 Mio | **6 784 Mio** | **NO-GO calculé** |
+| Ultra-Lite, `OLLAMA_MEM_LIMIT=2g` | ollama 2 Gio, gateway 512 Mio | 2 560 Mio | 128 Mio | 3 072 Mio | **5 760 Mio** | limite : GO à 5,9 Gio (marge 281 Mio), NO-GO à 5,6 Gio |
+| Enterprise | + postgres 768 Mio, valkey 256 Mio, worker 1 Gio | 5 632 Mio | 320 Mio | 3 072 Mio | **9 024 Mio** | NO-GO calculé |
+
+Sur le VPS, utiliser `OLLAMA_MEM_LIMIT=2g` dans `.env` (le pic d'Ollama
+mesuré sur runner avec qwen3:1.7b est de 1 847 Mio). Le verdict dépend de la
+mémoire réellement disponible le jour de l'installation : c'est
+`scripts/20-memory-budget.sh` sur le VPS qui tranche, pas ce tableau.
 
 Les seuils peuvent être **relevés** par variables (`DSIG_RESERVE_MIN_MIB`,
 `DSIG_RESERVE_PCT`, `DSIG_OVERHEAD_PER_CONTAINER_MIB`) ; une valeur sous le
@@ -82,6 +92,27 @@ Enterprise sur ce VPS, pas de test de charge sur les SaaS de production.
 ## Répétition en CI
 
 Le workflow `ovh-rehearsal` exécute les deux étapes sur un runner GitHub
-(4 vCPU, 16 Gio) avec Ollama et `qwen3:0.6b` réels et un faux SaaS tiers.
-Il prouve que les scripts fonctionnent de bout en bout ; **il ne qualifie pas
-le VPS OVH** (matériel, mémoire disponible et voisins différents).
+(mesuré : 2 vCPU, 7 932 Mio) avec Ollama 0.40.21, `qwen3:0.6b` et `qwen3:1.7b`
+réels, `OLLAMA_MEM_LIMIT=2g` et un faux SaaS tiers. Il prouve que les scripts
+fonctionnent de bout en bout ; **il ne qualifie pas le VPS OVH** (matériel,
+mémoire disponible et voisins différents).
+
+Résultats réels de la répétition du 2026-12-08 (run 48189333927, runner) :
+
+| Modèle | Cas réussis (8 cas × 2) | Échecs | Latence médiane | Verdict |
+|---|---|---|---|---|
+| qwen3:0.6b | 8/16 | calcul, capitale, sentiment, oui/non | 0,42 s | PARTIAL |
+| qwen3:1.7b | 14/16 | capitale de la Guinée (connaissance) | 1,18 s | PARTIAL |
+
+Pic mémoire d'Ollama 1 847 Mio, MemAvailable minimal 5 104 Mio, aucun OOM.
+Conclusion provisoire : **qwen3:0.6b n'est pas utilisable pour des réponses
+factuelles en français** ; qwen3:1.7b est le candidat, sous réserve de mesure
+sur le VPS. Aucun des deux ne doit répondre seul à une question de
+connaissance sans RAG.
+
+## Un seul garde-fou permanent
+
+La qualification indépendante (`scripts/qualification/`) fournit aussi
+`vps_guard.py`. N'en activer **qu'un** en permanence : le timer
+`dsig-ai-watchdog` ci-dessus (même réserve de 3 Gio) ; `vps_guard.py watch`
+reste l'outil des sessions de mesure.

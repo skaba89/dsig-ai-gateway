@@ -39,12 +39,19 @@ def test_units():
         membudget.to_mib("beaucoup")
 
 
-def test_ultra_lite_on_current_vps_is_go_with_stated_margin():
+def test_ultra_lite_default_limits_are_no_go_on_current_vps():
     r = membudget.compute(meminfo(11.4, 5.6), ultra_lite())
-    # 3072 + 512 (limites) + 2 × 64 (surcoût) + max(1024, 10 % de 11673) = 4879 Mio
-    assert (r["ai_budget_mib"], r["overhead_mib"], r["reserve_mib"]) == (3584, 128, 1167)
-    assert r["required_mib"] == 4879
-    assert r["verdict"] == "GO" and r["margin_mib"] == 5734 - 4879
+    # 3072 + 512 (limites) + 2 × 64 (surcoût) + max(3072, 10 % de 11673) = 6784 Mio
+    assert (r["ai_budget_mib"], r["overhead_mib"], r["reserve_mib"]) == (3584, 128, 3072)
+    assert r["required_mib"] == 6784 and r["verdict"] == "NO-GO"
+
+
+def test_ultra_lite_with_ollama_2g_needs_5760_available():
+    # OLLAMA_MEM_LIMIT=2g : 2048 + 512 + 128 + 3072 = 5760 Mio. GO à 5,9 Gio
+    # (repos mesuré par l'audit Q01), NO-GO à 5,6 Gio : la mesure tranche.
+    limits = membudget.limits_from_compose({"services": {"ollama": {"mem_limit": "2g"}}}, "ultra-lite")
+    assert membudget.compute(meminfo(11.4, 5.9), limits)["margin_mib"] == 6041 - 5760
+    assert membudget.compute(meminfo(11.4, 5.6), limits)["verdict"] == "NO-GO"
 
 
 def test_enterprise_on_current_vps_is_no_go():
@@ -60,15 +67,15 @@ def test_compose_limits_override_defaults():
 def test_running_ai_services_are_given_back_before_comparison():
     # Les services IA tournent déjà et consomment 1,5 Gio : un redémarrage n'est
     # pas refusé à cause de leur propre consommation.
-    tight = meminfo(11.4, 4.0)
+    tight = meminfo(11.4, 5.0)
     assert membudget.compute(tight, ultra_lite())["verdict"] == "NO-GO"
-    assert membudget.compute(tight, ultra_lite(), running_mib=1536)["verdict"] == "GO"
+    assert membudget.compute(tight, ultra_lite(), running_mib=2048)["verdict"] == "GO"
 
 
 def test_thresholds_can_be_raised_never_lowered(monkeypatch):
-    monkeypatch.setenv("DSIG_RESERVE_MIN_MIB", "2048")
-    assert membudget.compute(meminfo(11.4, 5.6), ultra_lite())["reserve_mib"] == 2048
-    monkeypatch.setenv("DSIG_RESERVE_MIN_MIB", "256")
+    monkeypatch.setenv("DSIG_RESERVE_MIN_MIB", "4096")
+    assert membudget.compute(meminfo(11.4, 5.6), ultra_lite())["reserve_mib"] == 4096
+    monkeypatch.setenv("DSIG_RESERVE_MIN_MIB", "2048")  # ancien plancher : refusé
     with pytest.raises(membudget.BudgetError):
         membudget.compute(meminfo(11.4, 5.6), ultra_lite())
     monkeypatch.delenv("DSIG_RESERVE_MIN_MIB")
@@ -79,7 +86,7 @@ def test_thresholds_can_be_raised_never_lowered(monkeypatch):
 
 def test_cli_exit_codes(tmp_path):
     p = tmp_path / "meminfo"
-    p.write_text(f"MemTotal: {int(11.4 * GIB)} kB\nMemAvailable: {int(5.6 * GIB)} kB\n")
+    p.write_text(f"MemTotal: {int(11.4 * GIB)} kB\nMemAvailable: {int(7.0 * GIB)} kB\n")
     assert membudget.main(["--meminfo", str(p)]) == 0
     assert membudget.main(["--meminfo", str(p), "--profile", "enterprise"]) == 1
     p.write_text("rien\n")

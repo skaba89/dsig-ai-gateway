@@ -7,7 +7,7 @@ Formule (documentée dans docs/DEPLOY-OVH.md) :
                   conteneur peut croître jusqu'à sa limite)
     surcoût     = OVERHEAD_PER_CONTAINER_MIB × nombre de conteneurs
                   (shim containerd, pile réseau, tampons noyau)
-    réserve     = max(RESERVE_MIN_MIB, RESERVE_PCT × MemTotal)
+    réserve     = max(RESERVE_MIN_MIB = 3 Gio, RESERVE_PCT × MemTotal)
                   (marge conservée pour les SaaS DSIG et le cache disque)
     requis      = budget_ia + surcoût + réserve
     GO          ⇔ MemAvailable ≥ requis
@@ -29,7 +29,10 @@ import re
 import sys
 from pathlib import Path
 
-RESERVE_MIN_MIB = 1024
+# 3 Gio : le VPS n'a pas de swap et a subi un OOM global le 2026-12-07 (audit
+# indépendant docs/qualification/AUDIT-Q01.md §7). L'ancien plancher de 1 Gio
+# (≈ 1,14 Gio avec 10 %) ne protégeait pas les SaaS co-hébergés.
+RESERVE_MIN_MIB = 3072
 RESERVE_PCT = 0.10
 OVERHEAD_PER_CONTAINER_MIB = 64
 
