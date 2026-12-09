@@ -308,7 +308,9 @@ def _digest(subject: str, policy: QualityPolicy, cands: Sequence[Candidate], tod
     # Mêmes entrées ⇒ même condensat ⇒ même rapport : sujet, contenu de la politique,
     # date d'évaluation (contrôles de période), candidats et motifs amont.
     body = {"subject": subject, "policy": policy_fingerprint(policy), "today": today.isoformat(),
-            "candidates": sorted([c.field, c.raw, c.origin, c.confidence, c.page] for c in cands),
+            # Tri sur la forme JSON : ``page`` peut être None ou un entier (pas de comparaison mixte).
+            "candidates": sorted(json.dumps([c.field, c.raw, c.origin, c.confidence, c.page],
+                                            ensure_ascii=False) for c in cands),
             "upstream": list(upstream)}
     blob = json.dumps(body, ensure_ascii=False, sort_keys=True, default=str)
     return hashlib.sha256(blob.encode()).hexdigest()
