@@ -38,16 +38,37 @@ jobs:
                    FROM tenants t, generate_series(1, 200) g"
           psql -c "INSERT INTO usage_events (tenant_id, kind, tokens) SELECT t.id, 'chat', g FROM tenants t, generate_series(1, 2000) g"
           docker compose -p dsig-ai-gateway -f compose.yaml -f compose.enterprise.yaml exec -T valkey sh -c 'for i in $(seq 1 500); do echo "SET bk:$i v$i"; done | valkey-cli >/dev/null; valkey-cli dbsize'
-      - name: sauvegarde chiffrée + copie « distante » (rclone, backend local)
+      - name: sauvegarde chiffrée et transfert SFTP authentifié
         run: |
           age-keygen -o /tmp/backup-identity.txt 2>/dev/null
           age-keygen -y /tmp/backup-identity.txt > /tmp/backup-recipients.txt
-          mkdir -p /tmp/remote
-          BACKUP_AGE_RECIPIENTS=/tmp/backup-recipients.txt BACKUP_REMOTE=":local:/tmp/remote" \
+          transport=$(mktemp -d)
+          recovery=$(mktemp -d)
+          mkdir "$transport/remote"
+          ssh-keygen -q -t ed25519 -N '' -f "$transport/host"
+          ssh-keygen -q -t ed25519 -N '' -f "$transport/client"
+          printf '[127.0.0.1]:2022 %s\n' "$(cat "$transport/host.pub")" > "$transport/known_hosts"
+          export RCLONE_CONFIG_REC_TYPE=sftp RCLONE_CONFIG_REC_HOST=127.0.0.1
+          export RCLONE_CONFIG_REC_USER=backup-test RCLONE_CONFIG_REC_PORT=2022
+          export RCLONE_CONFIG_REC_KEY_FILE="$transport/client"
+          export RCLONE_CONFIG_REC_KNOWN_HOSTS_FILE="$transport/known_hosts"
+          rclone serve sftp "$transport/remote" --addr 127.0.0.1:2022 --key "$transport/host" \
+            --authorized-keys "$transport/client.pub" > "$transport/sftp.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 10); do
+            rclone lsf rec: --contimeout 1s --timeout 2s --retries 1 --low-level-retries 1 && break
+            if [ "$attempt" -eq 10 ]; then cat "$transport/sftp.log"; exit 1; fi
+            sleep 1
+          done
+          BACKUP_AGE_RECIPIENTS=/tmp/backup-recipients.txt BACKUP_REMOTE="rec:backups" \
             bash scripts/10-backup.sh | tee /tmp/backup.log
           archive=$(tail -1 /tmp/backup.log)
+          name=$(basename "$archive")
+          rclone copyto "rec:backups/$name" "$recovery/$name"
+          rclone copyto "rec:backups/$name.sha256" "$recovery/$name.sha256"
           echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
-          ls -l /tmp/remote
+          echo "RECOVERY_ARCHIVE=$recovery/$name" >> "$GITHUB_ENV"
           # Aucun secret en clair dans l'archive chiffrée.
           ! grep -a -q "postgres_owner_password\|BEGIN" "$archive"
       - name: archive altérée -> restauration refusée
@@ -61,17 +82,20 @@ jobs:
           grep -q "empreinte de l'archive invalide" /tmp/t/err
           # L'empreinte intacte se vérifie depuis le dossier de l'archive (comme après téléchargement).
           (cd "$(dirname "$ARCHIVE")" && sha256sum -c "$(basename "$ARCHIVE").sha256")
-      - name: restauration isolée + mesure RTO/RPO
+      - name: téléchargement de la copie et restauration isolée
         run: |
-          BACKUP_AGE_IDENTITY=/tmp/backup-identity.txt bash scripts/18-restore-test.sh "$ARCHIVE" | tee /tmp/restore.json
+          BACKUP_AGE_IDENTITY=/tmp/backup-identity.txt bash scripts/18-restore-test.sh "$RECOVERY_ARCHIVE" \
+            | tee /tmp/restore.json
           python3 - <<'PY'
           import json, os
           r = json.loads(open("/tmp/restore.json").read().strip().splitlines()[-1])
           assert r["verdict"] == "PASS" and r["database"] == "PASS" and r["valkey"] == "PASS", r
+          assert r["configuration"] == "PASS" and r["valkey_keys"] == 500, r
           assert r["db_counts"]["documents"] == "1000" and r["db_counts"]["usage_events"] == "10000", r
           open(os.environ["GITHUB_STEP_SUMMARY"], "a").write(
               f"## Restauration isolée (runner, pas le VPS)\n\nRTO mesuré : **{r['rto_seconds']} s** — "
-              f"RPO au moment du test : {r['rpo_seconds_at_test']} s — base {r['database']}, Valkey {r['valkey']}\n\n"
+              f"RPO au moment du test : {r['rpo_seconds_at_test']} s — base {r['database']}, "
+              f"Valkey {r['valkey']} ({r['valkey_keys']} clés), configuration {r['configuration']}\n\n"
               f"Comptages : `{r['db_counts']}`\n")
           PY
       - name: la production n'a pas été touchée
