@@ -21,8 +21,8 @@ Un runner GitHub n'est **pas** l'environnement cible : rien ne dépasse 70.
 
 | Objectif | Avant | Maintenant | Preuve | Pour monter d'un niveau |
 |---|---|---|---|---|
-| Socle Ultra-Lite (auth, limites, readiness, scripts) | 70 | **70** | CI + répétition OVH sur runner (installation réelle) | qualification sur le VPS (85) |
-| Inférence locale (Qwen3) | 10 | **55** | Ollama 0.40.21 réel sur runner : 0.6B 8–10/16, **1.7B 14/16**, pic 1 830 Mio sous limite 2 Gio, 0 OOM (runs 48189333927, 48191091618) ; verdict fonctionnel PARTIAL | mesure sur le VPS + RAG pour les questions de connaissance |
+| Socle Ultra-Lite (auth, limites, readiness, scripts) | 70 | **80** | **sur le VPS** (2026-12-09) : budget GO, sauvegarde, installation et readiness réelle PASS, sécurité HTTP **8/8**, 0 OOM, conteneurs SaaS inchangés | étape 2 GO complète + non-régression fonctionnelle des SaaS (85) |
+| Inférence locale (Qwen3) | 10 | **70** | **sur le VPS** via la passerelle authentifiée : qwen3:1.7b **21/24**, médiane 3,1 s, pic 1 879 / 2 048 Mio, 0 OOM ; exploitant : qwen3:0.6b 10/10 techniques (16 s, 7–8 tokens/s), BGE-M3 opérationnel ; fonctionnel PARTIAL (connaissance sans RAG) | RAG cité sur le VPS + validation métier |
 | V03 PostgreSQL, RLS, migrations | 70 | **70** | 63 tests d'intégration réels ; chaîne 0001→0004 testée (une tête) | restauration sur gabarit cible |
 | V04 File, worker, cache | 70 | **70** | inchangé | coupure Valkey en isolé |
 | V05 Documents / OCR | 60 | **60** | inchangé | corpus réel DSIG |
@@ -40,7 +40,10 @@ Un runner GitHub n'est **pas** l'environnement cible : rien ne dépasse 70.
 | V17 Observabilité | — | **50** | règles et configuration validées (promtool, amtool), tests unitaires d'alertes ; jamais exécutée contre la passerelle en marche | Prometheus réel sur le VPS, envoi Telegram vérifié |
 | V19 Livraison (GHCR, signature, porte) | — | **50** | images, Trivy, SBOM, signature/vérification réelles (registre jetable) ; porte testée ; **aucune publication réelle** | clé DSIG + première version publiée + REC |
 
-## Score global : **60 / 100** (1 085 / 18)
+## Score global : **62 / 100** (1 110 / 18)
+
+Après la qualification VPS du 2026-12-09 : socle 70 → 80, inférence 55 → 70
+(qualification **technique** ; aucune qualification métier). Avant : 60.
 
 Après V21 (2026-12-09) : V06 55 → 70, Licences 65 → 70. Avant : 59 (1 065 / 18).
 
@@ -48,8 +51,8 @@ Sur les 12 objectifs de la campagne V03–V10 seuls : 725 / 12 ≈ **60** (contr
 
 ## Pourquoi ni 85 ni 99
 
-- **85** exige une qualification sur le VPS OVH. Aucun accès au VPS n'a été utilisé
-  par cette campagne : l'étape d'installation (`CONFIRM_OVH=yes`) reste à exécuter
-  par l'exploitant, et le budget mémoire n'y est GO qu'avec `OLLAMA_MEM_LIMIT=2g`
-  et ≥ 5 760 Mio disponibles (5,6 à 5,9 Gio mesurés au repos par l'audit Q01).
+- **85** exige une qualification complète sur le VPS OVH. Le socle et l'inférence y
+  sont qualifiés techniquement (2026-12-09), mais l'étape 2 reste NO-GO (fonctionnel
+  PARTIAL 21/24), la non-régression fonctionnelle des SaaS n'est pas faite et la
+  marge mémoire ne dépasse pas 250 Mio.
 - **99** exige production supervisée, client réel et audit externe : aucun test ne le remplace.
