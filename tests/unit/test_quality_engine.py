@@ -518,3 +518,15 @@ def test_p3_empty_report_is_blocked():
 def test_p3_text_values_are_bounded():
     r = ev(KORA, invoice(numero="X" * 201), today=TODAY)
     assert "invalid_value" in codes(r) and r.decision == "blocked"
+
+
+def test_same_subject_other_report_is_never_covered_by_the_stored_decision():
+    """Relecture Q01-Q08 de 0566926 : même sujet, autres montants, même validateur."""
+    h = MemoryQualityHistory()
+    first = ev(KORA, invoice(), subject="facture-7", today=TODAY)
+    h.record("t", decide(first, submitted_by="a", reviewer="b", reviewer_roles=ROLES, approve=True))
+    other = ev(KORA, invoice(montant_ht="1 000 000", tva="180 000", montant_ttc="1 180 000"),
+               subject="facture-7", today=TODAY)
+    assert other.digest != first.digest
+    with pytest.raises(QualityConflict):
+        h.record("t", decide(other, submitted_by="a", reviewer="b", reviewer_roles=ROLES, approve=True))

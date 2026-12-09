@@ -69,7 +69,10 @@ class QualityDecision:
         return d
 
     def same_decision(self, other: dict) -> bool:
-        return (other.get("decision"), other.get("reviewer")) == (self.decision, self.reviewer)
+        # Rejeu = même rapport (condensat), même décision, même validateur. Un autre rapport
+        # sur le même sujet (autres valeurs) n'est jamais couvert par la décision stockée.
+        return ((other.get("digest"), other.get("decision"), other.get("reviewer"))
+                == (self.digest, self.decision, self.reviewer))
 
 
 _NUMBERS = re.compile(r"\d[\d .,\u00a0\u202f]{2,}\d|\d{3,}")

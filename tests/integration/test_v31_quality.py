@@ -173,3 +173,17 @@ def test_rejection_is_not_bypassed_by_reevaluating_the_same_subject_later(db):
         h.record("qual-a", decide(day2, submitted_by="agent", reviewer="chef-2", reviewer_roles=ROLES,
                                   approve=True))
     assert [d["decision"] for d in h.history("qual-a", "doc:facture-q9")] == ["rejected"]
+
+
+def test_same_subject_other_report_conflicts_in_postgres(db):
+    _, app = db
+    h = PostgresQualityHistory(app)
+    base = {"numero": "FAC-Q-7", "date_document": "02/12/2026", "devise": "GNF"}
+    one = {**base, "montant_ht": "1 250 000", "tva": "225 000", "montant_ttc": "1 475 000"}
+    two = {**base, "montant_ht": "1 000 000", "tva": "180 000", "montant_ttc": "1 180 000"}
+    r1 = evaluate(KORA, [Candidate(k, v, 95) for k, v in one.items()], subject="doc:q7", today=TODAY)
+    r2 = evaluate(KORA, [Candidate(k, v, 95) for k, v in two.items()], subject="doc:q7", today=TODAY)
+    h.record("qual-a", decide(r1, submitted_by="agent", reviewer="chef", reviewer_roles=ROLES, approve=True))
+    with pytest.raises(QualityConflict):
+        h.record("qual-a", decide(r2, submitted_by="agent", reviewer="chef", reviewer_roles=ROLES, approve=True))
+    assert [d["digest"] for d in h.history("qual-a", "doc:q7")] == [r1.digest]
