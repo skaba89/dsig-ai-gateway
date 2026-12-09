@@ -126,6 +126,36 @@ class Hit:
 # fusionnés par Reciprocal Rank Fusion ; le score affiché et filtré par ``min_score``
 # reste la similarité cosinus, pour que le seuil garde le même sens dans les deux modes.
 RRF_K = 60
+
+
+@dataclass(frozen=True)
+class HybridConfig:
+    """Réglages de la fusion hybride (V24, P1-A).
+
+    Le défaut reproduit exactement le comportement publié (poids égaux, RRF k=60,
+    classement lexical sur toute la collection). Toute autre configuration doit être
+    choisie sur un corpus de calibration puis confirmée sur un corpus de validation
+    distinct, sans régression face au mode vectoriel (``tests/rag_eval``).
+    """
+
+    vector_weight: float = 1.0
+    lexical_weight: float = 1.0
+    rrf_k: int = RRF_K
+    # "collection" : classement lexical sur toute la collection ;
+    # "candidates" : seulement parmi les candidats vectoriels (reclassement).
+    lexical_scope: str = "collection"
+    min_candidates: int = 20
+
+    def __post_init__(self) -> None:
+        if self.lexical_scope not in ("collection", "candidates"):
+            raise ValueError("lexical_scope inconnu")
+        if not (0 <= self.vector_weight <= 1 and 0 <= self.lexical_weight <= 1 and self.rrf_k >= 1
+                and self.min_candidates >= 1):
+            raise ValueError("réglage hybride hors bornes")
+
+
+DEFAULT_HYBRID = HybridConfig()
+
 _HYBRID_TEMPLATE = (
     "WITH cand AS ("
     "  SELECT c.id FROM document_chunks c JOIN documents d ON d.id = c.document_id "
@@ -137,15 +167,17 @@ _HYBRID_TEMPLATE = (
     "l AS (SELECT c.id, row_number() OVER (ORDER BY ts_rank_cd(c.tsv, to_tsquery('french', :lq)) DESC) AS r "
     "  FROM document_chunks c JOIN documents d ON d.id = c.document_id "
     "  WHERE c.tenant_id = :t AND d.tenant_id = :t AND d.collection = :col AND c.embedding_model = :m "
-    "  AND :lq <> '' AND c.tsv @@ to_tsquery('french', :lq) "
+    "  AND :lq <> '' AND c.tsv @@ to_tsquery('french', :lq) SCOPE"
     "  ORDER BY ts_rank_cd(c.tsv, to_tsquery('french', :lq)) DESC LIMIT :n) "
     "SELECT c.document_id, c.id, c.page, c.content, "
     "1 - (c.embedding::vector(DIM) <=> CAST(:q AS vector(DIM))) AS score, "
-    "COALESCE(1.0 / (:rk + v.r), 0) + COALESCE(1.0 / (:rk + l.r), 0) AS fused "
+    "COALESCE(:wv / (:rk + v.r), 0) + COALESCE(:wl / (:rk + l.r), 0) AS fused "
     "FROM document_chunks c LEFT JOIN v ON v.id = c.id LEFT JOIN l ON l.id = c.id "
     "WHERE c.tenant_id = :t AND (v.id IS NOT NULL OR l.id IS NOT NULL) "
     "ORDER BY fused DESC, score DESC LIMIT :k")
-_HYBRID_SQL = {d: text(_HYBRID_TEMPLATE.replace("DIM", str(d))) for d in (384, 768, 1024)}
+_SCOPES = {"collection": "", "candidates": " AND c.id IN (SELECT id FROM cand)"}
+_HYBRID_SQL = {(d, scope): text(_HYBRID_TEMPLATE.replace("DIM", str(d)).replace("SCOPE", clause))
+               for d in (384, 768, 1024) for scope, clause in _SCOPES.items()}
 _LEX_WORD = re.compile(r"[0-9a-zàâäçéèêëîïôöùûüÿœæ]{3,}")
 
 
@@ -159,14 +191,16 @@ def lexical_query(question: str) -> str:
 
 
 def search(engine: Engine, tenant_id: uuid.UUID, embedder: Embedder, question: str, *,
-           collection: str, top_k: int, min_score: float, mode: str = "vector") -> list[Hit]:
+           collection: str, top_k: int, min_score: float, mode: str = "vector",
+           hybrid: HybridConfig = DEFAULT_HYBRID) -> list[Hit]:
     qvec = "[" + ",".join(f"{x:.7f}" for x in embedder.embed([question])[0]) + "]"
     if embedder.dimensions not in _SEARCH_SQL:
         raise ValueError("unsupported embedding dimensions")
     params = {"q": qvec, "t": tenant_id, "col": collection, "m": embedder.model, "k": top_k}
     if mode == "hybrid":
-        sql = _HYBRID_SQL[embedder.dimensions]
-        params.update(lq=lexical_query(question), n=max(top_k * 4, 20), rk=RRF_K)
+        sql = _HYBRID_SQL[(embedder.dimensions, hybrid.lexical_scope)]
+        params.update(lq=lexical_query(question), n=max(top_k * 4, hybrid.min_candidates), rk=hybrid.rrf_k,
+                      wv=float(hybrid.vector_weight), wl=float(hybrid.lexical_weight))
     elif mode == "vector":
         sql = _SEARCH_SQL[embedder.dimensions]
     else:

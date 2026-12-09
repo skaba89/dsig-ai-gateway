@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import math
 import re
+import time
 from typing import Protocol
 
 import httpx
@@ -24,19 +25,53 @@ class Embedder(Protocol):
 
 class OllamaEmbedder:
     def __init__(self, base_url: str, model: str, dimensions: int, ollama_name: str | None = None,
-                 timeout_s: float = 120, transport: httpx.BaseTransport | None = None) -> None:
+                 timeout_s: float = 120, transport: httpx.BaseTransport | None = None,
+                 keep_alive: str | None = None, clock=time.monotonic, sleep=time.sleep) -> None:
         self.model = model
         self.dimensions = dimensions
         self._name = ollama_name or model
+        # "0" : Ollama décharge le modèle après chaque appel (profil à modèles séquentiels).
+        self.keep_alive = keep_alive
+        self._clock, self._sleep = clock, sleep
         self._http = httpx.Client(base_url=base_url, timeout=timeout_s, trust_env=False, transport=transport)
 
     def close(self) -> None:
         self._http.close()
 
+    def _resident(self) -> bool:
+        res = self._http.get("/api/ps", timeout=2)
+        res.raise_for_status()
+        names = {m.get("name") for m in res.json().get("models") or []}
+        return self._name in names or f"{self._name}:latest" in names
+
+    def release(self, timeout_s: float = 10.0) -> bool:
+        """Décharge le modèle d'embedding et attend sa sortie de mémoire (borné).
+
+        Renvoie True si Ollama ne le liste plus comme résident. Sinon False : la
+        génération reste soumise au contrôle mémoire du routeur, qui refusera
+        proprement (503) si la place manque. Rien n'est contourné.
+        """
+        try:
+            if not self._resident():
+                return True
+            # Demande explicite de déchargement (sans génération).
+            self._http.post("/api/generate", json={"model": self._name, "keep_alive": 0}, timeout=timeout_s)
+            deadline = self._clock() + timeout_s
+            while self._clock() < deadline:
+                if not self._resident():
+                    return True
+                self._sleep(0.2)
+        except (httpx.HTTPError, ValueError, AttributeError):
+            return False
+        return False
+
     def embed(self, texts: list[str]) -> list[list[float]]:
         out: list[list[float]] = []
         for i in range(0, len(texts), 16):  # lots bornes : RAM du VPS
-            res = self._http.post("/api/embed", json={"model": self._name, "input": texts[i:i + 16]})
+            payload: dict = {"model": self._name, "input": texts[i:i + 16]}
+            if self.keep_alive is not None:
+                payload["keep_alive"] = self.keep_alive
+            res = self._http.post("/api/embed", json=payload)
             res.raise_for_status()
             vecs = res.json()["embeddings"]
             if any(len(v) != self.dimensions for v in vecs):

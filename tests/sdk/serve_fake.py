@@ -52,6 +52,8 @@ def main() -> None:
     else:
         app = create_app(Settings(keys_file=keys, min_interval_s=0, max_wait_s=1, quotas_enabled=True),
                          httpx.MockTransport(FakeOllama().handler), redis_client=fakeredis.FakeRedis())
+    # La capacité mémoire de la machine ne contraint pas le moteur simulé.
+    app.state.headroom = lambda: 10_000
     out = Path(sys.argv[2]) if len(sys.argv) > 2 else tmp / "key"
     out.touch(mode=0o600)
     out.write_text(key)  # jamais sur la sortie standard (journaux CI)
