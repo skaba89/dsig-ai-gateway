@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
-import { GatewayError, type GatewayClient } from "../src/index.js";
+import { DeadlineExceededError, GatewayClient, GatewayError } from "../src/index.js";
 import { OfflineJobs } from "../src/offline.js";
 import type { JobType, JobView } from "../src/types.js";
 
@@ -85,6 +85,25 @@ test("expiry avoids reading or submitting the job", async (t) => {
   assert.equal((await queue.replayNext({ submitJob: fail }, fail))?.status, "expired");
 });
 
+test("the submission budget prevents an SDK HTTP retry after outbox expiry", async (t) => {
+  const { queue, tick } = await fixture(t);
+  let attempts = 0;
+  const gateway = new GatewayClient({
+    baseUrl: "http://gateway", apiKey: randomBytes(32).toString("hex"), timeoutMs: 2000, maxRetryWaitMs: 250,
+    fetch: async () => {
+      attempts++;
+      return attempts === 1
+        ? Response.json({ error: { code: "busy", message: "busy" } }, { status: 503 })
+        : Response.json(job);
+    },
+  });
+  await queue.enqueue({ ...request, validForMs: 100 });
+  await assert.rejects(queue.replayNext(gateway, async () => ({ value: 3 })), DeadlineExceededError);
+  tick(100);
+  assert.equal((await queue.replayNext(gateway, async () => ({ value: 3 })))?.status, "expired");
+  assert.equal(attempts, 1);
+});
+
 test("wrong key, wrong scope and corruption cannot expose or overwrite requests", async (t) => {
   const { queue, config, directory } = await fixture(t);
   await queue.enqueue(request);
@@ -111,4 +130,17 @@ test("backpressure preserves requests and a concurrent enqueue cannot overwrite 
   assert.equal(submitted?.status, "sent");
   const conflict = { async submitJob(): Promise<JobView> { throw new GatewayError(409, "conflict", "conflict"); } };
   assert.equal((await queue.replayNext(conflict, async () => ({ value: 2 })))?.status, "conflict");
+});
+
+test("separate queue instances serialize writes to the same directory", async (t) => {
+  const { queue, config } = await fixture(t);
+  const other = new OfflineJobs(config);
+  const second = { ...request, id: "request-02" };
+  await Promise.all([queue.enqueue(request), other.enqueue(second)]);
+  const gateway = { async submitJob() { return job; } };
+  const firstReplay = await other.replayNext(gateway, async () => ({ value: 1 }));
+  const secondReplay = await queue.replayNext(gateway, async () => ({ value: 2 }));
+  assert.deepEqual(new Set([firstReplay?.id, secondReplay?.id]), new Set([request.id, second.id]));
+  assert.equal(firstReplay?.status, "sent");
+  assert.equal(secondReplay?.status, "sent");
 });

@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
-import { mkdir, open, rename, rm } from "node:fs/promises";
+import { mkdir, open, realpath, rename, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
 import { GatewayError, type GatewayClient } from "./index.js";
@@ -11,6 +11,7 @@ const MAX_BYTES = 128 * 1024;
 const ID = /^[A-Za-z0-9_-]{8,96}$/;
 const REFERENCE = /^[A-Za-z0-9._:/-]{1,256}$/;
 const FORMAT = "dsig-job-outbox-v1";
+const activeWrites = new Map<string, Promise<unknown>>();
 
 export type OfflineJobStatus = "pending" | "sent" | "expired" | "conflict" | "rejected";
 export type OfflineRequest = Readonly<{
@@ -40,7 +41,7 @@ function stablePayload(payload: Record<string, unknown>): string {
 }
 
 /**
- * Outbox chiffrée, réservée à un processus serveur et à un couple tenant/application.
+ * Outbox chiffrée, réservée à un runtime Node et à un couple tenant/application.
  * La référence doit désigner une version immuable dans le stockage métier.
  */
 export class OfflineJobs {
@@ -48,7 +49,6 @@ export class OfflineJobs {
   private readonly key: Buffer;
   private readonly aad: Buffer;
   private readonly types: ReadonlySet<JobType>;
-  private serial: Promise<unknown> = Promise.resolve();
 
   constructor(options: {
     directory: string;
@@ -70,16 +70,24 @@ export class OfflineJobs {
 
   private readonly clock: () => number;
 
-  private run<T>(operation: () => Promise<T>): Promise<T> {
-    const result = this.serial.then(operation);
-    this.serial = result.catch(() => undefined);
-    return result;
+  private async run<T>(operation: (directory: string) => Promise<T>): Promise<T> {
+    await mkdir(this.directory, { recursive: true, mode: 0o700 });
+    const directory = await realpath(this.directory);
+    const previous = activeWrites.get(directory) ?? Promise.resolve();
+    const result = previous.then(() => operation(directory));
+    const complete = result.catch(() => undefined);
+    activeWrites.set(directory, complete);
+    try {
+      return await result;
+    } finally {
+      if (activeWrites.get(directory) === complete) activeWrites.delete(directory);
+    }
   }
 
-  private async load(): Promise<Entry[]> {
+  private async load(directory: string): Promise<Entry[]> {
     let handle;
     try {
-      handle = await open(join(this.directory, "outbox.bin"), "r");
+      handle = await open(join(directory, "outbox.bin"), "r");
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
       throw error;
@@ -99,15 +107,14 @@ export class OfflineJobs {
     return JSON.parse(plain.toString("utf8")) as Entry[];
   }
 
-  private async save(entries: Entry[]): Promise<void> {
+  private async save(directory: string, entries: Entry[]): Promise<void> {
     const iv = randomBytes(12);
     const cipher = createCipheriv("aes-256-gcm", this.key, iv);
     cipher.setAAD(this.aad);
     const ciphertext = Buffer.concat([cipher.update(JSON.stringify(entries)), cipher.final()]);
     const packed = Buffer.concat([iv, cipher.getAuthTag(), ciphertext]);
     if (packed.length > MAX_BYTES) throw new Error("Offline store is full");
-    await mkdir(this.directory, { recursive: true, mode: 0o700 });
-    const temporary = join(this.directory, `.outbox-${randomUUID()}.tmp`);
+    const temporary = join(directory, `.outbox-${randomUUID()}.tmp`);
     try {
       const handle = await open(temporary, "wx", 0o600);
       try {
@@ -116,14 +123,14 @@ export class OfflineJobs {
       } finally {
         await handle.close();
       }
-      await rename(temporary, join(this.directory, "outbox.bin"));
+      await rename(temporary, join(directory, "outbox.bin"));
     } finally {
       await rm(temporary, { force: true });
     }
   }
 
   enqueue(request: OfflineRequest): Promise<OfflineReceipt> {
-    return this.run(async () => {
+    return this.run(async (directory) => {
       const { id, reference, type, validForMs } = request;
       if (!ID.test(id) || !REFERENCE.test(reference) || !this.types.has(type)) {
         throw new RangeError("Offline job ID, reference or type is invalid");
@@ -131,7 +138,7 @@ export class OfflineJobs {
       if (!Number.isSafeInteger(validForMs) || validForMs <= 0 || validForMs > DAY_MS) {
         throw new RangeError("Offline TTL must fit the Gateway's one-day idempotency window");
       }
-      const entries = await this.load();
+      const entries = await this.load(directory);
       const now = this.clock();
       const prior = entries.find((entry) => entry.id === id);
       if (prior) {
@@ -143,7 +150,9 @@ export class OfflineJobs {
       }
       const retained = entries.filter((entry) => now < entry.expiresAt + DAY_MS);
       if (retained.length >= MAX_ENTRIES) throw new Error("Offline store is full");
-      await this.save([...retained, { id, reference, type, validForMs, expiresAt: now + validForMs, status: "pending" }]);
+      await this.save(directory, [
+        ...retained, { id, reference, type, validForMs, expiresAt: now + validForMs, status: "pending" },
+      ]);
       return { id, status: "pending" };
     });
   }
@@ -152,14 +161,14 @@ export class OfflineJobs {
     gateway: Pick<GatewayClient, "submitJob">,
     loadPayload: (reference: string) => Promise<Record<string, unknown> | null>,
   ): Promise<OfflineReceipt | null> {
-    return this.run(async () => {
-      const entries = await this.load();
+    return this.run(async (directory) => {
+      const entries = await this.load(directory);
       const entry = entries.find((item) => item.status === "pending");
       if (!entry) return null;
       const finish = async (status: OfflineJobStatus, jobId?: string): Promise<OfflineReceipt> => {
         entry.status = status;
         entry.jobId = jobId;
-        await this.save(entries);
+        await this.save(directory, entries);
         return { id: entry.id, status, jobId };
       };
       if (this.clock() >= entry.expiresAt) return finish("expired");
@@ -172,13 +181,14 @@ export class OfflineJobs {
       if (entry.payloadHash && entry.payloadHash !== hash) return finish("conflict");
       if (!entry.payloadHash) {
         entry.payloadHash = hash;
-        await this.save(entries);
+        await this.save(directory, entries);
       }
-      if (this.clock() >= entry.expiresAt) return finish("expired");
       const idempotencyKey = createHash("sha256").update(this.aad).update("\0").update(entry.id).digest("hex");
+      const timeoutMs = Math.floor(entry.expiresAt - this.clock());
+      if (timeoutMs < 1) return finish("expired");
       let job;
       try {
-        job = await gateway.submitJob(entry.type, JSON.parse(payload), { idempotencyKey });
+        job = await gateway.submitJob(entry.type, JSON.parse(payload), { idempotencyKey, timeoutMs });
       } catch (error) {
         if (error instanceof GatewayError && error.status === 409) return finish("conflict");
         if (error instanceof GatewayError && error.status >= 400 && error.status < 500

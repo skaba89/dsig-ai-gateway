@@ -254,11 +254,16 @@ export class GatewayClient {
   }
 
   submitJob(type: JobType, payload: Record<string, unknown>,
-    o: { priority?: number; idempotencyKey?: string; requestId?: string } = {}): Promise<JobView> {
+    o: { priority?: number; idempotencyKey?: string; requestId?: string; timeoutMs?: number } = {}): Promise<JobView> {
+    let deadline: number | undefined;
+    if (o.timeoutMs !== undefined) {
+      validateTimeout(o.timeoutMs, 1);
+      deadline = performance.now() + o.timeoutMs;
+    }
     // Clé d'idempotence par défaut : une nouvelle tentative ne crée jamais de doublon.
     const idempotency_key = o.idempotencyKey ?? crypto.randomUUID().replaceAll("-", "");
     return this.call("POST", "/v1/jobs", {
-      idempotent: true, requestId: o.requestId,
+      idempotent: true, requestId: o.requestId, deadline,
       json: { type, payload, priority: o.priority ?? 5, idempotency_key },
     });
   }
