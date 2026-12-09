@@ -121,9 +121,20 @@ leur empreinte SHA-256 l’est.
   recrée l’exécution : l’étape d’approbation reprend la décision durable
   (`approved_restored` / `rejected_restored`) sans la redemander. L’identifiant
   d’exécution dépend du préfixe Valkey du déploiement, qui doit rester stable.
+- **Annulation durable** : `cancel` exige le journal et l’écrit avant Valkey. Une
+  exécution annulée renaît annulée si elle est recréée après une perte de Valkey,
+  et une annulation dont l’écriture Valkey a été interrompue est appliquée au
+  prochain `advance` ou `review` : aucune approbation ni aucun travail ne passe
+  sur une exécution que le journal dit annulée. Une exécution recréée garde son
+  délai d’origine (pas de délai neuf).
+- **Base lente** : chaque écriture d’audit est bornée (`statement_timeout` et
+  `lock_timeout` à 5 s), bien en deçà du bail Valkey de 30 s.
 - **Rétention** : `RETENTION_AUDIT_DAYS` (défaut 3 650 jours, plancher de
   365 jours imposé en base), appliquée par `scripts/31-retention.sh` via
-  `audit_retention_purge` (propriétaire seul). Voir `docs/RETENTION.md`.
+  `audit_retention_purge` (propriétaire seul). Le paramètre de session
+  `app.audit_retention_days` peut être posé par n’importe quelle session, mais il
+  n’ouvre rien seul : seul le propriétaire a le droit DELETE. `TRUNCATE` est
+  refusé à tous. Voir `docs/RETENTION.md`.
 
 ## Exploitation et limites de l’incrément
 

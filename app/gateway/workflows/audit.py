@@ -20,13 +20,24 @@ from __future__ import annotations
 import json
 import re
 import uuid
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from typing import Protocol
 
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
-from ..db import tenant_tx
+from ..db import tenant_tx as _tenant_tx
+
+
+@contextmanager
+def tenant_tx(engine: Engine, tenant_id: uuid.UUID):
+    # Bounded well below the 30 s Valkey transition lease: a slow or locked database
+    # fails the write (AuditUnavailable) instead of outliving the lease.
+    with _tenant_tx(engine, tenant_id) as conn:
+        conn.execute(text("SET LOCAL statement_timeout = '5s'"))
+        conn.execute(text("SET LOCAL lock_timeout = '5s'"))
+        yield conn
 
 UNIQUE_ACTIONS = frozenset({"workflow.started", "workflow.decision", "workflow.cancelled"})
 MAX_REASON = 500
@@ -92,14 +103,16 @@ _INSERT = text(
     "WHERE action IN ('workflow.started', 'workflow.decision', 'workflow.cancelled') DO NOTHING "
     "RETURNING id"
 )
+# Explicit tenant filter in addition to the forced RLS (defence in depth).
 _FIND = text(
     "SELECT actor, request_id, detail, occurred_at FROM audit_log "
-    "WHERE action = :action AND detail->>'run_id' = :run AND detail->>'step_id' = :step "
-    "ORDER BY id LIMIT 1"
+    "WHERE tenant_id = current_setting('app.tenant_id')::uuid AND action = :action "
+    "AND detail->>'run_id' = :run AND detail->>'step_id' = :step ORDER BY id LIMIT 1"
 )
 _HISTORY = text(
     "SELECT action, actor, request_id, detail, occurred_at FROM audit_log "
-    "WHERE detail->>'run_id' = :run AND action LIKE 'workflow.%' ORDER BY id"
+    "WHERE tenant_id = current_setting('app.tenant_id')::uuid AND detail->>'run_id' = :run "
+    "AND action LIKE 'workflow.%' ORDER BY id"
 )
 
 

@@ -259,3 +259,86 @@ def test_cancellation_is_durably_audited(env):
     row = audit.find(SCOPE.tenant, "workflow.cancelled", run.id, "")
     assert (row["actor"], row["requester"], row["transition"], row["correlation_id"]) == (
         "superviseur", "demandeur", "cancelled", "req-9")
+
+
+# --- relecture #56 : annulation durable, délai d'origine ---------------------------------
+
+def _replay(engine, inputs=None):
+    return engine.start(SCOPE, "paiement", 3, trigger="event", trigger_key="evt-1",
+                        inputs=inputs or {"montant": "118000"}, requested_by="demandeur")
+
+
+def test_durably_cancelled_run_is_reborn_cancelled_after_valkey_loss(env):
+    engine, audit, redis = env
+    run = waiting(engine)
+    engine.cancel(SCOPE, run.id, actor="superviseur")
+    redis.delete(engine._run_key(SCOPE, run.id))
+    reborn = _replay(engine)
+    assert reborn.status is RunStatus.CANCELLED and reborn.history[-1].kind == "cancelled_restored"
+    assert engine.advance(SCOPE, run.id).status is RunStatus.CANCELLED
+    with pytest.raises(WorkflowConflict):  # aucune approbation possible sur une exécution annulée
+        engine.review(SCOPE, run.id, "validation", reviewer=person("valideur", ROLE), approve=True)
+    assert audit.find(SCOPE.tenant, "workflow.decision", run.id, "validation") is None
+
+
+def test_cancellation_interrupted_before_valkey_write_blocks_approval(env, monkeypatch):
+    engine, _, _ = env
+    run = waiting(engine)
+    save = engine._save
+
+    def lost_lease(*args, **kwargs):
+        engine.redis.delete(kwargs["keys"][1])
+        return save(*args, **kwargs)
+
+    monkeypatch.setattr(engine, "_save", lost_lease)
+    with pytest.raises(WorkflowBusy):
+        engine.cancel(SCOPE, run.id, actor="superviseur")
+    monkeypatch.setattr(engine, "_save", save)
+    assert engine.get(SCOPE, run.id).status is RunStatus.WAITING_APPROVAL
+    # Une approbation tentée avant le prochain cycle ne passe pas : l'annulation durable gagne.
+    with pytest.raises(WorkflowConflict):
+        engine.review(SCOPE, run.id, "validation", reviewer=person("valideur", ROLE), approve=True)
+    assert engine.get(SCOPE, run.id).status is RunStatus.CANCELLED
+    assert engine.audit.find(SCOPE.tenant, "workflow.decision", run.id, "validation") is None
+
+
+def test_cancellation_interrupted_is_applied_by_advance(env, monkeypatch):
+    engine, _, _ = env
+    run = waiting(engine)
+    save = engine._save
+
+    def lost_lease(*args, **kwargs):
+        engine.redis.delete(kwargs["keys"][1])
+        return save(*args, **kwargs)
+
+    monkeypatch.setattr(engine, "_save", lost_lease)
+    with pytest.raises(WorkflowBusy):
+        engine.cancel(SCOPE, run.id, actor="superviseur")
+    monkeypatch.setattr(engine, "_save", save)
+    restored = engine.advance(SCOPE, run.id)
+    assert restored.status is RunStatus.CANCELLED
+    assert [e.kind for e in restored.history][-2:] == ["cancelled_restored", "cancelled"]
+
+
+def test_recreated_run_keeps_its_original_deadline():
+    redis = fakeredis.FakeRedis()
+    now = [NOW]
+    engine = WorkflowEngine(JobQueue(redis, prefix="test:gov:"), allowed_jobs=frozenset(),
+                            clock=lambda: now[0], audit=MemoryAudit())
+    engine.register(SCOPE, WorkflowDefinition(id="paiement", version=3, timeout_s=60,
+                                              steps=(ApprovalStep(id="validation"),)))
+    run = _replay(engine)
+    redis.delete(engine._run_key(SCOPE, run.id))
+    now[0] += 61
+    reborn = _replay(engine)
+    assert reborn.expires_at == run.expires_at  # pas de délai neuf
+    assert engine.advance(SCOPE, run.id).status is RunStatus.FAILED
+
+
+def test_cancellation_requires_the_audit_trail(env):
+    engine, _, _ = env
+    run = waiting(engine)
+    bare = WorkflowEngine(engine.queue, allowed_jobs=frozenset(), clock=lambda: NOW)
+    with pytest.raises(AuditUnavailable):
+        bare.cancel(SCOPE, run.id, actor="superviseur")
+    assert engine.get(SCOPE, run.id).status is RunStatus.WAITING_APPROVAL

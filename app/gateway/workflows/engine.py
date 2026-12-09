@@ -208,10 +208,19 @@ class WorkflowEngine:
                 action="workflow.started", actor=requested_by, workflow_id=definition.id,
                 workflow_version=definition.version, run_id=run_id, requester=requested_by,
                 transition=RunStatus.RUNNING.value, correlation_id=correlation_id,
-                extra={"trigger": trigger, "inputs_sha256": _fingerprint(inputs)},
+                extra={"trigger": trigger, "inputs_sha256": _fingerprint(inputs),
+                       "expires_at": repr(run.expires_at)},
             ))
             if stored.get("inputs_sha256") != _fingerprint(inputs) or stored.get("requester") != requested_by:
                 raise WorkflowConflict("trigger key already used with different inputs or requester")
+            # Recreated after a Valkey loss: the original deadline still applies...
+            if "expires_at" in stored:
+                run.expires_at = float(stored["expires_at"])
+            # ...and a durably cancelled run is reborn cancelled, never running.
+            cancelled = self.audit.find(scope.tenant, "workflow.cancelled", run_id, "")
+            if cancelled is not None:
+                self._event(run, "cancelled_restored", None, cancelled["actor"])
+                run.status = RunStatus.CANCELLED
         key = self._run_key(scope, run_id)
         if self.redis.set(key, run.model_dump_json(), nx=True, ex=definition.timeout_s + RETENTION_S):
             return run
@@ -260,6 +269,9 @@ class WorkflowEngine:
                 return
             if run.status is not RunStatus.WAITING_APPROVAL or run.current != step_id:
                 raise WorkflowConflict("step is not awaiting this decision")
+            if self._restore_cancellation(scope, run):
+                superseded.append(True)
+                return
             step = next(s for s in run.definition.steps if s.id == step_id)
             if not isinstance(step, ApprovalStep):  # current step in WAITING_APPROVAL is always one
                 raise WorkflowConflict("step is not an approval step")
@@ -304,6 +316,17 @@ class WorkflowEngine:
         else:
             self._finish(run, RunStatus.REJECTED)
 
+    def _restore_cancellation(self, scope: WorkflowScope, run: Run) -> bool:
+        """Apply a durable cancellation the Valkey state missed (interrupted write)."""
+        if self.audit is None or run.status.terminal:
+            return False
+        cancelled = self.audit.find(scope.tenant, "workflow.cancelled", run.id, "")
+        if cancelled is None:
+            return False
+        self._event(run, "cancelled_restored", run.current, cancelled["actor"])
+        self._finish(run, RunStatus.CANCELLED)
+        return True
+
     def history(self, scope: WorkflowScope, run_id: str) -> list[dict]:
         """Durable governance history (PostgreSQL), available after Valkey expiry."""
         if self.audit is None:
@@ -314,17 +337,20 @@ class WorkflowEngine:
         self, scope: WorkflowScope, run_id: str, *, actor: str, reason: str = "",
         correlation_id: str | None = None,
     ) -> Run:
+        """Cancel durably (audit first), like a decision. Requires the audit trail."""
+        if self.audit is None:
+            raise AuditUnavailable("cancellations require a durable audit trail")
+        audit = self.audit
         actor = IDENTIFIER.validate_python(actor)
         correlation_id = None if correlation_id is None else CORRELATION.validate_python(correlation_id)
 
         def transition(run: Run) -> None:
             if not self._expire(run) and not run.status.terminal:
-                if self.audit is not None:
-                    self.audit.record(scope.tenant, AuditEntry(
-                        action="workflow.cancelled", actor=actor, workflow_id=run.definition.id,
-                        workflow_version=run.definition.version, run_id=run.id, requester=run.requested_by,
-                        reason=reason, transition=RunStatus.CANCELLED.value, correlation_id=correlation_id,
-                    ))
+                audit.record(scope.tenant, AuditEntry(
+                    action="workflow.cancelled", actor=actor, workflow_id=run.definition.id,
+                    workflow_version=run.definition.version, run_id=run.id, requester=run.requested_by,
+                    reason=reason, transition=RunStatus.CANCELLED.value, correlation_id=correlation_id,
+                ))
                 self._event(run, "cancel_requested", run.current, actor)
                 self._finish(run, RunStatus.CANCELLED)
 
@@ -369,7 +395,9 @@ class WorkflowEngine:
         return False
 
     def _advance(self, scope: WorkflowScope, run: Run) -> None:
-        if run.status.terminal or self._expire(run) or run.status is RunStatus.WAITING_APPROVAL:
+        if run.status.terminal or self._expire(run) or self._restore_cancellation(scope, run):
+            return
+        if run.status is RunStatus.WAITING_APPROVAL:
             return
         if run.status is RunStatus.WAITING_JOB:
             self._observe_job(scope, run)

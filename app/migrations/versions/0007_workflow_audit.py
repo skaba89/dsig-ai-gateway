@@ -35,6 +35,8 @@ DECLARE d text := current_setting('app.audit_retention_days', true);
 BEGIN
   -- Seule exception : suppression d'une ligne plus ancienne que la rétention
   -- positionnée (localement) par audit_retention_purge. UPDATE toujours refusé.
+  -- Le paramètre de session peut être posé par n'importe qui : il n'ouvre rien seul,
+  -- car seul le propriétaire a le droit DELETE (dsig_app : SELECT, INSERT).
   IF TG_OP = 'DELETE' AND d ~ '^[0-9]{{1,6}}$' AND d::int >= {MIN_DAYS}
      AND OLD.occurred_at < now() - make_interval(days => d::int) THEN
     RETURN OLD;
@@ -78,12 +80,16 @@ def upgrade() -> None:
         "WHERE action LIKE 'workflow.%'"
     )
     op.execute(_IMMUTABLE_V2)
+    # TRUNCATE contourne les triggers de ligne : refusé par un trigger d'instruction.
+    op.execute("CREATE TRIGGER audit_log_no_truncate BEFORE TRUNCATE ON audit_log "
+               "FOR EACH STATEMENT EXECUTE FUNCTION audit_log_immutable()")
     op.execute(_PURGE)
     op.execute("REVOKE ALL ON FUNCTION audit_retention_purge(int) FROM PUBLIC")
 
 
 def downgrade() -> None:
     op.execute("DROP FUNCTION IF EXISTS audit_retention_purge(int)")
+    op.execute("DROP TRIGGER IF EXISTS audit_log_no_truncate ON audit_log")
     op.execute(_IMMUTABLE_V1)
     op.execute("DROP INDEX IF EXISTS audit_workflow_run")
     op.execute("DROP INDEX IF EXISTS audit_workflow_unique")

@@ -271,3 +271,26 @@ def test_retention_is_configurable_bounded_and_traced(db):
         c.execute(text("SELECT set_config('app.tenant_id', (SELECT id FROM tenants WHERE slug = 'gov-b')::text, true)"))
         traced = c.execute(text("SELECT detail FROM audit_log WHERE action = 'audit.retention_purge'")).all()
     assert [t.detail for t in traced] == [{"rows": 1, "days": 365}]
+
+
+def test_durable_cancellation_survives_valkey_loss(db, gw):
+    owner, _ = db
+    run = waiting(gw, key="evt-cancel")
+    gw.cancel(A, run.id, actor="superviseur", reason="doublon")
+    gw.redis.delete(*gw.redis.scan_iter(match=gw.queue.p + "*"))
+    for scope in (A, B):
+        gw.register(scope, DEFINITION)
+    reborn = gw.start(A, DEFINITION.id, DEFINITION.version, trigger="event", trigger_key="evt-cancel",
+                      inputs={"montant": "118000"}, requested_by="demandeur")
+    assert reborn.id == run.id and reborn.status is RunStatus.CANCELLED
+    with pytest.raises(WorkflowConflict):
+        gw.review(A, run.id, "validation", reviewer=person("valideur"), approve=True)
+    assert [r.action for r in rows(owner, A.tenant, run.id)] == ["workflow.started", "workflow.cancelled"]
+
+
+def test_truncate_is_refused_even_for_the_owner(db):
+    owner, app = db
+    with pytest.raises(DBAPIError, match="append-only"), owner.begin() as c:
+        c.execute(text("TRUNCATE audit_log"))
+    with pytest.raises(DBAPIError, match="permission denied"), app.begin() as c:
+        c.execute(text("TRUNCATE audit_log"))
