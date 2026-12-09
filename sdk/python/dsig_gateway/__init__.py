@@ -25,7 +25,22 @@ from typing import Any, cast
 
 import httpx
 
-from .types import ChatResponse, IngestResult, JobType, JobView, ModelList, OcrResult, RagAnswer, UsageView
+from .types import (
+    AdminDocumentList,
+    AdminJobList,
+    AuditList,
+    ChatResponse,
+    ConfigView,
+    IngestResult,
+    JobType,
+    JobView,
+    ModelList,
+    OcrResult,
+    OrganizationView,
+    RagAnswer,
+    SecurityView,
+    UsageView,
+)
 
 __version__ = "0.5.0"
 __all__ = [
@@ -176,6 +191,27 @@ class GatewayClient:
 
     def usage(self) -> UsageView:
         return cast(UsageView, self._request("GET", "/v1/usage", idempotent=True))
+
+    # --- administration en lecture (V21, scope admin:read, tenant appelant uniquement) ---
+    def admin_organization(self) -> OrganizationView:
+        return cast(OrganizationView, self._request("GET", "/v1/admin/organization", idempotent=True))
+
+    def admin_security(self) -> SecurityView:
+        return cast(SecurityView, self._request("GET", "/v1/admin/security", idempotent=True))
+
+    def admin_config(self) -> ConfigView:
+        return cast(ConfigView, self._request("GET", "/v1/admin/config", idempotent=True))
+
+    def admin_jobs(self) -> AdminJobList:
+        return cast(AdminJobList, self._request("GET", "/v1/admin/jobs", idempotent=True))
+
+    def admin_documents(self, limit: int = 50) -> AdminDocumentList:
+        return cast(AdminDocumentList, self._request("GET", "/v1/admin/documents", idempotent=True,
+                                                     params={"limit": limit}))
+
+    def admin_audit(self, limit: int = 100) -> AuditList:
+        return cast(AuditList, self._request("GET", "/v1/admin/audit", idempotent=True,
+                                             params={"limit": limit}))
 
     # --- travaux asynchrones ---------------------------------------------------
     def submit_job(self, job_type: JobType, payload: dict[str, Any], *, priority: int = 5,

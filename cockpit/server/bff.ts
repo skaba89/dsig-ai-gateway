@@ -5,7 +5,7 @@
  * - Clé de la passerelle lue dans GATEWAY_KEY_FILE ; jamais renvoyée au navigateur.
  * - Accès opérateur : jeton lu dans COCKPIT_TOKEN_FILE, échangé contre un cookie de session
  *   HttpOnly + SameSite=Strict (aléatoire, en mémoire, 8 h).
- * - Aucune donnée inventée : un écran sans API répond 501 avec la raison.
+ * - Aucune donnée inventée : un écran dont la source est absente répond 501 avec la raison.
  * Variables : GATEWAY_URL, GATEWAY_KEY_FILE, COCKPIT_TOKEN_FILE, COCKPIT_PORT, STATE_DIR,
  *             BACKUP_DIR, CATALOG_FILE, STATIC_DIR.
  */
@@ -84,6 +84,21 @@ async function gateway(path: string, init: RequestInit = {}): Promise<{ status: 
   }
 }
 
+// Composant absent du profil (Ultra-Lite sans base ni file) : écran « indisponible », pas une erreur.
+const ABSENT: Record<string, string> = {
+  database_unavailable: "base PostgreSQL absente (profil Ultra-Lite) : documents et audit exigent le profil Enterprise",
+  queue_unavailable: "file de travaux (Valkey) non configurée sur cette passerelle",
+  tenant_not_provisioned: "tenant de la clé du cockpit absent de la base",
+};
+
+async function admin(res: ServerResponse, path: string) {
+  const r = await gateway(path);
+  const code = (r.body as { error?: { code?: string } })?.error?.code ?? "";
+  if (r.status === 403 && code === "forbidden") return unavailable(res, "la clé du cockpit n'a pas le scope admin:read");
+  if ((r.status === 503 || r.status === 403) && ABSENT[code]) return unavailable(res, ABSENT[code]);
+  send(res, r.status, r.body);
+}
+
 /** Métriques Prometheus (texte) → séries agrégées par nom et étiquettes. */
 function parseMetrics(text: string) {
   const out: { name: string; labels: Record<string, string>; value: number }[] = [];
@@ -157,12 +172,13 @@ const API: Record<string, (req: IncomingMessage, res: ServerResponse) => Promise
     const r = await gateway("/v1/chat", { method: "POST", body: JSON.stringify({ prompt: body.prompt, max_tokens: max }) });
     send(res, r.status, r.body);
   },
-  "GET /api/organizations": (_q, res) => unavailable(res, "API d'administration des tenants non implémentée (gestion par scripts/keys.py)"),
-  "GET /api/documents": (_q, res) => unavailable(res, "pas d'API de liste des documents ; RAG disponible en profil Enterprise uniquement"),
-  "GET /api/jobs": (_q, res) => unavailable(res, "pas d'API de liste des travaux ; profondeur de file visible dans le cockpit"),
-  "GET /api/security": (_q, res) => unavailable(res, "pas d'API de sécurité ; voir les contrôles HTTP de la dernière qualification"),
-  "GET /api/audit": (_q, res) => unavailable(res, "journal d'audit en base (profil Enterprise) sans API de lecture"),
-  "GET /api/config": (_q, res) => unavailable(res, "configuration non exposée par la passerelle (fichier .env côté serveur)"),
+  // V21 : API d'administration de la passerelle (scope admin:read, tenant de la clé du cockpit).
+  "GET /api/organizations": (_q, res) => admin(res, "/v1/admin/organization"),
+  "GET /api/documents": (_q, res) => admin(res, "/v1/admin/documents?limit=100"),
+  "GET /api/jobs": (_q, res) => admin(res, "/v1/admin/jobs"),
+  "GET /api/security": (_q, res) => admin(res, "/v1/admin/security"),
+  "GET /api/audit": (_q, res) => admin(res, "/v1/admin/audit?limit=200"),
+  "GET /api/config": (_q, res) => admin(res, "/v1/admin/config"),
 };
 
 function serveStatic(path: string, res: ServerResponse) {

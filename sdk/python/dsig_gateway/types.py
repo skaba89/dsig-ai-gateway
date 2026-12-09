@@ -5,6 +5,51 @@ from __future__ import annotations
 from typing import Any, Literal, NotRequired, TypedDict
 
 
+class AdminDocument(TypedDict):
+    collection: str
+    created_at: str
+    filename: str
+    id: str
+    mime_type: str
+    size_bytes: int
+    status: str
+
+
+class AdminDocumentList(TypedDict):
+    documents: list[AdminDocument]
+    tenant: str
+
+
+class AdminJob(TypedDict):
+    attempts: int
+    created_at: str
+    id: str
+    priority: int
+    status: str
+    type: str
+    updated_at: str
+
+
+class AdminJobList(TypedDict):
+    jobs: list[AdminJob]
+    scope: NotRequired[str]
+    tenant: str
+
+
+class AuditEntry(TypedDict):
+    action: str
+    actor: str
+    id: int
+    occurred_at: str
+    request_id: NotRequired[str | None]
+    target: NotRequired[str | None]
+
+
+class AuditList(TypedDict):
+    entries: list[AuditEntry]
+    tenant: str
+
+
 class ChatRequest(TypedDict):
     max_tokens: NotRequired[int]
     model: NotRequired[str | None]
@@ -24,6 +69,33 @@ class Citation(TypedDict):
     excerpt: str
     page: NotRequired[int | None]
     score: float
+
+
+class ConfigView(TypedDict):
+    allowed_models: list[str]
+    body_limit_bytes: int
+    database_enabled: bool
+    default_model: str
+    host_reserve_mib: int
+    max_tokens_cap: int
+    max_wait_s: float
+    max_waiters: int
+    min_interval_s: float
+    num_ctx: int
+    openapi_exposed: bool
+    profile: str
+    queue_enabled: bool
+    quotas_enabled: bool
+    rag_enabled: bool
+    request_timeout_s: float
+
+
+class CredentialInfo(TypedDict):
+    app: str
+    expires_at: NotRequired[str | None]
+    id: str
+    scopes: list[str]
+    status: str
 
 
 class IngestResult(TypedDict):
@@ -88,6 +160,12 @@ class OcrResult(TypedDict):
     warnings: NotRequired[list[str]]
 
 
+class OrganizationView(TypedDict):
+    applications: list[str]
+    credentials: list[CredentialInfo]
+    tenant: str
+
+
 class QuotaLimit(TypedDict):
     counter: str
     limit: NotRequired[int | None]
@@ -109,6 +187,17 @@ class RagQuery(TypedDict):
     min_score: NotRequired[float]
     question: str
     top_k: NotRequired[int]
+
+
+class SecurityCheck(TypedDict):
+    detail: str
+    id: str
+    ok: bool
+
+
+class SecurityView(TypedDict):
+    checks: list[SecurityCheck]
+    tenant: str
 
 
 class Usage(TypedDict):

@@ -105,6 +105,10 @@ class KeyStore:
         now = time.time()
         return sum(e.active(now) for e in self._load())
 
+    def credentials(self, tenant: str) -> list[tuple[Principal, float | None]]:
+        """Clés chargées du tenant (V21, lecture d'administration). Jamais l'empreinte."""
+        return [(e.principal, e.expires_at) for e in self._load() if e.principal.tenant == tenant]
+
     def authenticate(self, authorization: str | None) -> Principal:
         if not authorization or not authorization.startswith("Bearer "):
             raise AuthError("missing bearer token")

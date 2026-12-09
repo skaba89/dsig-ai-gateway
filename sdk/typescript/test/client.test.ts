@@ -115,5 +115,12 @@ test("bout en bout contre la passerelle", { skip: !E2E_URL && "DSIG_E2E_URL non 
   const j = await c.submitJob("ocr", { document: "d1" }, { idempotencyKey: "sdk-ts-e2e-job-1" });
   assert.equal((await c.submitJob("ocr", { document: "d1" }, { idempotencyKey: "sdk-ts-e2e-job-1" })).id, j.id);
   assert.equal((await c.cancelJob(j.id)).status, "cancelled");
+  const org = await c.adminOrganization();
+  assert.equal(org.tenant, "sdk-e2e");
+  assert.ok(!JSON.stringify(org).includes("sha256"));
+  assert.equal((await c.adminConfig()).profile, "ultra-lite");
+  assert.ok((await c.adminSecurity()).checks.some((x) => x.id === "no_wildcard_keys" && !x.ok));
+  assert.deepEqual((await c.adminJobs()).jobs, []);
+  await assert.rejects(c.adminAudit(10), UnavailableError);
   await assert.rejects(new GatewayClient({ baseUrl: E2E_URL!, apiKey: "x".repeat(48) }).models(), AuthenticationError);
 });

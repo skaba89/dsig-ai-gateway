@@ -23,14 +23,19 @@ playground est voulu).
 | Applications | `catalog.json` (V16) | indisponible |
 | Abonnements et quotas | `/v1/usage` (clé du cockpit uniquement) | — |
 | Playground | `/v1/chat` (quota décompté) | — |
-| File de travaux | `dsig_queue_depth` (métriques) | liste : indisponible (pas d'API) |
+| Organisations | `/v1/admin/organization` (V21) : clés du tenant, applications, expirations | indisponible sans scope `admin:read` |
+| Documents et RAG | `/v1/admin/documents` (V21, PostgreSQL + RLS) | indisponible en Ultra-Lite (pas de base) |
+| File de travaux | `dsig_queue_depth` + `/v1/admin/jobs` (travaux actifs du tenant) | indisponible sans Valkey |
+| Sécurité | `/v1/admin/security` : contrôles calculés sur l'état réel | indisponible sans scope `admin:read` |
+| Audit | `/v1/admin/audit` (V21, métadonnées seules, `detail` jamais exposé) | indisponible en Ultra-Lite |
+| Configuration | `/v1/admin/config` (liste blanche : aucune URL, aucun chemin) | — |
 | Infrastructure | `state/budget-*`, `state/inference-*`, `state/ovh-qualification-*` | « aucune preuve » |
 | Sauvegardes | `backups/*.tar*`, `state/restore-*.json` | « aucune sauvegarde » |
-| Organisations, Documents/RAG, Sécurité, Audit, Configuration | **aucune API** | **indisponible** (raison affichée) |
 
 Aucun indicateur n'est calculé ou simulé côté cockpit : ce qui n'a pas de source
-réelle est affiché comme indisponible. Les cinq écrans indisponibles exigent des
-API d'administration à construire (programme suivant).
+réelle est affiché comme indisponible, avec la raison. Les API d'administration
+(V21) sont en **lecture seule** et limitées au tenant de la clé du cockpit : la vue
+multi-tenant et l'écriture (création de clés, plans) restent dans `scripts/keys.py`.
 
 ## Exécution
 

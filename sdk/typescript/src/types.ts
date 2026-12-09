@@ -1,5 +1,50 @@
 // Généré par scripts/gen_sdk_types.py depuis docs/openapi.json — ne pas modifier.
 
+export interface AdminDocument {
+  collection: string;
+  created_at: string;
+  filename: string;
+  id: string;
+  mime_type: string;
+  size_bytes: number;
+  status: string;
+}
+
+export interface AdminDocumentList {
+  documents: AdminDocument[];
+  tenant: string;
+}
+
+export interface AdminJob {
+  attempts: number;
+  created_at: string;
+  id: string;
+  priority: number;
+  status: string;
+  type: string;
+  updated_at: string;
+}
+
+export interface AdminJobList {
+  jobs: AdminJob[];
+  scope?: string;
+  tenant: string;
+}
+
+export interface AuditEntry {
+  action: string;
+  actor: string;
+  id: number;
+  occurred_at: string;
+  request_id?: string | null;
+  target?: string | null;
+}
+
+export interface AuditList {
+  entries: AuditEntry[];
+  tenant: string;
+}
+
 export type BreakerState = "closed" | "open" | "half_open";
 
 export interface ChatRequest {
@@ -21,6 +66,33 @@ export interface Citation {
   excerpt: string;
   page?: number | null;
   score: number;
+}
+
+export interface ConfigView {
+  allowed_models: string[];
+  body_limit_bytes: number;
+  database_enabled: boolean;
+  default_model: string;
+  host_reserve_mib: number;
+  max_tokens_cap: number;
+  max_wait_s: number;
+  max_waiters: number;
+  min_interval_s: number;
+  num_ctx: number;
+  openapi_exposed: boolean;
+  profile: string;
+  queue_enabled: boolean;
+  quotas_enabled: boolean;
+  rag_enabled: boolean;
+  request_timeout_s: number;
+}
+
+export interface CredentialInfo {
+  app: string;
+  expires_at?: string | null;
+  id: string;
+  scopes: string[];
+  status: string;
 }
 
 export type EngineState = "up" | "down" | "unknown";
@@ -91,6 +163,12 @@ export interface OcrResult {
   warnings?: string[];
 }
 
+export interface OrganizationView {
+  applications: string[];
+  credentials: CredentialInfo[];
+  tenant: string;
+}
+
 export interface QuotaLimit {
   counter: string;
   limit?: number | null;
@@ -112,6 +190,17 @@ export interface RagQuery {
   min_score?: number;
   question: string;
   top_k?: number;
+}
+
+export interface SecurityCheck {
+  detail: string;
+  id: string;
+  ok: boolean;
+}
+
+export interface SecurityView {
+  checks: SecurityCheck[];
+  tenant: string;
 }
 
 export interface Usage {
