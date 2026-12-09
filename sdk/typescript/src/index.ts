@@ -12,7 +12,7 @@
  * - 429 `quota_exceeded` et autres 4xx : jamais réessayés.
  */
 import type {
-  AdminDocumentList, AdminJobList, AuditList, ChatResponse, ConfigView, IngestResult, JobType, JobView,
+  AdminDocumentList, AdminJobList, AuditList, ChatResponse, ConfigView, DeleteResult, IngestResult, JobType, JobView,
   ModelList, OcrResult, OrganizationView, RagAnswer, SecurityView, UsageView,
 } from "./types.js";
 
@@ -241,11 +241,18 @@ export class GatewayClient {
     return this.call("POST", "/v1/rag/documents", { idempotent: true, form });
   }
 
-  ragQuery(question: string, o: { collection?: string; topK?: number; requestId?: string } = {}): Promise<RagAnswer> {
+  /** `grounded === false` dans la réponse : ne pas présenter le texte comme vérifié. */
+  ragQuery(question: string, o: { collection?: string; topK?: number; requestId?: string;
+    mode?: "vector" | "hybrid" } = {}): Promise<RagAnswer> {
     return this.call("POST", "/v1/rag/query", {
       idempotent: false, requestId: o.requestId,
-      json: { question, collection: o.collection ?? "default", top_k: o.topK ?? 4 },
+      json: { question, collection: o.collection ?? "default", top_k: o.topK ?? 4, mode: o.mode ?? "vector" },
     });
+  }
+
+  /** Suppression effective du document, de ses fragments et vecteurs (V24). */
+  ragDelete(documentId: string): Promise<DeleteResult> {
+    return this.call("DELETE", `/v1/rag/documents/${encodeURIComponent(documentId)}`, { idempotent: true });
   }
 }
 
@@ -253,7 +260,7 @@ export class GatewayClient {
 export const OPERATIONS: Record<string, keyof GatewayClient> = {
   "POST /v1/chat": "chat", "GET /v1/models": "models", "GET /v1/usage": "usage",
   "POST /v1/jobs": "submitJob", "GET /v1/jobs/{job_id}": "job", "DELETE /v1/jobs/{job_id}": "cancelJob",
-  "POST /v1/documents/extract": "extract", "POST /v1/rag/documents": "ragIngest", "POST /v1/rag/query": "ragQuery",
+  "POST /v1/documents/extract": "extract", "POST /v1/rag/documents": "ragIngest", "POST /v1/rag/query": "ragQuery", "DELETE /v1/rag/documents/{document_id}": "ragDelete",
   "GET /v1/admin/organization": "adminOrganization", "GET /v1/admin/security": "adminSecurity",
   "GET /v1/admin/config": "adminConfig", "GET /v1/admin/jobs": "adminJobs",
   "GET /v1/admin/documents": "adminDocuments", "GET /v1/admin/audit": "adminAudit",

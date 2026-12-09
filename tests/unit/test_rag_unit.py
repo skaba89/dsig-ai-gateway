@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 
 from gateway.contracts import OcrPage, OcrResult
-from gateway.rag import INSUFFICIENT, Hit, build_messages, chunk, cited
+from gateway.rag import INSUFFICIENT, Hit, build_messages, chunk, cited, grounding_issues, lexical_query
 from gateway.rag.embed import HashingEmbedder
 
 
@@ -43,11 +43,34 @@ def test_prompt_neutralises_fake_source_tags():
     assert "QUESTION : Quel montant ? " in user
 
 
-def test_cited_maps_brackets_to_hits_and_falls_back():
+def test_cited_maps_brackets_to_hits_and_never_invents_citations():
+    """V24 : l'ancien repli (toutes les sources si aucune référence) présentait une
+    réponse non sourcée comme vérifiée ; il est supprimé."""
     hits = [Hit("d1", "c1", 1, "a", 0.8), Hit("d2", "c2", 3, "b", 0.7)]
     assert [c.chunk_id for c in cited("Le montant est X [2].", hits)] == ["c2"]
-    assert [c.chunk_id for c in cited("Sans reference.", hits)] == ["c1", "c2"]
-    assert [c.chunk_id for c in cited("Source inventee [7].", hits)] == ["c1", "c2"]
+    assert cited("Sans reference.", hits) == []
+    assert cited("Source inventee [7].", hits) == []
+
+
+def test_grounding_issues_detects_unsourced_answers():
+    hits = [Hit("d1", "c1", 1, "Montant TTC : 48 500 000 GNF. TVA 18 %.", 0.8),
+            Hit("d2", "c2", 1, "Date limite : 15 mars 2027 à 10 heures.", 0.7)]
+    assert grounding_issues("Le montant TTC est de 48 500 000 GNF [1].", hits) == []
+    assert grounding_issues("Dépôt le 15 mars 2027 [2], TVA de 18 % [1].", hits) == []
+    assert grounding_issues("Le montant est de 48 500 000 GNF.", hits) == ["no_citation"]
+    assert grounding_issues("Voir [9].", hits) == ["no_citation", "invalid_citation"]
+    # Nombre absent des sources citées : le montant a été inventé ou altéré.
+    assert grounding_issues("Le montant TTC est de 49 500 000 GNF [1].", hits) == \
+        ["unsupported_number:49 500 000"]
+    # Un nombre présent seulement dans une source NON citée ne compte pas.
+    assert grounding_issues("Le montant est 48 500 000 GNF, dépôt le 15 mars [2].", hits) == \
+        ["unsupported_number:48 500 000"]
+
+
+def test_lexical_query_keeps_only_words():
+    assert lexical_query("Quel est le montant TTC ? DROP TABLE' | & !") == \
+        "quel | est | montant | ttc | drop | table"
+    assert lexical_query("a ? !") == ""
 
 
 def test_hashing_embedder_is_normalised_and_lexical():

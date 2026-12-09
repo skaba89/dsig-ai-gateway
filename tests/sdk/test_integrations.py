@@ -183,6 +183,10 @@ def test_tender_answers_without_citations_are_not_usable(monkeypatch):
     for bad in ({**cited, "citations": []}, {**cited, "insufficient_information": True}):
         f, _ = feature("guinea-tender-ia", rag(bad))
         assert GuineaTenderAI(f).ask("AO-2026/014", "Date limite ?").reason == "insufficient_information"
+    # V24 : citée mais non fondée (nombre absent des sources) : jamais présentée comme vérifiée.
+    f, _ = feature("guinea-tender-ia", rag({**cited, "grounded": False,
+                                            "grounding_issues": ["unsupported_number:16"]}))
+    assert GuineaTenderAI(f).ask("AO-2026/014", "Date limite ?").reason == "unverified_answer"
 
 
 def test_tender_collection_names_match_gateway_pattern():

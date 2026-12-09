@@ -98,6 +98,11 @@ class CredentialInfo(TypedDict):
     status: str
 
 
+class DeleteResult(TypedDict):
+    deleted_chunks: int
+    document_id: str
+
+
 class IngestResult(TypedDict):
     chunks: int
     created: bool
@@ -176,6 +181,8 @@ class QuotaLimit(TypedDict):
 class RagAnswer(TypedDict):
     answer: str
     citations: list[Citation]
+    grounded: NotRequired[bool | None]
+    grounding_issues: NotRequired[list[str]]
     insufficient_information: bool
     model: NotRequired[str | None]
     prompt_version: NotRequired[str | None]
@@ -185,6 +192,7 @@ class RagAnswer(TypedDict):
 class RagQuery(TypedDict):
     collection: NotRequired[str]
     min_score: NotRequired[float]
+    mode: NotRequired[str]
     question: str
     top_k: NotRequired[int]
 
