@@ -26,7 +26,12 @@ from dsig_gateway.integrations.invoice_review import (  # noqa: E402
     suggest_posting,
 )
 from dsig_gateway.integrations.kora_finance import KoraFinanceAI  # noqa: E402
-from dsig_gateway.integrations.tender_review import TenderEvidence, approve_proposal, compliance_matrix  # noqa: E402
+from dsig_gateway.integrations.tender_review import (  # noqa: E402
+    TenderEvidence,
+    approve_proposal,
+    compliance_matrix,
+    extract_requirements,
+)
 
 DAO = """Critères d'éligibilité :
 - Agrément de construction
@@ -223,3 +228,74 @@ def test_invoice_exact_arithmetic_does_not_depend_on_caller_decimal_context():
         assert draft.total == Decimal("10000.10") and not draft.issues
         suggestion = suggest_posting(draft, "test", PostingAccounts("depense", "tiers", "taxe"), [])
     assert suggestion.lines[-1].credit == Decimal("10000.10")
+
+
+# --- Non-régression DAO (relecture a posteriori de #48) -----------------------------
+
+def _reqs(text):
+    return [(r.kind, r.text, r.deadline) for r in extract_requirements(ocr(text)["pages"])]
+
+
+@pytest.mark.parametrize("text", [
+    "Date limite de dépôt des offres : 15/01/2027 à 10h00",
+    "Date limite de remise des offres : 15/01/2027",
+    "DATE LIMITE DE SOUMISSION DES OFFRES : 15/01/2027",
+    "Date limite le 15/01/2027 à 10:00",
+    "Date limite de dépôt des plis au plus tard le 15/01/2027 à 10:00",
+    "Date limite de réception des offres : 15/01/2027",
+    "Date limite de dépôt des offres :\n15/01/2027 à 10 heures",
+])
+def test_dao_deadline_wordings_are_recognized(text):
+    deadlines = [r for r in _reqs(text) if r[0] == "deadline"]
+    assert len(deadlines) == 1 and deadlines[0][2] == date(2027, 1, 15)
+
+
+def test_dao_wrapped_bullet_is_joined_and_following_bullets_are_kept():
+    text = ("Pièces administratives :\n- Attestation de régularité fiscale en cours\nde validité\n"
+            "- Attestation délivrée par la\nDirection Nationale des Impôts\n- Quitus CNSS")
+    assert _reqs(text) == [
+        ("administrative", "Attestation de régularité fiscale en cours de validité", None),
+        ("administrative", "Attestation délivrée par la Direction Nationale des Impôts", None),
+        ("administrative", "Quitus CNSS", None),
+    ]
+
+
+def test_dao_section_still_closes_on_paragraph_or_unknown_heading():
+    assert _reqs("Pièces administratives :\n- Quitus CNSS\n\nLes offres seront ouvertes en séance publique.\n"
+                 "- puce hors section") == [("administrative", "Quitus CNSS", None)]
+    assert _reqs("Exigences techniques :\n- Trois références\nCalendrier :\n- visite de site") == [
+        ("technical", "Trois références", None)]
+
+
+def test_dao_without_deadline_is_flagged(monkeypatch):
+    monkeypatch.setenv("DSIG_AI_GUINEA_TENDER_IA", "1")
+
+    def respond(request):
+        if request.url.path == "/v1/documents/extract":
+            return httpx.Response(200, json=ocr("Pièces administratives :\n- Quitus CNSS"))
+        return httpx.Response(200, json={"document_id": "dao-id", "chunks": 1, "created": True})
+
+    prepared = GuineaTenderAI(feature("guinea-tender-ia", respond)).prepare_dao("AO-1", "dao.pdf", b"pdf")
+    assert prepared.ok and prepared.value is not None
+    assert "no_deadline_found" in prepared.value.warnings
+
+
+@pytest.mark.parametrize("text", [
+    "Date limite de demande d'éclaircissements : 05/01/2027",
+    "Date limite de visite de site : 05/01/2027",
+    "Date limite des questions le 05/01/2027",
+])
+def test_dao_other_time_limits_are_not_the_submission_deadline(monkeypatch, text):
+    """Une autre date limite n'est jamais prise pour l'échéance de dépôt, et l'absence
+    d'échéance de dépôt reste signalée."""
+    assert not [r for r in _reqs(text) if r[0] == "deadline"]
+    monkeypatch.setenv("DSIG_AI_GUINEA_TENDER_IA", "1")
+
+    def respond(request):
+        if request.url.path == "/v1/documents/extract":
+            return httpx.Response(200, json=ocr("Pièces administratives :\n- Quitus CNSS\n" + text))
+        return httpx.Response(200, json={"document_id": "dao-id", "chunks": 1, "created": True})
+
+    prepared = GuineaTenderAI(feature("guinea-tender-ia", respond)).prepare_dao("AO-2", "dao.pdf", b"pdf")
+    assert prepared.ok and prepared.value is not None
+    assert "no_deadline_found" in prepared.value.warnings
