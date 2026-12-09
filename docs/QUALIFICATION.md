@@ -69,7 +69,7 @@ chronométrée ; charge ; candidat Enterprise.
 
 ---
 
-# Complément V21 (2026-12-09)
+# Compléments V21–V22 (2026-12-09)
 
 | Exécution | Résultat |
 |---|---|
@@ -77,6 +77,9 @@ chronométrée ; charge ; candidat Enterprise.
 | PR #31 `ci` | unitaires, contrat SDK, TypeScript bout en bout, Playwright 3/3 (13 écrans branchés) |
 | PR #32 `ci` | licences npm : 0 problème (cockpit 75 paquets, SDK 23) |
 | `rag-eval` 48231583485 | BGE-M3 rappel@3 0,972 / MRR@5 0,959 ; qwen3:1.7b 6/6 cité, 4/4 refus ; pic 1 831 Mio / 2 048, 0 OOM (`docs/RAG-EVAL.md`) |
+
+| PR #34 `integration` | journal d'audit réellement alimenté (il ne l'était par aucun code) : `document.ingest`, `retention.purge`, `tenant.erase` vérifiés sur PostgreSQL réel ; 67 passés, 0 ignoré |
+| PR #35 `ci` cockpit | Playwright Ultra-Lite 3/3 + **Enterprise 4/4** (PostgreSQL + Valkey réels, aucun test ignoré) |
 
 VPS : toujours rien exécuté par cette campagne.
 
