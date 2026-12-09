@@ -191,7 +191,7 @@ jobs:
       - run: pip install -r app/requirements-dev.txt
       - name: construction (BFF + SPA, vérification des types)
         working-directory: cockpit
-        run: npm ci --no-audit --no-fund && npm run build
+        run: npm ci --no-audit --no-fund && npm run build && npm run test:metrics
       - name: passerelle réelle (Ollama simulé) + BFF + Playwright
         working-directory: cockpit
         run: |

@@ -78,6 +78,41 @@ test("playground : appel réel via le BFF", async ({ page }) => {
   await page.getByRole("button", { name: "Envoyer" }).click();
   await expect(page.getByTestId("answer")).toHaveText("4");   // réponse fixe de l'Ollama simulé
   await page.screenshot({ path: `${SHOTS}/14-playground-reponse.png`, fullPage: true });
+
+  await page.getByRole("link", { name: "Cockpit", exact: true }).click();
+  const latencies = page.getByRole("region", { name: "Latences depuis le démarrage" });
+  const inference = latencies.getByRole("row").filter({ hasText: "Inférences de chat" });
+  await expect(inference.getByRole("cell").nth(1)).toHaveText(/^[1-9]\d*$/);
+  await expect(inference.getByRole("cell").nth(4)).toHaveText(/^[≤>] \d/);
+  const overview = page.waitForResponse((response) => response.url().endsWith("/api/overview"));
+  await page.getByRole("button", { name: "Actualiser" }).click();
+  expect((await overview).ok()).toBe(true);
+  await expect(page.locator(".kpi").filter({ hasText: "Tokens de réponse" }).locator("strong")).toHaveText(/^[1-9]\d*$/);
+  await page.screenshot({ path: `${SHOTS}/15-cockpit-latences.png`, fullPage: true });
+
+  for (const width of [768, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.reload();
+    await expect(latencies).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await page.screenshot({ path: `${SHOTS}/16-cockpit-${width}px.png`, fullPage: true });
+  }
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Aller au contenu" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  const modelsLink = page.getByRole("link", { name: "Modèles" });
+  await modelsLink.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Modèles", level: 1 })).toBeFocused();
+  const models = page.getByRole("region", { name: "Tableau — Modèle" });
+  await expect(models.getByRole("cell", { name: "qwen3:0.6b" })).toBeVisible();
+  expect(await models.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await models.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => models.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  await page.screenshot({ path: `${SHOTS}/17-modeles-mobile.png`, fullPage: true });
 });
 
 test("profil Enterprise : document, travail et audit réels relus par le cockpit", async ({ page, request }) => {

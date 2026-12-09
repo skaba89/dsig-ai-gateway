@@ -41,6 +41,11 @@ class OllamaClient:
         res.raise_for_status()
         return {m["name"] for m in res.json().get("models", [])}
 
+    async def loaded_models(self) -> set[str]:
+        res = await self._client.get("/api/ps", timeout=2)
+        res.raise_for_status()
+        return {model["name"] for model in res.json()["models"] if isinstance(model["name"], str)}
+
     async def chat(self, model: str, messages: list[dict[str, str]], max_tokens: int) -> Completion:
         started = time.monotonic()
         try:

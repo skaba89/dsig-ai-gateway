@@ -299,3 +299,34 @@ def test_dao_other_time_limits_are_not_the_submission_deadline(monkeypatch, text
     prepared = GuineaTenderAI(feature("guinea-tender-ia", respond)).prepare_dao("AO-2", "dao.pdf", b"pdf")
     assert prepared.ok and prepared.value is not None
     assert "no_deadline_found" in prepared.value.warnings
+
+
+# --- Rappel des factures Kora (formes guinéennes usuelles) ------------------------
+
+_HEAD = "Fournisseur : Atelier Koba\nNuméro de facture : AK-014\nDate de facture : 10/12/2026\n"
+
+
+@pytest.mark.parametrize("text", [
+    _HEAD + "Total HT : 100 000 FG\nMontant TVA : 18 000 FG\nTotal TTC : 118 000 FG",
+    _HEAD + "Total HT : 100 000,00 GNF\nMontant TVA : 18 000,00 GNF\nTotal TTC : 118 000,00 GNF",
+    _HEAD + "Total HT : 100 000 GNF\nTVA 18 % : 18 000 GNF\nTotal TTC : 118 000 GNF",
+    _HEAD + "Total HT : 100 000 GNF\nTVA (18%) : 18 000 GNF\nTotal TTC : 118 000 GNF",
+    "Fournisseur : Atelier Koba\nFACTURE N° AK-014\nDate : 10/12/2026\n"
+    "Total HT : 100 000 GNF\nMontant TVA : 18 000 GNF\nNet à payer : 118 000 GNF",
+])
+def test_invoice_common_guinean_forms_are_read(text):
+    draft = extract_invoice(ocr(text), b"pdf")
+    assert draft.issues == ()
+    assert (draft.currency, draft.net, draft.tax, draft.total) == ("GNF", 100000, 18000, 118000)
+    assert (draft.reference, draft.issued_on) == ("AK-014", date(2026, 12, 10))
+
+
+@pytest.mark.parametrize("text,issue", [
+    (_HEAD + "Total HT : 100 000,50 GNF\nMontant TVA : 18 000 GNF\nTotal TTC : 118 000,50 GNF", "invalid_total"),
+    (_HEAD + "Total HT : 100 000 FG\nMontant TVA : 18 000 FG\nTotal TTC : 118 000 EUR", "ambiguous_currency"),
+    (_HEAD + "Date : 11/12/2026\nTotal HT : 100 000 GNF\nMontant TVA : 18 000 GNF\nTotal TTC : 118 000 GNF",
+     "ambiguous_issued_on"),
+])
+def test_invoice_recall_never_hides_a_doubt(text, issue):
+    """Centimes non nuls en GNF, devises mêlées, deux dates : toujours signalés."""
+    assert issue in extract_invoice(ocr(text), b"pdf").issues

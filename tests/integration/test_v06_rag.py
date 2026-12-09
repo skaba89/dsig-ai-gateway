@@ -137,6 +137,8 @@ def api(engines, ingested, tmp_path):
     ]}))
     fake = CitingOllama()
     app = create_app(Settings(keys_file=p, min_interval_s=0), httpx.MockTransport(fake.handler))
+    # La capacité mémoire de la machine ne contraint pas le moteur simulé.
+    app.state.headroom = lambda: 10_000
     with TestClient(app) as c:
         app.state.db = app_engine
         app.state.embedder = HashingEmbedder()

@@ -5,9 +5,38 @@ tuned without a code change. Defaults are the qualified "Ultra-Lite" profile.
 """
 from __future__ import annotations
 
+import json
 import os
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
 from pathlib import Path
+
+from .contracts.common import SLUG
+from .resources import EngineMemoryProbe
+
+MIN_HOST_RESERVE_MIB = 3072
+
+
+def _priorities() -> dict[str, int]:
+    priorities = json.loads(os.getenv("INFERENCE_APP_PRIORITIES") or "{}")
+    if not isinstance(priorities, dict):
+        raise ValueError("INFERENCE_APP_PRIORITIES must be an object")
+    for application, priority in priorities.items():
+        parts = application.split("/")
+        if (len(parts) != 2 or not all(re.fullmatch(SLUG, part) for part in parts)
+                or type(priority) is not int or not 1 <= priority <= 9):
+            raise ValueError("INFERENCE_APP_PRIORITIES requires tenant/app keys and integer priorities 1–9")
+    return priorities
+
+
+def _engine_memory_probe() -> EngineMemoryProbe | None:
+    root = os.getenv("OLLAMA_CGROUP_ROOT")
+    group = os.getenv("OLLAMA_CGROUP_GROUP")
+    if bool(root) != bool(group):
+        raise ValueError("OLLAMA_CGROUP_ROOT and OLLAMA_CGROUP_GROUP must be set together")
+    if root and group:
+        return EngineMemoryProbe(Path(root), Path(group))
+    return None
 
 
 def _int(name: str, default: int) -> int:
@@ -49,6 +78,7 @@ class Settings:
     # One inference at a time on the CPU VPS; at most this many callers wait.
     max_waiters: int = 4
     max_wait_s: float = 30.0
+    inference_app_priorities: dict[str, int] = field(default_factory=dict)
     body_limit_bytes: int = 32_768
     expose_openapi: bool = False
     database_url: str | None = None
@@ -57,13 +87,17 @@ class Settings:
     embed_model: str | None = None
     embed_dimensions: int = 1024
     embed_ollama_name: str | None = None
+    # Profil à modèles séquentiels (VPS sans swap, runner CI) : le modèle d'embedding
+    # n'est pas gardé résident et doit être déchargé avant toute génération.
+    sequential_models: bool = False
     # V12 : quotas stricts (exigent Valkey). Désactivés = comportement antérieur.
     quotas_enabled: bool = False
     plans_file: Path | None = None
     # V11 : registre des modèles (défaut : fichier embarqué) et réserve hôte
     # conservée pour les SaaS DSIG avant de charger un modèle.
     models_file: Path | None = None
-    host_reserve_mib: int = 1024
+    host_reserve_mib: int = MIN_HOST_RESERVE_MIB
+    engine_memory_probe: EngineMemoryProbe | None = None
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -73,6 +107,9 @@ class Settings:
         )
         if model not in allowed:
             raise ValueError(f"AI_MODEL {model!r} is not in AI_ALLOWED_MODELS")
+        host_reserve = _int("HOST_RESERVE_MIB", cls.host_reserve_mib)
+        if host_reserve < MIN_HOST_RESERVE_MIB:
+            raise ValueError("HOST_RESERVE_MIB must be at least 3072")
         return cls(
             ollama_url=os.getenv("OLLAMA_URL", cls.ollama_url).rstrip("/"),
             model=model,
@@ -84,6 +121,7 @@ class Settings:
             min_interval_s=_float("RATE_MIN_INTERVAL_S", cls.min_interval_s),
             max_waiters=_int("INFERENCE_MAX_WAITERS", cls.max_waiters),
             max_wait_s=_float("INFERENCE_MAX_WAIT_S", cls.max_wait_s),
+            inference_app_priorities=_priorities(),
             body_limit_bytes=_int("BODY_LIMIT_BYTES", cls.body_limit_bytes),
             expose_openapi=_bool("EXPOSE_OPENAPI", cls.expose_openapi),
             database_url=_secret("DATABASE_URL"),
@@ -91,8 +129,10 @@ class Settings:
             embed_model=os.getenv("EMBED_MODEL") or None,
             embed_dimensions=_int("EMBED_DIMENSIONS", cls.embed_dimensions),
             embed_ollama_name=os.getenv("EMBED_OLLAMA_NAME") or None,
+            sequential_models=_bool("SEQUENTIAL_MODELS", cls.sequential_models),
             quotas_enabled=_bool("QUOTAS_ENABLED", cls.quotas_enabled),
             plans_file=Path(os.environ["PLANS_FILE"]) if os.getenv("PLANS_FILE") else None,
             models_file=Path(os.environ["MODELS_FILE"]) if os.getenv("MODELS_FILE") else None,
-            host_reserve_mib=_int("HOST_RESERVE_MIB", cls.host_reserve_mib),
+            host_reserve_mib=host_reserve,
+            engine_memory_probe=_engine_memory_probe(),
         )

@@ -111,6 +111,16 @@ function remaining(deadline: number, operation: string): number {
   return ms;
 }
 
+async function waitWithin(delayMs: number, deadline: number, operation: string): Promise<void> {
+  const budgetMs = remaining(deadline, operation);
+  if (delayMs >= budgetMs) {
+    // Node truncates fractional timer delays. An early timer must never start another HTTP call.
+    await sleep(Math.ceil(budgetMs));
+    throw new DeadlineExceededError(operation);
+  }
+  await sleep(delayMs);
+}
+
 export class GatewayClient {
   private readonly baseUrl: string;
   private readonly apiKey: string;
@@ -143,8 +153,8 @@ export class GatewayClient {
   }
 
   private wait(attempt: number, hintS: number | null, deadline: number, operation: string): Promise<void> {
-    return sleep(Math.min(hintS !== null ? hintS * 1000 : 2 ** attempt * 1000, this.maxRetryWaitMs,
-      remaining(deadline, operation)));
+    const delay = Math.min(hintS !== null ? hintS * 1000 : 2 ** attempt * 1000, this.maxRetryWaitMs);
+    return waitWithin(delay, deadline, operation);
   }
 
   private async call<T>(method: string, path: string, o: CallOptions): Promise<T> {
@@ -244,11 +254,16 @@ export class GatewayClient {
   }
 
   submitJob(type: JobType, payload: Record<string, unknown>,
-    o: { priority?: number; idempotencyKey?: string; requestId?: string } = {}): Promise<JobView> {
+    o: { priority?: number; idempotencyKey?: string; requestId?: string; timeoutMs?: number } = {}): Promise<JobView> {
+    let deadline: number | undefined;
+    if (o.timeoutMs !== undefined) {
+      validateTimeout(o.timeoutMs, 1);
+      deadline = performance.now() + o.timeoutMs;
+    }
     // Clé d'idempotence par défaut : une nouvelle tentative ne crée jamais de doublon.
     const idempotency_key = o.idempotencyKey ?? crypto.randomUUID().replaceAll("-", "");
     return this.call("POST", "/v1/jobs", {
-      idempotent: true, requestId: o.requestId,
+      idempotent: true, requestId: o.requestId, deadline,
       json: { type, payload, priority: o.priority ?? 5, idempotency_key },
     });
   }
@@ -272,7 +287,7 @@ export class GatewayClient {
     for (;;) {
       const j = await this.getJob(id, deadline);
       if (TERMINAL_JOB_STATUSES.has(j.status)) return j;
-      await sleep(Math.min(pollMs, remaining(deadline, `le travail ${id}`)));
+      await waitWithin(pollMs, deadline, `le travail ${id}`);
       pollMs = Math.min(pollMs * 1.5, 15_000);
     }
   }

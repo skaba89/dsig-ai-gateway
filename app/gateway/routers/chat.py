@@ -31,7 +31,9 @@ async def chat(
     async with state.quotas.guard(principal, "chat", estimate_tokens=estimate) as reservation:
         started = time.monotonic()
         try:
-            async with state.limiter.slot(principal.credential_id):
+            async with state.limiter.slot(
+                principal.credential_id, application=f"{principal.tenant}/{principal.app}"
+            ):
                 # Le routeur choisit le modèle (tâche, mémoire, disjoncteur) ; un
                 # modèle explicitement demandé n'est jamais substitué.
                 model, out = await state.router.complete(

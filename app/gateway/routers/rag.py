@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from contextlib import nullcontext
+
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
@@ -33,6 +35,14 @@ def _ctx(request: Request, principal: Principal):
     return engine, embedder, tid
 
 
+def _admission(request: Request, principal: Principal, *, active: bool):
+    if not active:
+        return nullcontext()
+    return request.app.state.limiter.slot(
+        principal.credential_id, application=f"{principal.tenant}/{principal.app}"
+    )
+
+
 @router.post("/documents", response_model=IngestResult)
 async def ingest_document(request: Request, file: UploadFile = File(...),
                           collection: str = Form("default", pattern=r"^[a-z0-9][a-z0-9_-]{0,62}$"),
@@ -48,10 +58,12 @@ async def ingest_document(request: Request, file: UploadFile = File(...),
         try:
             async with limiter(request).slot(principal.credential_id):
                 result = await run_in_threadpool(extract_isolated, data, file.filename, MAX_BYTES)
-                doc_id, n, created = await run_in_threadpool(
-                    rag.ingest, engine, tid, embedder, result, filename=file.filename or "document",
-                    data=data, collection=collection,
-                    actor=principal.credential_id, request_id=request.state.request_id)
+                sequential = request.app.state.settings.sequential_models
+                async with _admission(request, principal, active=sequential):
+                    doc_id, n, created = await run_in_threadpool(
+                        rag.ingest, engine, tid, embedder, result, filename=file.filename or "document",
+                        data=data, collection=collection,
+                        actor=principal.credential_id, request_id=request.state.request_id)
         except Busy as exc:
             raise HTTPException(429, "busy", headers={"Retry-After": str(exc.retry_after)}) from None
         except Rejected as exc:
@@ -68,23 +80,28 @@ async def query(body: RagQuery, request: Request,
                 principal: Principal = Depends(require_scope("rag:read"))) -> RagAnswer:
     engine, embedder, tid = _ctx(request, principal)
     settings = request.app.state.settings
+    sequential = settings.sequential_models
     estimate = len(body.question) // 3 + 2000 + min(256, settings.max_tokens_cap)
     async with request.app.state.quotas.guard(principal, "rag_query",
                                                estimate_tokens=estimate) as reservation:
-        hits = await run_in_threadpool(rag.search, engine, tid, embedder, body.question,
-                                       collection=body.collection, top_k=body.top_k,
-                                       min_score=body.min_score, mode=body.mode)
         rid = request.state.request_id
-        if not hits:
-            # Aucune source pertinente : on ne sollicite pas le modele (pas d'invention).
-            return RagAnswer(answer=rag.INSUFFICIENT, citations=[], insufficient_information=True,
-                             request_id=rid)
-        settings = request.app.state.settings
         try:
-            async with request.app.state.limiter.slot(principal.credential_id):
-                model, out = await request.app.state.router.complete(
-                    "rag_answer", rag.build_messages(body.question, hits),
-                    min(256, settings.max_tokens_cap))
+            async with _admission(request, principal, active=sequential):
+                hits = await run_in_threadpool(rag.search, engine, tid, embedder, body.question,
+                                               collection=body.collection, top_k=body.top_k,
+                                               min_score=body.min_score, mode=body.mode)
+                if not hits:
+                    return RagAnswer(answer=rag.INSUFFICIENT, citations=[], insufficient_information=True,
+                                     request_id=rid)
+                async with _admission(request, principal, active=not sequential):
+                    if sequential and hasattr(embedder, "release"):
+                        released = await run_in_threadpool(embedder.release)
+                        decision = "embed_released" if released else "embed_still_resident"
+                        metrics = request.app.state.metrics
+                        metrics.route_decisions.labels("rag_answer", embedder.model, decision).inc()
+                    model, out = await request.app.state.router.complete(
+                        "rag_answer", rag.build_messages(body.question, hits),
+                        min(256, settings.max_tokens_cap))
         except Busy as exc:
             raise HTTPException(429, exc.reason, headers={"Retry-After": str(exc.retry_after)}) from None
         except ModelUnavailable:

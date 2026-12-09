@@ -60,7 +60,7 @@ def create_app(
             load_registry(settings.models_file or DEFAULT_REGISTRY, settings.allowed_models,
                           settings.model),
             settings.model, metrics=app.state.metrics, reserve_mib=settings.host_reserve_mib,
-            headroom=app.state.headroom)
+            headroom=app.state.headroom, engine_memory=settings.engine_memory_probe)
         try:
             yield
         finally:
@@ -78,7 +78,7 @@ def create_app(
     app.state.settings = settings
     app.state.keys = KeyStore(settings.keys_file)
     app.state.limiter = InferenceLimiter(
-        settings.min_interval_s, settings.max_waiters, settings.max_wait_s
+        settings.min_interval_s, settings.max_waiters, settings.max_wait_s, settings.inference_app_priorities
     )
     app.state.metrics = Metrics()
     # Sonde mémoire de l'hôte (remplaçable en test).
@@ -112,7 +112,8 @@ def create_app(
         from .rag.embed import OllamaEmbedder
 
         app.state.embedder = OllamaEmbedder(settings.ollama_url, settings.embed_model,
-                                            settings.embed_dimensions, settings.embed_ollama_name)
+                                            settings.embed_dimensions, settings.embed_ollama_name,
+                                            keep_alive="0" if settings.sequential_models else None)
 
     @app.middleware("http")
     async def envelope(request: Request, call_next):

@@ -13,6 +13,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
+import { summarizeMetrics } from "./metrics.js";
 
 const env = (k: string, d?: string) => {
   const v = process.env[k] ?? d;
@@ -99,39 +100,6 @@ async function admin(res: ServerResponse, path: string) {
   send(res, r.status, r.body);
 }
 
-/** Métriques Prometheus (texte) → séries agrégées par nom et étiquettes. */
-function parseMetrics(text: string) {
-  const out: { name: string; labels: Record<string, string>; value: number }[] = [];
-  for (const line of text.split("\n")) {
-    if (!line || line.startsWith("#")) continue;
-    const m = /^([a-zA-Z_:][\w:]*)(?:\{(.*)\})?\s+(\S+)/.exec(line);
-    if (!m?.[1] || m[3] === undefined) continue;
-    const labels: Record<string, string> = {};
-    for (const l of (m[2] ?? "").matchAll(/(\w+)="((?:[^"\\]|\\.)*)"/g)) labels[l[1]!] = l[2]!;
-    out.push({ name: m[1], labels, value: Number(m[3]) });
-  }
-  return out;
-}
-
-function summarize(series: ReturnType<typeof parseMetrics>) {
-  const sum = (name: string, f: (l: Record<string, string>) => boolean = () => true) =>
-    series.filter((s) => s.name === name && f(s.labels)).reduce((a, s) => a + s.value, 0);
-  const by = (name: string, label: string) => {
-    const r: Record<string, number> = {};
-    for (const s of series.filter((x) => x.name === name)) r[s.labels[label] ?? "?"] = (r[s.labels[label] ?? "?"] ?? 0) + s.value;
-    return r;
-  };
-  return {
-    http_requests: sum("dsig_http_requests_total"),
-    http_5xx: sum("dsig_http_requests_total", (l) => (l.status ?? "").startsWith("5")),
-    inference_by_outcome: by("dsig_inference_total", "outcome"),
-    tokens_by_direction: by("dsig_tokens_total", "direction"),
-    quota_rejections: sum("dsig_quota_rejections_total"),
-    queue_depth: by("dsig_queue_depth", "state"),
-    breakers_open: series.filter((s) => s.name === "dsig_model_breaker_open" && s.value > 0).map((s) => s.labels.model),
-  };
-}
-
 function latestJson(prefix: string): { file: string; data: unknown } | null {
   if (!existsSync(STATE_DIR)) return null;
   const f = readdirSync(STATE_DIR).filter((n) => n.startsWith(prefix) && n.endsWith(".json")).sort().at(-1);
@@ -142,7 +110,7 @@ const API: Record<string, (req: IncomingMessage, res: ServerResponse) => Promise
   "GET /api/overview": async (_q, res) => {
     const [ready, metrics] = await Promise.all([gateway("/readyz"), gateway("/metrics")]);
     if (ready.status === 502) return send(res, 502, ready.body);
-    const m = metrics.status === 200 && typeof metrics.body === "string" ? summarize(parseMetrics(metrics.body)) : null;
+    const m = metrics.status === 200 && typeof metrics.body === "string" ? summarizeMetrics(metrics.body) : null;
     send(res, 200, { readiness: ready.body, metrics: m, metrics_status: metrics.status });
   },
   "GET /api/models": async (_q, res) => { const r = await gateway("/v1/models"); send(res, r.status, r.body); },
