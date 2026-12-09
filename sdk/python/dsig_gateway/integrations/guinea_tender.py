@@ -84,6 +84,8 @@ class GuineaTenderAI:
         warnings = list(extracted.value.get("warnings", []))
         if not requirements:
             warnings.append("no_recognized_requirements")
+        if requirements and not any(req.kind == "deadline" for req in requirements):
+            warnings.append("no_deadline_found")  # échéance à relever à la main, jamais supposée
         if any(req.kind == "deadline" and req.deadline is None for req in requirements):
             warnings.append("deadline_requires_transcription")
 
