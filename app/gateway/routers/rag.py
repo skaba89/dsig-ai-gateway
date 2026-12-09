@@ -81,7 +81,9 @@ async def query(body: RagQuery, request: Request,
                              request_id=rid)
         settings = request.app.state.settings
         try:
-            async with request.app.state.limiter.slot(principal.credential_id):
+            async with request.app.state.limiter.slot(
+                principal.credential_id, application=f"{principal.tenant}/{principal.app}"
+            ):
                 model, out = await request.app.state.router.complete(
                     "rag_answer", rag.build_messages(body.question, hits),
                     min(256, settings.max_tokens_cap))

@@ -25,6 +25,7 @@ import httpx
 
 from ..contracts.admin import BreakerState, EngineState, ModelInfo, ModelList
 from ..llm import Completion, ModelUnavailable, OllamaClient
+from ..resources import EngineMemory
 
 DEFAULT_REGISTRY = Path(__file__).with_name("models.json")
 LOCAL_ENGINES = {"ollama"}
@@ -107,7 +108,7 @@ def host_headroom_mib(meminfo: Path = Path("/proc/meminfo")) -> int | None:
         for line in meminfo.read_text().splitlines():
             if line.startswith("MemAvailable:"):
                 return int(line.split()[1]) // 1024
-    except OSError:
+    except (OSError, ValueError, IndexError):
         return None
     return None
 
@@ -116,9 +117,11 @@ class ModelRouter:
     def __init__(self, ollama: OllamaClient, specs: dict[str, ModelSpec], default_model: str,
                  metrics=None, reserve_mib: int = 1024,
                  headroom: Callable[[], int | None] = host_headroom_mib,
-                 clock: Callable[[], float] = time.monotonic) -> None:
+                 clock: Callable[[], float] = time.monotonic,
+                 engine_memory: Callable[[], EngineMemory | None] | None = None) -> None:
         self.ollama, self.specs, self.default_model = ollama, specs, default_model
         self.metrics, self.reserve_mib, self.headroom, self.clock = metrics, reserve_mib, headroom, clock
+        self.engine_memory = engine_memory
         self.breakers = {name: Breaker(clock=clock) for name in specs}
         self._installed: set[str] | None = None
         self._loaded: set[str] = set()
@@ -150,11 +153,17 @@ class ModelRouter:
             return "breaker_open"
         if self._installed is not None and spec.name not in self._installed:
             return "not_installed"
+        incremental = 0 if spec.name in self._loaded else spec.memory_mib
         free = self.headroom()
-        # Un modèle déjà chargé n'a plus besoin de mémoire supplémentaire.
-        if free is not None and spec.name not in self._loaded \
-                and spec.memory_mib > max(0, free - self.reserve_mib):
+        if free is not None and free < self.reserve_mib + incremental:
             return "insufficient_memory"
+        if self.engine_memory is not None:
+            engine = self.engine_memory()
+            if engine is None or free is None:
+                return "memory_observation_unavailable"
+            if ((engine.limit_mib is not None and spec.memory_mib > engine.limit_mib)
+                    or (engine.available_mib is not None and incremental > engine.available_mib)):
+                return "insufficient_engine_memory"
         return None
 
     def candidates(self, task: str, requested: str | None) -> tuple[list[str], dict[str, str]]:
@@ -177,6 +186,14 @@ class ModelRouter:
                 usable.append(n)
         return usable[:MAX_ATTEMPTS], reasons
 
+    async def _refresh_residency(self) -> None:
+        # A previous response alone cannot prove residency after keep-alive expiry,
+        # another model load, or an Ollama restart.
+        try:
+            self._loaded = await self.ollama.loaded_models()
+        except (httpx.HTTPError, AttributeError, KeyError, TypeError, ValueError):
+            self._loaded.clear()
+
     def _count(self, task: str, model: str, reason: str) -> None:
         if self.metrics is not None:
             self.metrics.route_decisions.labels(task, model, reason).inc()
@@ -184,6 +201,8 @@ class ModelRouter:
     async def complete(self, task: str, messages: list[dict[str, str]], max_tokens: int,
                        requested: str | None = None) -> tuple[str, Completion]:
         await self.engine_state()
+        if self._loaded or self.engine_memory is not None:
+            await self._refresh_residency()
         usable, reasons = self.candidates(task, requested)
         for model, why in reasons.items():
             self._count(task, model, why)
@@ -191,6 +210,12 @@ class ModelRouter:
             raise NoRoute(task, reasons)
         last: Exception | None = None
         for i, model in enumerate(usable):
+            if i:
+                await self._refresh_residency()
+                why = self._rejection(self.specs[model], task)
+                if why:
+                    self._count(task, model, why)
+                    continue
             breaker = self.breakers[model]
             try:
                 out = await self.ollama.chat(model, messages, max_tokens)
@@ -201,7 +226,7 @@ class ModelRouter:
                 last = exc
                 continue
             breaker.success()
-            self._loaded = {model}  # OLLAMA_MAX_LOADED_MODELS=1 : un seul modèle résident
+            self._loaded = {model}  # Encourage une nouvelle observation au prochain appel.
             self._gauge(model)
             self._count(task, model, "fallback" if i else "primary")
             return model, out

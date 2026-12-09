@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 
 
@@ -24,9 +24,11 @@ class Rejected(Exception):
 
 
 class InferenceLimiter:
-    def __init__(self, min_interval_s: float, max_waiters: int, max_wait_s: float) -> None:
-        self._sem = asyncio.Semaphore(1)
-        self._waiting = 0
+    def __init__(self, min_interval_s: float, max_waiters: int, max_wait_s: float,
+                 priorities: Mapping[str, int] | None = None) -> None:
+        self._busy = False
+        self._waiting: dict[asyncio.Future[None], int] = {}
+        self._priorities = dict(priorities or {})
         self._last: dict[str, float] = {}
         self.min_interval_s = min_interval_s
         self.max_waiters = max_waiters
@@ -34,25 +36,45 @@ class InferenceLimiter:
 
     @property
     def busy(self) -> bool:
-        return self._sem.locked()
+        return self._busy
+
+    def _release(self) -> None:
+        if not self._waiting:
+            self._busy = False
+            return
+        # A dict preserves arrival order. Equal priorities are served FIFO.
+        ticket = max(self._waiting, key=self._waiting.__getitem__)
+        del self._waiting[ticket]
+        ticket.set_result(None)
 
     @asynccontextmanager
-    async def slot(self, credential_id: str) -> AsyncIterator[None]:
+    async def slot(self, credential_id: str, *, application: str = "") -> AsyncIterator[None]:
         now = time.monotonic()
         last = self._last.get(credential_id)
         if last is not None and now - last < self.min_interval_s:
             raise Rejected("rate_limited", max(1, int(self.min_interval_s - (now - last)) + 1))
-        if self._sem.locked() and self._waiting >= self.max_waiters:
-            raise Rejected("busy", int(self.max_wait_s))
+        retry_after = max(1, int(self.max_wait_s))
+        if self._busy and len(self._waiting) >= self.max_waiters:
+            raise Rejected("busy", retry_after)
         self._last[credential_id] = now
-        self._waiting += 1
-        try:
-            await asyncio.wait_for(self._sem.acquire(), timeout=self.max_wait_s)
-        except TimeoutError:
-            raise Rejected("busy", int(self.max_wait_s)) from None
-        finally:
-            self._waiting -= 1
+        if self._busy:
+            ticket = asyncio.get_running_loop().create_future()
+            self._waiting[ticket] = self._priorities.get(application, 0)
+            try:
+                await asyncio.wait_for(asyncio.shield(ticket), timeout=self.max_wait_s)
+            except (TimeoutError, asyncio.CancelledError) as exc:
+                if ticket.done():
+                    # Handoff and cancellation can race before this waiter resumes.
+                    self._release()
+                else:
+                    del self._waiting[ticket]
+                    ticket.cancel()
+                if isinstance(exc, TimeoutError):
+                    raise Rejected("busy", retry_after) from None
+                raise
+        else:
+            self._busy = True
         try:
             yield
         finally:
-            self._sem.release()
+            self._release()
