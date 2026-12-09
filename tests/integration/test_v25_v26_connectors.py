@@ -169,13 +169,14 @@ def test_v26_scanned_invoice_to_approved_suggestion_with_live_valkey(tmp_path, m
         "Total HT : 100 000 GNF",
         "Montant TVA : 18 000 GNF",
         "Total TTC : 118 000 GNF",
+        "Net à payer : 118 000 GNF",
     ], "PNG")
     with TestClient(app) as client:
         kora = KoraFinanceAI(sdk("kora-finance", client))
         result = kora.draft_invoice("facture-scan.png", png)
         assert result.ok and result.value is not None, result
         invoice = result.value
-        assert invoice.issues == ()
+        assert invoice.issues == (), invoice
         assert (invoice.supplier, invoice.reference, invoice.issued_on) == (
             "Atelier Koba", "AK-014", date(2026, 12, 10),
         )
