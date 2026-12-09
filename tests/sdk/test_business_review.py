@@ -241,6 +241,8 @@ def _reqs(text):
     "Date limite de remise des offres : 15/01/2027",
     "DATE LIMITE DE SOUMISSION DES OFFRES : 15/01/2027",
     "Date limite le 15/01/2027 à 10:00",
+    "Date limite de dépôt des plis au plus tard le 15/01/2027 à 10:00",
+    "Date limite de réception des offres : 15/01/2027",
     "Date limite de dépôt des offres :\n15/01/2027 à 10 heures",
 ])
 def test_dao_deadline_wordings_are_recognized(text):
@@ -274,5 +276,26 @@ def test_dao_without_deadline_is_flagged(monkeypatch):
         return httpx.Response(200, json={"document_id": "dao-id", "chunks": 1, "created": True})
 
     prepared = GuineaTenderAI(feature("guinea-tender-ia", respond)).prepare_dao("AO-1", "dao.pdf", b"pdf")
+    assert prepared.ok and prepared.value is not None
+    assert "no_deadline_found" in prepared.value.warnings
+
+
+@pytest.mark.parametrize("text", [
+    "Date limite de demande d'éclaircissements : 05/01/2027",
+    "Date limite de visite de site : 05/01/2027",
+    "Date limite des questions le 05/01/2027",
+])
+def test_dao_other_time_limits_are_not_the_submission_deadline(monkeypatch, text):
+    """Une autre date limite n'est jamais prise pour l'échéance de dépôt, et l'absence
+    d'échéance de dépôt reste signalée."""
+    assert not [r for r in _reqs(text) if r[0] == "deadline"]
+    monkeypatch.setenv("DSIG_AI_GUINEA_TENDER_IA", "1")
+
+    def respond(request):
+        if request.url.path == "/v1/documents/extract":
+            return httpx.Response(200, json=ocr("Pièces administratives :\n- Quitus CNSS\n" + text))
+        return httpx.Response(200, json={"document_id": "dao-id", "chunks": 1, "created": True})
+
+    prepared = GuineaTenderAI(feature("guinea-tender-ia", respond)).prepare_dao("AO-2", "dao.pdf", b"pdf")
     assert prepared.ok and prepared.value is not None
     assert "no_deadline_found" in prepared.value.warnings
