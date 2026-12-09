@@ -34,6 +34,17 @@ indique si la vérification sur le fichier LICENSE amont a été faite.
 | lightgbm | MIT (champ PyPI vide, licence MIT dans le dépôt amont) | à confirmer |
 | ortools | Apache-2.0 | |
 
+## Dépendances npm (cockpit, SDK TypeScript)
+
+Contrôle bloquant en CI : `scripts/check_npm_licences.py` lit les licences dans les
+`package-lock.json` (aucune dépendance supplémentaire).
+
+| Catégorie | Licences acceptées | État au 2026-12-09 |
+|---|---|---|
+| Livré (navigateur, client) | permissives : MIT, Apache-2.0, BSD, ISC, 0BSD, CC0… | react, react-dom, scheduler : MIT |
+| Outil de construction (`dev`) | permissives + **MPL-2.0** (copyleft par fichier ; non livré, non modifié) | lightningcss (MPL-2.0, via Vite) |
+| Partout | **refus** : licence absente, GPL/AGPL/LGPL, SSPL, BUSL, non commerciale | aucune |
+
 ## Modèles
 
 | Modèle | Usage | Licence déclarée | Statut |
