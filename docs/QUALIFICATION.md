@@ -1,3 +1,16 @@
+# Complément V21 (2026-12-09)
+
+| Exécution | Résultat |
+|---|---|
+| PR #31 `integration` | 67 passés, 0 ignoré, dont 4 V21 : documents/audit isolés par tenant via l'API, RLS seule bloquante |
+| PR #31 `ci` | unitaires, contrat SDK, TypeScript bout en bout, Playwright 3/3 (13 écrans branchés) |
+| PR #32 `ci` | licences npm : 0 problème (cockpit 75 paquets, SDK 23) |
+| `rag-eval` 48231583485 | BGE-M3 rappel@3 0,972 / MRR@5 0,959 ; qwen3:1.7b 6/6 cité, 4/4 refus ; pic 1 831 Mio / 2 048, 0 OOM (`docs/RAG-EVAL.md`) |
+
+VPS : toujours rien exécuté par cette campagne.
+
+---
+
 # Rapport de qualification — campagne V11–V20 (2026-12-09)
 
 Commit `7c1b6db` (`integration/v11-v20`). **VPS OVH : rien exécuté** (aucun accès utilisé).
