@@ -15,10 +15,11 @@ Source de vérité : `app/gateway/contracts/` (Pydantic) et `docs/openapi.json`
 | Sujet | Règle |
 |---|---|
 | Authentification | `Authorization: Bearer <clé>` ; la clé est résolue en `Principal{tenant, app, scopes}` côté serveur. **Le tenant n'est jamais lu dans le corps de requête.** |
-| Scopes | `chat`, `jobs:write`, `jobs:read`, `documents:write`, `documents:read`, `rag:read`, `rag:write`, `*` (admin) |
+| Scopes | `chat`, `jobs:write`, `jobs:read`, `documents:write`, `documents:read`, `rag:read`, `rag:write`, `metrics:read`, `models:read`, `usage:read`, `admin:read`, `admin:write`, `*` (admin) |
 | Erreurs | `{"error": {"code", "message", "request_id"}}` ; les données soumises ne sont jamais renvoyées |
-| Traçabilité | en-tête `X-Request-ID` sur toutes les réponses |
-| Limitation | 429 + `Retry-After` ; codes `rate_limited` (par clé) et `busy` (file d'inférence pleine) |
+| Traçabilité | en-tête `X-Request-ID` sur toutes les réponses ; un `X-Request-ID` entrant conforme à `^[A-Za-z0-9][A-Za-z0-9_-]{7,63}$` est repris (corrélation SaaS → Gateway), sinon remplacé |
+| Limitation | 429 + `Retry-After` ; codes `rate_limited` (par clé), `busy` (file d'inférence pleine), `quota_exceeded` (plan V12) |
+| Quotas | toute route consommatrice passe par `app.state.quotas.guard(principal, kind)` : réservation avant, confirmation avec les tokens réels après succès, remboursement en cas d'échec. `kind` ∈ `chat`, `document`, `rag_ingest`, `rag_query`, `job:<type>` |
 | Taille | `Content-Length` obligatoire ; 32 Kio par défaut, surcharges par préfixe (uploads V05) |
 | Champs inconnus | refusés (`extra=forbid`) |
 
@@ -35,6 +36,8 @@ Source de vérité : `app/gateway/contracts/` (Pydantic) et `docs/openapi.json`
 | POST | `/v1/documents/extract` | `documents:write` | V05 | livré (synchrone, ≤ 10 Mio) |
 | POST | `/v1/rag/documents` | `rag:write` | V06 | livré |
 | POST | `/v1/rag/query` | `rag:read` | V06 | livré |
+| GET | `/metrics` | `metrics:read` | V17 (fondation) | livré (Prometheus, étiquettes sans donnée client) |
+| GET | `/v1/models` | `models:read` | V11 | livré (registre, santé moteur, disjoncteurs) |
 | — | ML : jobs `ml_forecast`, `ml_classify`, `ml_anomaly`, `ml_optimize` via `/v1/jobs` | `jobs:write` | V07/V10 | worker ML désactivé par défaut |
 | — | STT/TTS/vision : jobs `stt`, `tts`, `vision` | — | V08/V09 | refusés (400) |
 
@@ -58,3 +61,18 @@ applicatif n'est pas propriétaire des tables et n'a pas `BYPASSRLS`.
 | `quotas` | limites par tenant | période, plafond requêtes/tokens/octets |
 | `usage_events` | consommation | append-only |
 | `audit_log` | journal d'audit | append-only (UPDATE/DELETE révoqués) |
+
+## Routeur de modèles (V11)
+
+- Registre : `app/gateway/router/models.json` (ou `MODELS_FILE`). Un modèle n'est utilisable que s'il
+  est `enabled` **et** listé dans `AI_ALLOWED_MODELS`. Seul le moteur local `ollama` est accepté :
+  un autre moteur fait échouer le démarrage.
+- Choix : modèle par défaut de la tâche (`default_for`), puis sa chaîne `fallback` (locale). Un modèle
+  est écarté s'il est désactivé, disjoncté, non installé ou si `memory_mib` dépasse
+  `MemAvailable − HOST_RESERVE_MIB` (sauf s'il est déjà chargé).
+- Au plus 2 tentatives, jamais deux fois le même modèle. Un modèle **explicitement demandé** n'est
+  jamais remplacé : en cas d'échec, 503 `model_unavailable`.
+- La réponse (`ChatResponse.model`, `RagAnswer.model`) indique le modèle **réellement** utilisé.
+- Aucun modèle utilisable : 503 `no_model_available` + `Retry-After`, raisons par modèle, sans inférence.
+- Disjoncteur : 3 échecs consécutifs → ouvert 30 s → demi-ouvert (un essai) ; métrique `dsig_model_breaker_open`.
+- Prompts versionnés : `RagAnswer.prompt_version` (ex. `rag_answer@1`) ; l'empreinte du texte est épinglée par un test.

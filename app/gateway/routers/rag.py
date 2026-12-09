@@ -41,18 +41,24 @@ async def ingest_document(request: Request, file: UploadFile = File(...),
     data = await file.read(MAX_BYTES + 1)
     from .documents import limiter
 
-    try:
-        async with limiter(request).slot(principal.credential_id):
-            result = await run_in_threadpool(extract_isolated, data, file.filename, MAX_BYTES)
-            doc_id, n, created = await run_in_threadpool(
-                rag.ingest, engine, tid, embedder, result, filename=file.filename or "document",
-                data=data, collection=collection)
-    except Busy as exc:
-        raise HTTPException(429, "busy", headers={"Retry-After": str(exc.retry_after)}) from None
-    except Rejected as exc:
-        raise HTTPException(413 if exc.code == "file_too_large" else 422, exc.code) from None
-    except (ExtractionFailed, SQLAlchemyError):
-        raise HTTPException(500, "ingest_failed") from None
+    plan_max = request.app.state.quotas.max_document_bytes(principal)
+    if plan_max is not None and len(data) > plan_max:
+        raise HTTPException(413, "plan_document_too_large")
+    async with request.app.state.quotas.guard(principal, "rag_ingest") as reservation:
+        try:
+            async with limiter(request).slot(principal.credential_id):
+                result = await run_in_threadpool(extract_isolated, data, file.filename, MAX_BYTES)
+                doc_id, n, created = await run_in_threadpool(
+                    rag.ingest, engine, tid, embedder, result, filename=file.filename or "document",
+                    data=data, collection=collection)
+        except Busy as exc:
+            raise HTTPException(429, "busy", headers={"Retry-After": str(exc.retry_after)}) from None
+        except Rejected as exc:
+            raise HTTPException(413 if exc.code == "file_too_large" else 422, exc.code) from None
+        except (ExtractionFailed, SQLAlchemyError):
+            raise HTTPException(500, "ingest_failed") from None
+        if not created:
+            reservation.units = 0  # document déjà ingéré : rien de plus consommé
     return IngestResult(document_id=doc_id, chunks=n, created=created)
 
 
@@ -60,22 +66,31 @@ async def ingest_document(request: Request, file: UploadFile = File(...),
 async def query(body: RagQuery, request: Request,
                 principal: Principal = Depends(require_scope("rag:read"))) -> RagAnswer:
     engine, embedder, tid = _ctx(request, principal)
-    hits = await run_in_threadpool(rag.search, engine, tid, embedder, body.question,
-                                   collection=body.collection, top_k=body.top_k, min_score=body.min_score)
-    rid = request.state.request_id
-    if not hits:
-        # Aucune source pertinente : on ne sollicite pas le modele (pas d'invention).
-        return RagAnswer(answer=rag.INSUFFICIENT, citations=[], insufficient_information=True,
-                         request_id=rid)
     settings = request.app.state.settings
-    try:
-        async with request.app.state.limiter.slot(principal.credential_id):
-            out = await request.app.state.ollama.chat(settings.model, rag.build_messages(body.question, hits),
-                                                      min(256, settings.max_tokens_cap))
-    except Busy as exc:
-        raise HTTPException(429, exc.reason, headers={"Retry-After": str(exc.retry_after)}) from None
-    except ModelUnavailable:
-        raise HTTPException(503, "model_unavailable") from None
+    estimate = len(body.question) // 3 + 2000 + min(256, settings.max_tokens_cap)
+    async with request.app.state.quotas.guard(principal, "rag_query",
+                                               estimate_tokens=estimate) as reservation:
+        hits = await run_in_threadpool(rag.search, engine, tid, embedder, body.question,
+                                       collection=body.collection, top_k=body.top_k,
+                                       min_score=body.min_score)
+        rid = request.state.request_id
+        if not hits:
+            # Aucune source pertinente : on ne sollicite pas le modele (pas d'invention).
+            return RagAnswer(answer=rag.INSUFFICIENT, citations=[], insufficient_information=True,
+                             request_id=rid)
+        settings = request.app.state.settings
+        try:
+            async with request.app.state.limiter.slot(principal.credential_id):
+                model, out = await request.app.state.router.complete(
+                    "rag_answer", rag.build_messages(body.question, hits),
+                    min(256, settings.max_tokens_cap))
+        except Busy as exc:
+            raise HTTPException(429, exc.reason, headers={"Retry-After": str(exc.retry_after)}) from None
+        except ModelUnavailable:
+            raise HTTPException(503, "model_unavailable") from None
+        reservation.tokens = (out.prompt_tokens or 0) + (out.completion_tokens or 0)
+        reservation.meta["prompt_version"] = rag.PROMPT_VERSION
     insufficient = rag.INSUFFICIENT.lower()[:60] in out.text.lower()
     return RagAnswer(answer=out.text, citations=[] if insufficient else rag.cited(out.text, hits),
-                     insufficient_information=insufficient, model=settings.model, request_id=rid)
+                     insufficient_information=insufficient, model=model, request_id=rid,
+                     prompt_version=rag.PROMPT_VERSION)

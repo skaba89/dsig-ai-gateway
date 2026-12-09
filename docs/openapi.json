@@ -1,6 +1,215 @@
 {
  "components": {
   "schemas": {
+   "AdminDocument": {
+    "properties": {
+     "collection": {
+      "title": "Collection",
+      "type": "string"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "filename": {
+      "title": "Filename",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "mime_type": {
+      "title": "Mime Type",
+      "type": "string"
+     },
+     "size_bytes": {
+      "title": "Size Bytes",
+      "type": "integer"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "collection",
+     "filename",
+     "mime_type",
+     "size_bytes",
+     "status",
+     "created_at"
+    ],
+    "title": "AdminDocument",
+    "type": "object"
+   },
+   "AdminDocumentList": {
+    "properties": {
+     "documents": {
+      "items": {
+       "$ref": "#/components/schemas/AdminDocument"
+      },
+      "title": "Documents",
+      "type": "array"
+     },
+     "tenant": {
+      "title": "Tenant",
+      "type": "string"
+     }
+    },
+    "required": [
+     "tenant",
+     "documents"
+    ],
+    "title": "AdminDocumentList",
+    "type": "object"
+   },
+   "AdminJob": {
+    "properties": {
+     "attempts": {
+      "title": "Attempts",
+      "type": "integer"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "priority": {
+      "title": "Priority",
+      "type": "integer"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "type": {
+      "title": "Type",
+      "type": "string"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "type",
+     "status",
+     "priority",
+     "attempts",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "AdminJob",
+    "type": "object"
+   },
+   "AdminJobList": {
+    "properties": {
+     "jobs": {
+      "items": {
+       "$ref": "#/components/schemas/AdminJob"
+      },
+      "title": "Jobs",
+      "type": "array"
+     },
+     "scope": {
+      "default": "active",
+      "title": "Scope",
+      "type": "string"
+     },
+     "tenant": {
+      "title": "Tenant",
+      "type": "string"
+     }
+    },
+    "required": [
+     "tenant",
+     "jobs"
+    ],
+    "title": "AdminJobList",
+    "type": "object"
+   },
+   "AuditEntry": {
+    "description": "Métadonnées d'audit uniquement : le champ ``detail`` n'est jamais exposé.",
+    "properties": {
+     "action": {
+      "title": "Action",
+      "type": "string"
+     },
+     "actor": {
+      "title": "Actor",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "occurred_at": {
+      "format": "date-time",
+      "title": "Occurred At",
+      "type": "string"
+     },
+     "request_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Request Id"
+     },
+     "target": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target"
+     }
+    },
+    "required": [
+     "id",
+     "actor",
+     "action",
+     "occurred_at"
+    ],
+    "title": "AuditEntry",
+    "type": "object"
+   },
+   "AuditList": {
+    "properties": {
+     "entries": {
+      "items": {
+       "$ref": "#/components/schemas/AuditEntry"
+      },
+      "title": "Entries",
+      "type": "array"
+     },
+     "tenant": {
+      "title": "Tenant",
+      "type": "string"
+     }
+    },
+    "required": [
+     "tenant",
+     "entries"
+    ],
+    "title": "AuditList",
+    "type": "object"
+   },
    "Body_extract_document_v1_documents_extract_post": {
     "properties": {
      "file": {
@@ -36,6 +245,15 @@
     ],
     "title": "Body_ingest_document_v1_rag_documents_post",
     "type": "object"
+   },
+   "BreakerState": {
+    "enum": [
+     "closed",
+     "open",
+     "half_open"
+    ],
+    "title": "BreakerState",
+    "type": "string"
    },
    "ChatRequest": {
     "additionalProperties": false,
@@ -144,6 +362,152 @@
     ],
     "title": "Citation",
     "type": "object"
+   },
+   "ConfigView": {
+    "description": "Paramètres effectifs non secrets (liste blanche : aucune URL, aucun chemin).",
+    "properties": {
+     "allowed_models": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Allowed Models",
+      "type": "array"
+     },
+     "body_limit_bytes": {
+      "title": "Body Limit Bytes",
+      "type": "integer"
+     },
+     "database_enabled": {
+      "title": "Database Enabled",
+      "type": "boolean"
+     },
+     "default_model": {
+      "title": "Default Model",
+      "type": "string"
+     },
+     "host_reserve_mib": {
+      "title": "Host Reserve Mib",
+      "type": "integer"
+     },
+     "max_tokens_cap": {
+      "title": "Max Tokens Cap",
+      "type": "integer"
+     },
+     "max_wait_s": {
+      "title": "Max Wait S",
+      "type": "number"
+     },
+     "max_waiters": {
+      "title": "Max Waiters",
+      "type": "integer"
+     },
+     "min_interval_s": {
+      "title": "Min Interval S",
+      "type": "number"
+     },
+     "num_ctx": {
+      "title": "Num Ctx",
+      "type": "integer"
+     },
+     "openapi_exposed": {
+      "title": "Openapi Exposed",
+      "type": "boolean"
+     },
+     "profile": {
+      "title": "Profile",
+      "type": "string"
+     },
+     "queue_enabled": {
+      "title": "Queue Enabled",
+      "type": "boolean"
+     },
+     "quotas_enabled": {
+      "title": "Quotas Enabled",
+      "type": "boolean"
+     },
+     "rag_enabled": {
+      "title": "Rag Enabled",
+      "type": "boolean"
+     },
+     "request_timeout_s": {
+      "title": "Request Timeout S",
+      "type": "number"
+     }
+    },
+    "required": [
+     "profile",
+     "default_model",
+     "allowed_models",
+     "num_ctx",
+     "max_tokens_cap",
+     "request_timeout_s",
+     "min_interval_s",
+     "max_waiters",
+     "max_wait_s",
+     "body_limit_bytes",
+     "host_reserve_mib",
+     "openapi_exposed",
+     "quotas_enabled",
+     "queue_enabled",
+     "database_enabled",
+     "rag_enabled"
+    ],
+    "title": "ConfigView",
+    "type": "object"
+   },
+   "CredentialInfo": {
+    "description": "Une clé du tenant. Jamais l'empreinte ni la valeur de la clé.",
+    "properties": {
+     "app": {
+      "title": "App",
+      "type": "string"
+     },
+     "expires_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expires At"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "scopes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Scopes",
+      "type": "array"
+     },
+     "status": {
+      "pattern": "^(active|expiring|expired)$",
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "app",
+     "scopes",
+     "status"
+    ],
+    "title": "CredentialInfo",
+    "type": "object"
+   },
+   "EngineState": {
+    "enum": [
+     "up",
+     "down",
+     "unknown"
+    ],
+    "title": "EngineState",
+    "type": "string"
    },
    "HTTPValidationError": {
     "properties": {
@@ -336,6 +700,100 @@
     "title": "JobView",
     "type": "object"
    },
+   "ModelInfo": {
+    "description": "Un modèle déclaré au registre (V11).",
+    "properties": {
+     "breaker": {
+      "$ref": "#/components/schemas/BreakerState",
+      "default": "closed"
+     },
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "engine": {
+      "title": "Engine",
+      "type": "string"
+     },
+     "fallback": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fallback"
+     },
+     "installed": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Installed"
+     },
+     "licence": {
+      "title": "Licence",
+      "type": "string"
+     },
+     "memory_mib": {
+      "minimum": 0.0,
+      "title": "Memory Mib",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "tasks": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Tasks",
+      "type": "array"
+     }
+    },
+    "required": [
+     "name",
+     "engine",
+     "tasks",
+     "licence",
+     "memory_mib",
+     "enabled"
+    ],
+    "title": "ModelInfo",
+    "type": "object"
+   },
+   "ModelList": {
+    "properties": {
+     "default_model": {
+      "title": "Default Model",
+      "type": "string"
+     },
+     "engine_state": {
+      "$ref": "#/components/schemas/EngineState"
+     },
+     "models": {
+      "items": {
+       "$ref": "#/components/schemas/ModelInfo"
+      },
+      "title": "Models",
+      "type": "array"
+     }
+    },
+    "required": [
+     "engine_state",
+     "default_model",
+     "models"
+    ],
+    "title": "ModelList",
+    "type": "object"
+   },
    "OcrPage": {
     "properties": {
      "confidence": {
@@ -429,6 +887,72 @@
     "title": "OcrResult",
     "type": "object"
    },
+   "OrganizationView": {
+    "properties": {
+     "applications": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Applications",
+      "type": "array"
+     },
+     "credentials": {
+      "items": {
+       "$ref": "#/components/schemas/CredentialInfo"
+      },
+      "title": "Credentials",
+      "type": "array"
+     },
+     "tenant": {
+      "title": "Tenant",
+      "type": "string"
+     }
+    },
+    "required": [
+     "tenant",
+     "applications",
+     "credentials"
+    ],
+    "title": "OrganizationView",
+    "type": "object"
+   },
+   "QuotaLimit": {
+    "description": "Une limite d'un plan. ``limit`` absent = illimité pour ce compteur.",
+    "properties": {
+     "counter": {
+      "title": "Counter",
+      "type": "string"
+     },
+     "limit": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Limit"
+     },
+     "period": {
+      "title": "Period",
+      "type": "string"
+     },
+     "used": {
+      "minimum": 0.0,
+      "title": "Used",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "counter",
+     "period",
+     "used"
+    ],
+    "title": "QuotaLimit",
+    "type": "object"
+   },
    "RagAnswer": {
     "properties": {
      "answer": {
@@ -456,6 +980,17 @@
        }
       ],
       "title": "Model"
+     },
+     "prompt_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt Version"
      },
      "request_id": {
       "anyOf": [
@@ -513,6 +1048,50 @@
     "title": "RagQuery",
     "type": "object"
    },
+   "SecurityCheck": {
+    "properties": {
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "ok",
+     "detail"
+    ],
+    "title": "SecurityCheck",
+    "type": "object"
+   },
+   "SecurityView": {
+    "properties": {
+     "checks": {
+      "items": {
+       "$ref": "#/components/schemas/SecurityCheck"
+      },
+      "title": "Checks",
+      "type": "array"
+     },
+     "tenant": {
+      "title": "Tenant",
+      "type": "string"
+     }
+    },
+    "required": [
+     "tenant",
+     "checks"
+    ],
+    "title": "SecurityView",
+    "type": "object"
+   },
    "Usage": {
     "properties": {
      "completion_tokens": {
@@ -550,6 +1129,38 @@
      }
     },
     "title": "Usage",
+    "type": "object"
+   },
+   "UsageView": {
+    "description": "Consommation du tenant appelant (V12). Jamais celle d'un autre tenant.",
+    "properties": {
+     "app": {
+      "title": "App",
+      "type": "string"
+     },
+     "limits": {
+      "items": {
+       "$ref": "#/components/schemas/QuotaLimit"
+      },
+      "title": "Limits",
+      "type": "array"
+     },
+     "plan": {
+      "title": "Plan",
+      "type": "string"
+     },
+     "tenant": {
+      "title": "Tenant",
+      "type": "string"
+     }
+    },
+    "required": [
+     "tenant",
+     "app",
+     "plan",
+     "limits"
+    ],
+    "title": "UsageView",
     "type": "object"
    },
    "ValidationError": {
@@ -596,7 +1207,7 @@
  },
  "info": {
   "title": "DSIG AI Gateway",
-  "version": "0.4.0-dev"
+  "version": "0.5.0-dev"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -626,6 +1237,48 @@
     ]
    }
   },
+  "/metrics": {
+   "get": {
+    "operationId": "metrics_metrics_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Metrics",
+    "tags": [
+     "metrics"
+    ]
+   }
+  },
   "/readyz": {
    "get": {
     "description": "Readiness: Ollama answers AND the configured model is installed.",
@@ -643,6 +1296,324 @@
     "summary": "Readyz",
     "tags": [
      "health"
+    ]
+   }
+  },
+  "/v1/admin/audit": {
+   "get": {
+    "operationId": "audit_v1_admin_audit_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "maximum": 500,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuditList"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Audit",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/v1/admin/config": {
+   "get": {
+    "operationId": "config_v1_admin_config_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConfigView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Config",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/v1/admin/documents": {
+   "get": {
+    "operationId": "documents_v1_admin_documents_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AdminDocumentList"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Documents",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/v1/admin/jobs": {
+   "get": {
+    "operationId": "jobs_v1_admin_jobs_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AdminJobList"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Jobs",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/v1/admin/organization": {
+   "get": {
+    "operationId": "organization_v1_admin_organization_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OrganizationView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Organization",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/v1/admin/security": {
+   "get": {
+    "operationId": "security_v1_admin_security_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SecurityView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Security",
+    "tags": [
+     "admin"
     ]
    }
   },
@@ -937,6 +1908,55 @@
     ]
    }
   },
+  "/v1/models": {
+   "get": {
+    "operationId": "list_models_v1_models_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelList"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Models",
+    "tags": [
+     "models"
+    ]
+   }
+  },
   "/v1/rag/documents": {
    "post": {
     "operationId": "ingest_document_v1_rag_documents_post",
@@ -1052,6 +2072,55 @@
     "summary": "Query",
     "tags": [
      "rag"
+    ]
+   }
+  },
+  "/v1/usage": {
+   "get": {
+    "operationId": "usage_v1_usage_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UsageView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Usage",
+    "tags": [
+     "usage"
     ]
    }
   }

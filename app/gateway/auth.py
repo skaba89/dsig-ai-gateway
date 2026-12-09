@@ -7,7 +7,11 @@ working (secrets are preserved, never regenerated):
   -> tenant = app = name, scopes = {"chat"}
 * v2 (preferred, scripts/keys.py): {"version": 2, "credentials": [
      {"id": "...", "tenant": "...", "app": "...", "scopes": [...],
-      "sha256": "<hex digest of the key>", "disabled": false}]}
+      "sha256": "<hex digest of the key>", "disabled": false,
+      "expires_at": <epoch, optionnel>}]}
+
+V13 : une clé remplacée par ``keys.py rotate`` reste valide jusqu'à
+``expires_at`` (période de grâce), puis est refusée sans redémarrage.
 
 Keys are compared on their SHA-256 digest with a constant-time comparison.
 The file is re-read when its mtime changes, so revocation needs no restart.
@@ -18,6 +22,7 @@ import hashlib
 import hmac
 import json
 import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -36,6 +41,10 @@ def digest(key: str) -> str:
 class _Entry:
     sha256: str
     principal: Principal
+    expires_at: float | None = None
+
+    def active(self, now: float) -> bool:
+        return self.expires_at is None or now < self.expires_at
 
 
 def _parse(data: object) -> list[_Entry]:
@@ -55,6 +64,7 @@ def _parse(data: object) -> list[_Entry]:
                         app=c.get("app", c["tenant"]),
                         scopes=frozenset(c.get("scopes", ["chat"])),
                     ),
+                    expires_at=float(c["expires_at"]) if c.get("expires_at") else None,
                 )
             )
         return entries
@@ -92,17 +102,22 @@ class KeyStore:
 
     def check(self) -> int:
         """Load the file and return the number of active credentials."""
-        return len(self._load())
+        now = time.time()
+        return sum(e.active(now) for e in self._load())
+
+    def credentials(self, tenant: str) -> list[tuple[Principal, float | None]]:
+        """Clés chargées du tenant (V21, lecture d'administration). Jamais l'empreinte."""
+        return [(e.principal, e.expires_at) for e in self._load() if e.principal.tenant == tenant]
 
     def authenticate(self, authorization: str | None) -> Principal:
         if not authorization or not authorization.startswith("Bearer "):
             raise AuthError("missing bearer token")
         presented = digest(authorization[7:].strip())
-        match: Principal | None = None
+        match: _Entry | None = None
         # Compare against every entry to keep timing independent of position.
         for entry in self._load():
             if hmac.compare_digest(presented, entry.sha256):
-                match = entry.principal
-        if match is None:
+                match = entry
+        if match is None or not match.active(time.time()):
             raise AuthError("invalid token")
-        return match
+        return match.principal

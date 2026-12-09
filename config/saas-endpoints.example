@@ -1,0 +1,8 @@
+# Points de contrôle des SaaS DSIG pour scripts/23-saas-regression.sh.
+# Copier en config/saas-endpoints.txt (ignoré par git) et remplacer par les
+# URL réelles de santé de chaque application. Une ligne : "nom URL".
+# Une seule requête GET par point et par instantané (pas de charge).
+#
+# kora-finance        https://<domaine-kora>/health
+# guinea-tender-ia    https://<domaine-gt>/health
+# gestion-scolaire    https://<domaine-gsp>/health

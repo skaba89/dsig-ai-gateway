@@ -1,0 +1,15 @@
+# Modèle Alertmanager (V17), rendu dans state/alertmanager.yml : notifications Telegram (intégration native). Le jeton du
+# bot est lu dans un fichier secret, jamais écrit dans ce fichier ni journalisé.
+route:
+  receiver: telegram
+  group_by: [alertname]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+receivers:
+  - name: telegram
+    telegram_configs:
+      - bot_token_file: /run/dsig/telegram_bot_token
+        chat_id: ${TELEGRAM_CHAT_ID}   # rendu par scripts/32-observability.sh
+        parse_mode: ""
+        send_resolved: true

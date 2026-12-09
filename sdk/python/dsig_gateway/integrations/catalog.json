@@ -1,0 +1,18 @@
+{
+ "_doc": "Catalogue V16 des applications DSIG. status: enabled_by_flag (désactivée tant que le drapeau n'est pas à 1), suspended (aucun appel possible), synthetic_only (données synthétiques uniquement). Source de vérité lue par GatewayFeature ; docs/INTEGRATIONS.md doit rester cohérent (test).",
+ "apps": {
+  "kora-finance":         {"name": "Kora Finance",         "status": "enabled_by_flag", "priority": true,  "flag": "DSIG_AI_KORA_FINANCE",       "sensitive": "financier"},
+  "guinea-tender-ia":     {"name": "Guinea Tender IA",     "status": "enabled_by_flag", "priority": true,  "flag": "DSIG_AI_GUINEA_TENDER_IA",   "sensitive": null},
+  "minefleet-360":        {"name": "MineFleet 360",        "status": "enabled_by_flag", "priority": false, "flag": "DSIG_AI_MINEFLEET_360",      "sensitive": null},
+  "makitiplus":           {"name": "MakitiPlus",           "status": "enabled_by_flag", "priority": false, "flag": "DSIG_AI_MAKITIPLUS",         "sensitive": null},
+  "dsig-crm-erp":         {"name": "DSIG CRM/ERP",         "status": "enabled_by_flag", "priority": false, "flag": "DSIG_AI_DSIG_CRM_ERP",       "sensitive": "données clients"},
+  "agri360-africa":       {"name": "Agri360 Africa",       "status": "enabled_by_flag", "priority": false, "flag": "DSIG_AI_AGRI360_AFRICA",     "sensitive": null},
+  "geovision":            {"name": "GeoVision",            "status": "enabled_by_flag", "priority": false, "flag": "DSIG_AI_GEOVISION",          "sensitive": null},
+  "coderoute-guinee":     {"name": "CodeRoute Guinée",     "status": "enabled_by_flag", "priority": false, "flag": "DSIG_AI_CODEROUTE_GUINEE",   "sensitive": null},
+  "rights360-africa":     {"name": "Rights360 Africa",     "status": "enabled_by_flag", "priority": false, "flag": "DSIG_AI_RIGHTS360_AFRICA",   "sensitive": "juridique"},
+  "prospecte-linkedin":   {"name": "Prospecte LinkedIn",   "status": "enabled_by_flag", "priority": false, "flag": "DSIG_AI_PROSPECTE_LINKEDIN", "sensitive": "données personnelles"},
+  "guineacare":           {"name": "GuineaCare",           "status": "synthetic_only",  "priority": false, "flag": "DSIG_AI_GUINEACARE",         "sensitive": "santé"},
+  "gestion-scolaire-pro": {"name": "Gestion Scolaire Pro", "status": "synthetic_only",  "priority": false, "flag": "DSIG_AI_GESTION_SCOLAIRE_PRO", "sensitive": "mineurs"},
+  "guinee-logistique":    {"name": "Guinée Logistique",    "status": "suspended",       "priority": false, "flag": null,                         "sensitive": null}
+ }
+}

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -18,12 +19,20 @@ from .auth import KeyStore
 from .config import Settings
 from .limiter import InferenceLimiter
 from .llm import OllamaClient
-from .routers import chat, documents, health, jobs, rag
+from .metrics import Metrics
+from .quota import QuotaExceeded, Unlimited
+from .quotas import QuotaUnavailable
+from .router import DEFAULT_REGISTRY, ModelRouter, NoRoute, host_headroom_mib, load_registry
+from .routers import admin, chat, documents, health, jobs, metrics, models, rag, usage
 
 log = logging.getLogger("dsig.gateway")
 
 # Upload routes (V05) declare their own larger limit here.
 BODY_LIMIT_OVERRIDES: dict[str, int] = {}
+
+# Identifiant de corrélation accepté d'un appelant (SaaS DSIG) : borné et sans
+# caractère spécial, pour ne jamais injecter quoi que ce soit dans les journaux.
+_CORRELATION = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{7,63}$")
 
 
 def error(status: int, code: str, message: str, request_id: str | None, headers=None):
@@ -46,6 +55,12 @@ def create_app(
         app.state.ollama = OllamaClient(
             settings.ollama_url, settings.request_timeout_s, settings.num_ctx, ollama_transport
         )
+        app.state.router = ModelRouter(
+            app.state.ollama,
+            load_registry(settings.models_file or DEFAULT_REGISTRY, settings.allowed_models,
+                          settings.model),
+            settings.model, metrics=app.state.metrics, reserve_mib=settings.host_reserve_mib,
+            headroom=app.state.headroom)
         try:
             yield
         finally:
@@ -54,7 +69,7 @@ def create_app(
     openapi = "/v1/openapi.json" if settings.expose_openapi else None
     app = FastAPI(
         title="DSIG AI Gateway",
-        version="0.4.0-dev",
+        version="0.5.0-dev",
         docs_url=None,
         redoc_url=None,
         openapi_url=openapi,
@@ -65,6 +80,11 @@ def create_app(
     app.state.limiter = InferenceLimiter(
         settings.min_interval_s, settings.max_waiters, settings.max_wait_s
     )
+    app.state.metrics = Metrics()
+    # Sonde mémoire de l'hôte (remplaçable en test).
+    app.state.headroom = host_headroom_mib
+    # V12 remplace ce backend quand des plans sont configurés.
+    app.state.quotas = Unlimited()
     # V04 : file de travaux active seulement si Valkey est configure.
     app.state.queue = None
     if redis_client is None and settings.redis_url:
@@ -75,6 +95,12 @@ def create_app(
         from .queue import JobQueue
 
         app.state.queue = JobQueue(redis_client)
+    if settings.quotas_enabled:
+        if redis_client is None:
+            raise ValueError("QUOTAS_ENABLED exige REDIS_URL (Valkey)")
+        from .quotas import PlanBook, ValkeyQuotas
+
+        app.state.quotas = ValkeyQuotas(redis_client, PlanBook.load(settings.plans_file))
     # V03/V06 : base et embeddings actifs seulement si configures.
     app.state.db = None
     app.state.embedder = None
@@ -90,7 +116,8 @@ def create_app(
 
     @app.middleware("http")
     async def envelope(request: Request, call_next):
-        rid = uuid.uuid4().hex
+        inbound = request.headers.get("x-request-id", "")
+        rid = inbound if _CORRELATION.match(inbound) else uuid.uuid4().hex
         request.state.request_id = rid
         started = time.monotonic()
         if request.method in {"POST", "PUT", "PATCH"}:
@@ -109,6 +136,11 @@ def create_app(
         # Reponses API : jamais mises en cache, jamais reinterpretees par un navigateur.
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Cache-Control"] = "no-store"
+        elapsed = time.monotonic() - started
+        # Gabarit de route, jamais l'URL brute (pas d'identifiant dans les étiquettes).
+        route = getattr(request.scope.get("route"), "path", "unmatched")
+        app.state.metrics.http_requests.labels(route, request.method, str(response.status_code)).inc()
+        app.state.metrics.http_latency.labels(route).observe(elapsed)
         # Audit line: metadata only, never the prompt or document content.
         log.info(
             json.dumps(
@@ -118,7 +150,7 @@ def create_app(
                     "path": request.url.path,
                     "status": response.status_code,
                     "tenant": getattr(request.state, "tenant", None),
-                    "ms": int((time.monotonic() - started) * 1000),
+                    "ms": int(elapsed * 1000),
                 }
             )
         )
@@ -135,6 +167,27 @@ def create_app(
             exc.headers,
         )
 
+    @app.exception_handler(QuotaExceeded)
+    async def quota_error(request: Request, exc: QuotaExceeded):
+        tenant = getattr(request.state, "tenant", None) or "unknown"
+        app.state.metrics.quota_rejections.labels(tenant, exc.counter).inc()
+        return error(429, "quota_exceeded", f"Quota exceeded: {exc.counter}",
+                     getattr(request.state, "request_id", None),
+                     {"Retry-After": str(exc.retry_after)})
+
+    @app.exception_handler(QuotaUnavailable)
+    async def quota_unavailable(request: Request, exc: QuotaUnavailable):
+        # Fermeture par défaut : sans compteur fiable, pas de consommation.
+        return error(503, "quota_unavailable", "Quota service unavailable",
+                     getattr(request.state, "request_id", None), {"Retry-After": "30"})
+
+    @app.exception_handler(NoRoute)
+    async def no_route(request: Request, exc: NoRoute):
+        # Raisons par modèle (désactivé, disjoncté, mémoire...) : aucune donnée client.
+        detail = ", ".join(f"{m}={r}" for m, r in exc.reasons.items())
+        return error(503, "no_model_available", f"No model for {exc.task}: {detail}",
+                     getattr(request.state, "request_id", None), {"Retry-After": "30"})
+
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError):
         # Do not echo the submitted input back (it may contain client data).
@@ -147,10 +200,14 @@ def create_app(
         )
 
     app.include_router(health.router)
+    app.include_router(metrics.router)
     app.include_router(chat.router)
+    app.include_router(usage.router)
+    app.include_router(models.router)
     app.include_router(jobs.router)
     app.include_router(documents.router)
     BODY_LIMIT_OVERRIDES[documents.router.prefix] = documents.UPLOAD_BODY_LIMIT
     app.include_router(rag.router)
+    app.include_router(admin.router)
     BODY_LIMIT_OVERRIDES[rag.router.prefix + "/documents"] = documents.UPLOAD_BODY_LIMIT
     return app

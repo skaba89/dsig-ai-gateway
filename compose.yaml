@@ -29,7 +29,7 @@ services:
       start_period: 30s
   gateway:
     build: ./app
-    image: dsig-ai-gateway:${GATEWAY_TAG:-local}
+    image: ${GATEWAY_IMAGE:-dsig-ai-gateway:${GATEWAY_TAG:-local}}
     restart: unless-stopped
     # UID/GID du proprietaire de secrets/keys.json (ecrits par 01-bootstrap.sh
     # dans .env) : la passerelle ne tourne plus en root.

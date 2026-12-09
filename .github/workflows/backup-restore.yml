@@ -1,0 +1,85 @@
+name: backup-restore
+# V18 : sauvegarde chiffrée puis restauration RÉELLE dans un environnement
+# isolé, sur le runner (profil Enterprise : PostgreSQL + Valkey). Mesure RTO
+# et RPO. Ce n'est pas le VPS : les durées sont celles du runner.
+on:
+  pull_request:
+    paths: ["scripts/**", "compose*.yaml", "app/migrations/**", ".github/workflows/backup-restore.yml"]
+  push:
+    branches: [main, "integration/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: backup-restore-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backup-restore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env: { PROFILE: enterprise }
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: outils (age BSD-3, rclone MIT)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq age rclone >/dev/null && age --version && rclone version | head -1
+      - name: base Enterprise (bootstrap, migrations) + Valkey
+        run: |
+          bash scripts/01-bootstrap.sh > /dev/null
+          bash scripts/06-database.sh
+          docker compose -p dsig-ai-gateway -f compose.yaml -f compose.enterprise.yaml up -d valkey
+          for i in $(seq 1 20); do docker compose -p dsig-ai-gateway -f compose.yaml -f compose.enterprise.yaml exec -T valkey valkey-cli ping && break; sleep 1; done
+      - name: données de test (synthétiques)
+        run: |
+          psql() { docker compose -p dsig-ai-gateway -f compose.yaml -f compose.enterprise.yaml exec -T postgres psql -U dsig_owner -d dsig_gateway -v ON_ERROR_STOP=1 -q "$@"; }
+          psql -c "INSERT INTO tenants (slug, name) SELECT 'bk-' || g, 'Tenant ' || g FROM generate_series(1, 5) g"
+          psql -c "INSERT INTO documents (tenant_id, filename, mime_type, size_bytes, sha256)
+                   SELECT t.id, 'doc-' || g || '.pdf', 'application/pdf', 1000 + g, encode(sha256((t.slug || g)::bytea), 'hex')
+                   FROM tenants t, generate_series(1, 200) g"
+          psql -c "INSERT INTO usage_events (tenant_id, kind, tokens) SELECT t.id, 'chat', g FROM tenants t, generate_series(1, 2000) g"
+          docker compose -p dsig-ai-gateway -f compose.yaml -f compose.enterprise.yaml exec -T valkey sh -c 'for i in $(seq 1 500); do echo "SET bk:$i v$i"; done | valkey-cli >/dev/null; valkey-cli dbsize'
+      - name: sauvegarde chiffrée + copie « distante » (rclone, backend local)
+        run: |
+          age-keygen -o /tmp/backup-identity.txt 2>/dev/null
+          age-keygen -y /tmp/backup-identity.txt > /tmp/backup-recipients.txt
+          mkdir -p /tmp/remote
+          BACKUP_AGE_RECIPIENTS=/tmp/backup-recipients.txt BACKUP_REMOTE=":local:/tmp/remote" \
+            bash scripts/10-backup.sh | tee /tmp/backup.log
+          archive=$(tail -1 /tmp/backup.log)
+          echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
+          ls -l /tmp/remote
+          # Aucun secret en clair dans l'archive chiffrée.
+          ! grep -a -q "postgres_owner_password\|BEGIN" "$archive"
+      - name: archive altérée -> restauration refusée
+        run: |
+          cp "$ARCHIVE" /tmp/tampered.tar.age
+          printf '\x00\x01\x02' | dd of=/tmp/tampered.tar.age bs=1 seek=200 conv=notrunc status=none
+          ! BACKUP_AGE_IDENTITY=/tmp/backup-identity.txt bash scripts/18-restore-test.sh /tmp/tampered.tar.age
+          # Avec son empreinte : refus dès le contrôle SHA-256 (avant tout déchiffrement).
+          mkdir -p /tmp/t && cp "$ARCHIVE.sha256" /tmp/t/ && cp /tmp/tampered.tar.age "/tmp/t/$(basename "$ARCHIVE")"
+          ! BACKUP_AGE_IDENTITY=/tmp/backup-identity.txt bash scripts/18-restore-test.sh "/tmp/t/$(basename "$ARCHIVE")" 2> /tmp/t/err
+          grep -q "empreinte de l'archive invalide" /tmp/t/err
+          # L'empreinte intacte se vérifie depuis le dossier de l'archive (comme après téléchargement).
+          (cd "$(dirname "$ARCHIVE")" && sha256sum -c "$(basename "$ARCHIVE").sha256")
+      - name: restauration isolée + mesure RTO/RPO
+        run: |
+          BACKUP_AGE_IDENTITY=/tmp/backup-identity.txt bash scripts/18-restore-test.sh "$ARCHIVE" | tee /tmp/restore.json
+          python3 - <<'PY'
+          import json, os
+          r = json.loads(open("/tmp/restore.json").read().strip().splitlines()[-1])
+          assert r["verdict"] == "PASS" and r["database"] == "PASS" and r["valkey"] == "PASS", r
+          assert r["db_counts"]["documents"] == "1000" and r["db_counts"]["usage_events"] == "10000", r
+          open(os.environ["GITHUB_STEP_SUMMARY"], "a").write(
+              f"## Restauration isolée (runner, pas le VPS)\n\nRTO mesuré : **{r['rto_seconds']} s** — "
+              f"RPO au moment du test : {r['rpo_seconds_at_test']} s — base {r['database']}, Valkey {r['valkey']}\n\n"
+              f"Comptages : `{r['db_counts']}`\n")
+          PY
+      - name: la production n'a pas été touchée
+        run: |
+          docker compose -p dsig-ai-gateway -f compose.yaml -f compose.enterprise.yaml exec -T postgres \
+            psql -U dsig_owner -d dsig_gateway -Atc "SELECT count(*) FROM documents" | grep -qx 1000
+          docker volume ls --filter label=com.docker.compose.project=dsig-ai-gateway | grep -q pgdata
+          test -z "$(docker ps -aq --filter name=dsig-restore-test)"
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with: { name: restore-report, path: "state/restore-*.json" }

@@ -48,7 +48,7 @@ services:
         condition: service_healthy
   worker:
     # V04 : meme image que la passerelle, un seul job a la fois.
-    image: dsig-ai-gateway:${GATEWAY_TAG:-local}
+    image: ${GATEWAY_IMAGE:-dsig-ai-gateway:${GATEWAY_TAG:-local}}
     command: ["python", "-m", "gateway.worker"]
     restart: unless-stopped
     user: "${DSIG_UID:-1000}:${DSIG_GID:-1000}"
@@ -74,7 +74,7 @@ services:
     #   docker compose --profile ml ... up -d ml-worker
     profiles: ["ml"]
     build: { context: ., dockerfile: ml/Dockerfile }
-    image: dsig-ai-ml:${GATEWAY_TAG:-local}
+    image: ${ML_IMAGE:-dsig-ai-ml:${GATEWAY_TAG:-local}}
     restart: unless-stopped
     user: "${DSIG_UID:-1000}:${DSIG_GID:-1000}"
     environment:

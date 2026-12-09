@@ -1,0 +1,10 @@
+[Unit]
+Description=DSIG AI Gateway - garde-fou memoire toutes les 15 s
+
+[Timer]
+OnBootSec=60s
+OnUnitActiveSec=15s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

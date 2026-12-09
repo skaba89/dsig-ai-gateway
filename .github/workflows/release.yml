@@ -1,0 +1,126 @@
+name: release
+# V19 : images candidates (passerelle + ML), analyse Trivy, SBOM CycloneDX,
+# publication GHCR par empreinte et signature cosign.
+# - pull_request : construction, analyse et SBOM SANS publication (vérifie la chaîne).
+# - tag v* ou déclenchement manuel : publication sur ghcr.io (paquets privés).
+# Aucun déploiement ici : le déploiement est fait par l'exploitant sur le VPS
+# (scripts/41-deploy-release.sh) après la porte scripts/release_gate.py.
+on:
+  pull_request:
+    paths: ["app/**", "ml/**", ".github/workflows/release.yml", "scripts/release_gate.py"]
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TRIVY: aquasec/trivy:0.77.0
+
+jobs:
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUBLISH: ${{ github.event_name != 'pull_request' }}
+      OWNER: ${{ github.repository_owner }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: version
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          [[ "$GITHUB_REF_TYPE" == tag ]] || v="0.0.0-$(git rev-parse --short HEAD)"
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+      - name: construction des images
+        run: |
+          docker build -t "dsig-ai-gateway:$VERSION" app
+          docker build -f ml/Dockerfile -t "dsig-ai-ml:$VERSION" .
+      - name: Trivy (HIGH/CRITICAL corrigeables) + SBOM CycloneDX
+        run: |
+          mkdir -p out
+          for n in gateway ml; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY" image --exit-code 1 \
+              --severity HIGH,CRITICAL --ignore-unfixed --no-progress "dsig-ai-$n:$VERSION"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/out:/out" "$TRIVY" image \
+              --format cyclonedx --output "/out/sbom-$n.cdx.json" --no-progress "dsig-ai-$n:$VERSION"
+          done
+      - uses: docker/login-action@v4.8.0
+        if: env.PUBLISH == 'true'
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - name: publication GHCR (références par empreinte)
+        if: env.PUBLISH == 'true'
+        run: |
+          for n in gateway ml; do
+            remote="ghcr.io/${OWNER,,}/dsig-ai-$n:$VERSION"
+            docker tag "dsig-ai-$n:$VERSION" "$remote"
+            docker push -q "$remote"
+            digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$remote")
+            echo "$n=$digest" >> out/digests.txt
+          done
+          cat out/digests.txt
+      - uses: sigstore/cosign-installer@v4.1.4
+        if: env.PUBLISH == 'true'
+        with: { cosign-release: v3.1.6 }
+      - name: signature cosign (clé de l'organisation, sans journal public)
+        if: env.PUBLISH == 'true'
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          # Dépôt privé : la signature « keyless » publierait l'identité du dépôt dans
+          # le journal public Rekor. Signature par clé, sans envoi au journal.
+          if [[ -z "$COSIGN_PRIVATE_KEY" ]]; then
+            echo "SIGNED=false" >> "$GITHUB_ENV"
+            echo "::warning::COSIGN_PRIVATE_KEY absent : images NON signées (refusées en PRD par la porte)"
+            exit 0
+          fi
+          while IFS='=' read -r n ref; do
+            cosign sign --yes --key env://COSIGN_PRIVATE_KEY --use-signing-config=false --tlog-upload=false "$ref"
+            cosign attest --yes --key env://COSIGN_PRIVATE_KEY --use-signing-config=false --tlog-upload=false --type cyclonedx \
+              --predicate "out/sbom-$n.cdx.json" "$ref"
+          done < out/digests.txt
+          echo "SIGNED=true" >> "$GITHUB_ENV"
+      - uses: sigstore/cosign-installer@v4.1.4
+        if: env.PUBLISH != 'true'
+        with: { cosign-release: v3.1.6 }
+      - name: chaîne de signature vérifiée (registre local et clé jetables, PR uniquement)
+        if: env.PUBLISH != 'true'
+        env: { COSIGN_PASSWORD: "" }
+        run: |
+          docker run -d --rm --name reg -p 127.0.0.1:5000:5000 registry:3.0.0
+          for _ in $(seq 1 20); do curl -fs http://127.0.0.1:5000/v2/ >/dev/null && break; sleep 0.5; done
+          docker tag "dsig-ai-gateway:$VERSION" "127.0.0.1:5000/dsig-ai-gateway:$VERSION"
+          docker push -q "127.0.0.1:5000/dsig-ai-gateway:$VERSION"
+          ref=$(docker inspect --format '{{index .RepoDigests 0}}' "127.0.0.1:5000/dsig-ai-gateway:$VERSION")
+          cd "$(mktemp -d)" && cosign generate-key-pair >/dev/null
+          cosign sign --yes --key cosign.key --use-signing-config=false --tlog-upload=false --allow-insecure-registry "$ref"
+          # Commande identique à scripts/release_gate.py :
+          cosign verify --key cosign.pub --insecure-ignore-tlog=true --allow-insecure-registry "$ref" >/dev/null
+          mkdir other && (cd other && cosign generate-key-pair >/dev/null)
+          ! cosign verify --key other/cosign.pub --insecure-ignore-tlog=true --allow-insecure-registry "$ref" 2>/dev/null
+          echo "signature vérifiée ; clé étrangère refusée"
+      - name: manifeste de version
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          out = pathlib.Path("out")
+          digests = dict(l.split("=", 1) for l in (out / "digests.txt").read_text().split()) \
+              if (out / "digests.txt").exists() else {}
+          images = {}
+          for n in ("gateway", "ml"):
+              sbom = (out / f"sbom-{n}.cdx.json").read_bytes()
+              assert len(json.loads(sbom).get("components", [])) > 50, n
+              images[n] = {"ref": digests.get(n, f"(non publiée : dsig-ai-{n}:{os.environ['VERSION']})"),
+                           "trivy": "PASS", "sbom_sha256": hashlib.sha256(sbom).hexdigest(),
+                           "signed": os.environ.get("SIGNED") == "true"}
+          m = {"version": os.environ["VERSION"], "commit": os.environ["GITHUB_SHA"], "images": images}
+          (out / f"release-{os.environ['VERSION']}.json").write_text(json.dumps(m, indent=1))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as s:
+              s.write(f"## Version {m['version']}\n\n```json\n{json.dumps(m, indent=1)}\n```\n")
+          PY
+      - uses: actions/upload-artifact@v7.0.2
+        with: { name: "release-${{ env.VERSION }}", path: out/ }

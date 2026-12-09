@@ -1,0 +1,126 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  AuthenticationError, GatewayClient, InvalidRequestError, OPERATIONS, PermissionDeniedError,
+  QuotaExceededError, RateLimitedError, TransportError, UnavailableError,
+} from "../src/index.js";
+
+const KEY = "k".repeat(48);
+type Handler = (url: string, init: RequestInit) => Response | Promise<Response>;
+
+function client(h: Handler, maxRetries = 3) {
+  const f = (async (u: string | URL | Request, init?: RequestInit) => h(String(u), init ?? {})) as typeof fetch;
+  return new GatewayClient({ baseUrl: "http://gw/", apiKey: KEY, fetch: f, maxRetries, maxRetryWaitMs: 0 });
+}
+const err = (status: number, code: string, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify({ error: { code, message: "m", request_id: "r9" } }), { status, headers });
+const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+test("chat : bearer, user-agent, request id, corps conforme", async () => {
+  const r = await client((url, init) => {
+    const h = init.headers as Record<string, string>;
+    assert.equal(url, "http://gw/v1/chat");
+    assert.equal(h.Authorization, `Bearer ${KEY}`);
+    assert.match(h["User-Agent"] ?? "", /^dsig-gateway-typescript\//);
+    assert.equal(h["X-Request-ID"], "kora-req-000001");
+    assert.deepEqual(JSON.parse(String(init.body)), { prompt: "2+2", max_tokens: 128, model: "qwen3:1.7b" });
+    return ok({ text: "4", model: "qwen3:1.7b", request_id: "kora-req-000001" });
+  }).chat("2+2", { model: "qwen3:1.7b", requestId: "kora-req-000001" });
+  assert.equal(r.text, "4");
+});
+
+test("429 de débit réessayé puis succès", async () => {
+  let n = 0;
+  const r = await client(() => (++n < 3 ? err(429, "rate_limited", { "Retry-After": "0" }) : ok({ text: "ok", model: "m" })))
+    .chat("x");
+  assert.equal(r.text, "ok");
+  assert.equal(n, 3);
+});
+
+test("quota_exceeded jamais réessayé, Retry-After exposé", async () => {
+  let n = 0;
+  await assert.rejects(client(() => (n++, err(429, "quota_exceeded", { "Retry-After": "3600" }))).chat("x"),
+    (e: unknown) => e instanceof QuotaExceededError && e.retryAfter === 3600 && e.requestId === "r9");
+  assert.equal(n, 1);
+});
+
+test("503 : tentatives bornées puis erreur typée", async () => {
+  let n = 0;
+  await assert.rejects(client(() => (n++, err(503, "no_model_available")), 2).models(), UnavailableError);
+  assert.equal(n, 3);
+});
+
+test("4xx typés et non réessayés", async () => {
+  for (const [status, cls] of [[401, AuthenticationError], [403, PermissionDeniedError], [422, InvalidRequestError]] as const) {
+    let n = 0;
+    await assert.rejects(client(() => (n++, err(status, "x"))).chat("x"), cls);
+    assert.equal(n, 1);
+  }
+  await assert.rejects(client(() => err(429, "busy"), 0).chat("x"), RateLimitedError);
+});
+
+test("erreur réseau : chat non réessayé, appels idempotents réessayés", async () => {
+  const calls = { chat: 0, job: 0 };
+  const c = client((url) => {
+    const k = url.endsWith("/v1/chat") ? "chat" : "job";
+    if (++calls[k] === 1) throw new Error("réseau");
+    return ok({ text: "ok", model: "m", id: "j1", status: "queued" });
+  });
+  await assert.rejects(c.chat("x"), TransportError);
+  assert.equal((await c.job("j1")).status, "queued");
+  assert.deepEqual(calls, { chat: 1, job: 2 });
+});
+
+test("travaux : clé d'idempotence toujours présente", async () => {
+  const seen: Record<string, unknown>[] = [];
+  const c = client((_u, init) => (seen.push(JSON.parse(String(init.body))), ok({ id: "j1", status: "queued" }, 202)));
+  await c.submitJob("ocr", { a: 1 });
+  await c.submitJob("ocr", { a: 1 }, { idempotencyKey: "facture-2026-0001" });
+  assert.ok(String(seen[0]?.idempotency_key).length >= 8);
+  assert.equal(seen[1]?.idempotency_key, "facture-2026-0001");
+});
+
+test("refus en navigateur et sans clé", () => {
+  assert.throws(() => new GatewayClient({ baseUrl: "http://gw", apiKey: "" }));
+  (globalThis as { window?: unknown }).window = {};
+  try {
+    assert.throws(() => new GatewayClient({ baseUrl: "http://gw", apiKey: KEY }), /navigateur/);
+  } finally {
+    delete (globalThis as { window?: unknown }).window;
+  }
+});
+
+test("contrat : chaque opération /v1 de l'OpenAPI est couverte", () => {
+  const spec = JSON.parse(readFileSync(new URL("../../../../docs/openapi.json", import.meta.url), "utf-8")) as {
+    paths: Record<string, Record<string, unknown>>;
+  };
+  const ops = Object.entries(spec.paths).filter(([p]) => p.startsWith("/v1/"))
+    .flatMap(([p, item]) => Object.keys(item).map((m) => `${m.toUpperCase()} ${p}`)).sort();
+  assert.deepEqual(Object.keys(OPERATIONS).sort(), ops);
+  for (const name of Object.values(OPERATIONS)) assert.equal(typeof GatewayClient.prototype[name], "function");
+});
+
+// Bout en bout contre une passerelle réelle (Ollama simulé) lancée par la CI.
+const E2E_URL = process.env.DSIG_E2E_URL;
+test("bout en bout contre la passerelle", { skip: !E2E_URL && "DSIG_E2E_URL non défini" }, async () => {
+  const c = new GatewayClient({ baseUrl: E2E_URL!, apiKey: process.env.DSIG_E2E_KEY!, maxRetries: 0 });
+  const r = await c.chat("Combien font 2+2 ?", { maxTokens: 16, requestId: "sdk-ts-e2e-000001" });
+  assert.equal(r.request_id, "sdk-ts-e2e-000001");
+  assert.equal(typeof r.text, "string");
+  const m = await c.models();
+  assert.ok(m.models.length > 0);
+  const u = await c.usage();
+  assert.equal(u.tenant, "sdk-e2e");
+  const j = await c.submitJob("ocr", { document: "d1" }, { idempotencyKey: "sdk-ts-e2e-job-1" });
+  assert.equal((await c.submitJob("ocr", { document: "d1" }, { idempotencyKey: "sdk-ts-e2e-job-1" })).id, j.id);
+  assert.equal((await c.cancelJob(j.id)).status, "cancelled");
+  const org = await c.adminOrganization();
+  assert.equal(org.tenant, "sdk-e2e");
+  assert.ok(!JSON.stringify(org).includes("sha256"));
+  assert.equal((await c.adminConfig()).profile, "ultra-lite");
+  assert.ok((await c.adminSecurity()).checks.some((x) => x.id === "no_wildcard_keys" && !x.ok));
+  assert.deepEqual((await c.adminJobs()).jobs, []);
+  await assert.rejects(c.adminAudit(10), UnavailableError);
+  await assert.rejects(new GatewayClient({ baseUrl: E2E_URL!, apiKey: "x".repeat(48) }).models(), AuthenticationError);
+});
