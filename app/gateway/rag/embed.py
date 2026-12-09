@@ -30,6 +30,9 @@ class OllamaEmbedder:
         self._name = ollama_name or model
         self._http = httpx.Client(base_url=base_url, timeout=timeout_s, trust_env=False, transport=transport)
 
+    def close(self) -> None:
+        self._http.close()
+
     def embed(self, texts: list[str]) -> list[list[float]]:
         out: list[list[float]] = []
         for i in range(0, len(texts), 16):  # lots bornes : RAM du VPS

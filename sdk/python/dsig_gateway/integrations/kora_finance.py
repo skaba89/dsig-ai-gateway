@@ -18,6 +18,7 @@ from typing import Any
 
 from ..types import JobView, OcrResult
 from . import GatewayFeature, Outcome
+from .invoice_review import InvoiceDraft, extract_invoice
 
 MIN_ROWS, MAX_ROWS = 20, 50_000  # bornes du handler ml_anomaly (ml/dsig_ml/handlers.py)
 
@@ -30,6 +31,13 @@ class KoraFinanceAI:
 
     def read_receipt(self, filename: str, data: bytes) -> Outcome[OcrResult]:
         return self.feature.run("pieces_justificatives", lambda gw: gw.extract(filename, data))
+
+    def draft_invoice(self, filename: str, data: bytes) -> Outcome[InvoiceDraft]:
+        """Transforme les champs OCR en brouillon à contrôler, avec traces de page."""
+        outcome = self.read_receipt(filename, data)
+        if not outcome.ok or outcome.value is None:
+            return Outcome(False, None, outcome.reason, outcome.request_id)
+        return Outcome(True, extract_invoice(outcome.value, data), outcome.reason, outcome.request_id)
 
     def submit_anomaly_scan(self, batch_id: str, transactions: Sequence[Mapping[str, float]],
                             contamination: float = 0.02) -> Outcome[str]:

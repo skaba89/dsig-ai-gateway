@@ -842,6 +842,13 @@
       "title": "Number",
       "type": "integer"
      },
+     "tables": {
+      "items": {
+       "$ref": "#/components/schemas/OcrTable"
+      },
+      "title": "Tables",
+      "type": "array"
+     },
      "text": {
       "title": "Text",
       "type": "string"
@@ -903,6 +910,43 @@
      "pages"
     ],
     "title": "OcrResult",
+    "type": "object"
+   },
+   "OcrTable": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "rows": {
+      "items": {
+       "items": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "type": "array"
+      },
+      "title": "Rows",
+      "type": "array"
+     }
+    },
+    "required": [
+     "rows"
+    ],
+    "title": "OcrTable",
     "type": "object"
    },
    "OrganizationView": {

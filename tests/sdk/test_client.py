@@ -4,13 +4,16 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sdk" / "python"))
+import dsig_gateway  # noqa: E402
 from dsig_gateway import (  # noqa: E402
     AuthenticationError,
+    DeadlineExceededError,
     GatewayClient,
     InvalidRequestError,
     QuotaExceededError,
@@ -153,3 +156,69 @@ def test_rate_limited_error_class_for_non_quota_429():
 def test_rejects_missing_key():
     with pytest.raises(ValueError):
         GatewayClient("http://gw", "")
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    clock = SimpleNamespace(now=0.0, waits=[])
+
+    def sleep(seconds):
+        clock.waits.append(seconds)
+        clock.now += seconds
+
+    monkeypatch.setattr(dsig_gateway, "time", SimpleNamespace(monotonic=lambda: clock.now, sleep=sleep))
+    return clock
+
+
+def test_retry_duration_and_request_io_share_client_budget(clock):
+    seen = []
+
+    def handle(req):
+        seen.append((req.extensions["timeout"], req.headers["x-request-id"]))
+        clock.now += 1
+        return err(503, "busy", {"Retry-After": "100"})
+
+    with GatewayClient("http://gw", KEY, timeout_s=6, connect_timeout_s=1, max_retry_wait_s=3,
+                       transport=httpx.MockTransport(handle)) as c:
+        with pytest.raises(DeadlineExceededError):
+            c.chat("essai", request_id="sdk-budget-000001")
+    assert clock.waits == [3, 1]
+    assert seen == [
+        ({"connect": 1, "read": 6, "write": 6, "pool": 6}, "sdk-budget-000001"),
+        ({"connect": 1, "read": 2, "write": 2, "pool": 2}, "sdk-budget-000001"),
+    ]
+
+
+def test_wait_job_continues_after_transient_failed_state(clock):
+    statuses = iter(["failed", "queued", "succeeded"])
+
+    def handle(req):
+        return httpx.Response(200, json={"id": "j1", "status": next(statuses)})
+
+    with client(handle) as c:
+        assert c.wait_job("j1", timeout_s=8, poll_s=1)["status"] == "succeeded"
+    assert clock.waits == [1, 1.5]
+
+
+@pytest.mark.parametrize("reply", ["queued", "503", "late_success"])
+def test_wait_job_passes_remaining_budget_to_http_and_waits(clock, reply):
+    seen = []
+
+    def handle(req):
+        seen.append(req.extensions["timeout"]["read"])
+        if reply == "503":
+            return err(503, "busy", {"Retry-After": "12"})
+        if reply == "late_success":
+            clock.now += 4
+        return httpx.Response(200, json={"id": "j1", "status": "succeeded" if reply == "late_success" else "queued"})
+
+    with GatewayClient("http://gw", KEY, timeout_s=20, transport=httpx.MockTransport(handle)) as c:
+        with pytest.raises(DeadlineExceededError, match="j1"):
+            c.wait_job("j1", timeout_s=3, poll_s=10)
+    assert seen == [3]
+    assert clock.waits == ([3] if reply != "late_success" else [])
+
+
+def test_timeout_config_rejects_nonfinite_values():
+    with pytest.raises(ValueError):
+        GatewayClient("http://gw", KEY, timeout_s=float("nan"))

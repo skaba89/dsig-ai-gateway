@@ -154,6 +154,7 @@ class OcrPage(TypedDict):
     confidence: NotRequired[float | None]
     method: str
     number: int
+    tables: NotRequired[list[OcrTable]]
     text: str
 
 
@@ -163,6 +164,11 @@ class OcrResult(TypedDict):
     mime_type: str
     pages: list[OcrPage]
     warnings: NotRequired[list[str]]
+
+
+class OcrTable(TypedDict):
+    name: NotRequired[str | None]
+    rows: list[list[str | None]]
 
 
 class OrganizationView(TypedDict):
