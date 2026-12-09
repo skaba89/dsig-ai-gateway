@@ -29,6 +29,14 @@ _LABELS: dict[str, RequirementKind] = {
     "date limite de depot": "deadline",
     "date limite de soumission": "deadline",
 }
+# Échéance de DÉPÔT uniquement : « date limite » seul ou suivi de dépôt, remise,
+# soumission ou réception (des offres, plis…). « Date limite de demande
+# d'éclaircissements » ou « … de visite » ne sont PAS l'échéance de dépôt.
+_DEADLINE_LABEL = re.compile(
+    r"date limite(?: d[e']\s*(?:depot|remise|soumission|reception)"
+    r"(?: des (?:offres|plis|soumissions|candidatures|dossiers))?)?"
+)
+_DATE_START = re.compile(r"\s*(?:(?:au plus tard )?le\s+)?\d")
 _ITEM = re.compile(r"^(?:[-–•]|[0-9]{1,3}[.)])\s+(.+)$")
 _DATE = re.compile(r"(?<!\d)([0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{2}/[0-9]{2}/[0-9]{4})(?!\d)")
 
@@ -112,31 +120,87 @@ def _deadline(value: str) -> date | None:
         return None
 
 
+def _kind_of(heading: str) -> RequirementKind | None:
+    label = " ".join(_label(heading).split())
+    if label in _LABELS:
+        return _LABELS[label]
+    if _DEADLINE_LABEL.fullmatch(label):
+        return "deadline"
+    return None
+
+
+def _inline_deadline(line: str) -> str | None:
+    """« Date limite de dépôt le 15/01/2027 à 10:00 » (sans « : » de libellé) :
+    renvoie la partie qui suit le libellé, ou None."""
+    label = _label(line)
+    match = _DEADLINE_LABEL.match(label)
+    if match is None or not _DATE_START.match(label[match.end():]):
+        return None
+    # _label conserve la longueur d'un texte composé (NFC) ; sinon, on rend le libellé normalisé.
+    source = line.strip() if len(label) == len(line.strip()) else label
+    return source[match.end():].strip()
+
+
+def _requirement(
+    kind: RequirementKind, page: int, line_num: int, value: str, excerpt: str,
+) -> TenderRequirement:
+    identity = f"{kind}\0{page}\0{line_num}\0{value}"
+    return TenderRequirement(
+        hashlib.sha256(identity.encode()).hexdigest()[:24], kind, value, page, excerpt,
+        _deadline(value) if kind == "deadline" else None,
+    )
+
+
 def extract_requirements(pages: Sequence[OcrPage]) -> tuple[TenderRequirement, ...]:
-    """Relève les libellés explicites et les puces de sections reconnues en français."""
+    """Relève les libellés explicites et les puces de sections reconnues en français.
+
+    Une ligne sans puce qui suit directement une exigence de la section (sans ligne
+    vide) en est la suite, coupée par la mise en page ou l'OCR : elle est rattachée
+    à cette exigence et la section reste ouverte pour les puces suivantes. Une ligne
+    vide suivie de texte, ou un titre non reconnu terminé par « : », ferme la section.
+    """
     requirements: list[TenderRequirement] = []
     for page in pages:
         section: RequirementKind | None = None
+        # Exigence courante (index, numéro de sa première ligne), prolongeable.
+        current: tuple[int, int] | None = None
+        # « Date limite de dépôt des offres : » seul sur sa ligne, la date suit.
+        pending_deadline = False
         for line_num, raw in enumerate(page["text"].splitlines(), start=1):
             line = raw.strip()
             if not line:
+                current = None
                 continue
+            if pending_deadline and _kind_of(line.partition(":")[0]) is None and not _ITEM.fullmatch(line):
+                pending_deadline = False
+                requirements.append(_requirement("deadline", page["number"], line_num, line, line))
+                current = (len(requirements) - 1, line_num)
+                continue
+            pending_deadline = False
             heading, _, inline = line.partition(":")
-            kind = _LABELS.get(_label(heading))
+            kind = _kind_of(heading)
+            if kind is None and (dated := _inline_deadline(line)) is not None:
+                # Le « : » éventuel est celui de l'heure, pas celui du libellé.
+                kind, inline = "deadline", dated
             if kind is not None:
-                section = kind
-                value = inline.strip()
+                section, value = kind, inline.strip()
             elif (item := _ITEM.fullmatch(line)) and section is not None:
                 kind, value = section, item[1]
+            elif section is not None and current is not None and not line.endswith(":"):
+                index, first = current
+                prior = requirements[index]
+                requirements[index] = _requirement(
+                    prior.kind, prior.page, first, f"{prior.text} {line}".strip(), f"{prior.excerpt} {line}")
+                continue
             else:
-                section = None
+                section, current = None, None
                 continue
             if value:
-                identity = f"{kind}\0{page['number']}\0{line_num}\0{value}"
-                requirements.append(TenderRequirement(
-                    hashlib.sha256(identity.encode()).hexdigest()[:24], kind, value,
-                    page["number"], line, _deadline(value) if kind == "deadline" else None,
-                ))
+                requirements.append(_requirement(kind, page["number"], line_num, value, line))
+                current = (len(requirements) - 1, line_num)
+            else:
+                current = None
+                pending_deadline = kind == "deadline"
     return tuple(requirements)
 
 

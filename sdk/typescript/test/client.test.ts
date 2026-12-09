@@ -168,3 +168,25 @@ test("bout en bout contre la passerelle", { skip: !E2E_URL && "DSIG_E2E_URL non 
   await assert.rejects(c.adminAudit(10), UnavailableError);
   await assert.rejects(new GatewayClient({ baseUrl: E2E_URL!, apiKey: "x".repeat(48) }).models(), AuthenticationError);
 });
+
+test("réponse reçue à la limite de l'échéance : rendue, jamais transformée en délai dépassé", async () => {
+  // Horloge simulée : la passerelle répond 200 alors que l'échéance (40 ms) vient de
+  // passer. Le résultat (traité et facturé) doit être rendu, pas DeadlineExceededError.
+  const realNow = performance.now.bind(performance);
+  let offset = 0;
+  Object.defineProperty(performance, "now", { value: () => realNow() + offset, configurable: true });
+  try {
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls++;
+      offset += 1_000;
+      return ok({ text: "4", model: "m", request_id: "r1" });
+    }) as typeof fetch;
+    const c = new GatewayClient({ baseUrl: "http://gw", apiKey: KEY, fetch: fetchImpl, timeoutMs: 40 });
+    const r = await c.chat("2+2");
+    assert.equal(r.text, "4");
+    assert.equal(calls, 1);
+  } finally {
+    Object.defineProperty(performance, "now", { value: realNow, configurable: true });
+  }
+});

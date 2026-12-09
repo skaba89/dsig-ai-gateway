@@ -182,8 +182,9 @@ export class GatewayClient {
           });
           return r.ok ? { ok: true, value: (await r.json()) as T } : { ok: false, error: await toError(r) };
         };
+        // Une réponse reçue avant l'expiration est toujours rendue, même si
+        // l'échéance tombe juste après : la passerelle l'a traitée et facturée.
         result = await Promise.race([request(), expired]);
-        remaining(deadline, operation);
       } catch (e) {
         if (e instanceof DeadlineExceededError || e instanceof SyntaxError) throw e;
         remaining(deadline, operation);
