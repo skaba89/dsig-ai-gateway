@@ -40,6 +40,8 @@ services:
       OLLAMA_URL: http://ollama:11434
       HOST_RESERVE_MIB: ${HOST_RESERVE_MIB:-3072}
       INFERENCE_APP_PRIORITIES: ${INFERENCE_APP_PRIORITIES:-}
+      # Profil VPS : un seul modèle résident, embedding déchargé avant génération.
+      SEQUENTIAL_MODELS: ${SEQUENTIAL_MODELS:-1}
       DSIG_KEYS_FILE: /run/dsig/keys.json
     volumes:
       - ./secrets:/run/dsig:ro

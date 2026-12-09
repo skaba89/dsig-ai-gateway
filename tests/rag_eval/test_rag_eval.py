@@ -141,13 +141,18 @@ def test_answers_cite_sources_and_refuse_out_of_corpus(engines, tmp_path):
         {"id": "eval", "tenant": "eval-bge", "app": "eval", "scopes": ["rag:read"], "sha256": digest(KEY)}]}))
     settings = Settings(ollama_url=OLLAMA, model=CHAT_MODEL, allowed_models=(CHAT_MODEL,), keys_file=keys,
                         min_interval_s=0, request_timeout_s=600, database_url=app_url.render_as_string(False),
-                        embed_model="bge-m3", embed_dimensions=1024)
+                        embed_model="bge-m3", embed_dimensions=1024,
+                        # Profil CI explicite = profil VPS : réserve hôte 3 Gio inchangée, un seul
+                        # modèle résident, BGE-M3 déchargé avant chaque génération (séquentiel).
+                        sequential_models=True)
     app = create_app(settings)
     h = {"Authorization": f"Bearer {KEY}"}
     with TestClient(app) as c:
         docs = _doc_ids(app.state.db)
         answers = []
+        headroom = []
         for item in CORPUS["answers"]:
+            headroom.append(app.state.headroom())
             t = time.monotonic()
             r = c.post("/v1/rag/query", json={"question": item["q"], "collection": "eval"}, headers=h)
             assert r.status_code == 200, r.text
@@ -167,6 +172,9 @@ def test_answers_cite_sources_and_refuse_out_of_corpus(engines, tmp_path):
         "model": CHAT_MODEL, "answers_ok": sum(a["ok"] for a in answers), "answers_total": len(answers),
         "refusals": sum(r["refused"] for r in refusals), "out_of_corpus_total": len(refusals),
         "answer_latency_median_s": statistics.median([a["seconds"] for a in answers]),
+        "host_available_mib_before_answer": {"min": min(h for h in headroom if h is not None),
+                                             "max": max(h for h in headroom if h is not None)},
+        "host_reserve_mib": settings.host_reserve_mib,
         "thresholds": {"answers_ok": MIN_ANSWERS_OK, "refusals": MIN_REFUSALS},
         "detail": {"answers": answers, "out_of_corpus": refusals}}
     _save()

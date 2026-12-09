@@ -32,3 +32,35 @@ l'expiration de la résidence, l'ordre de priorité et la course entre annulatio
 attribution d'une place. Le scénario HTTP utilise un transport Ollama simulé.
 Les profils GPU et multi-nœuds, le budget d'embeddings et la qualification de cette
 sonde sur la cible restent à livrer.
+
+## P0 — échec `rag-eval` : cause racine et profil à modèles séquentiels
+
+Symptôme (run 48265492165) : `POST /v1/rag/query` → 503 `no_model_available`,
+`qwen3:1.7b=insufficient_memory, qwen3:0.6b=disabled`.
+
+Cause racine : la réserve hôte par défaut passe de 1 024 à **3 072 Mio** (V22, cohérent
+avec la politique OVH). Charger qwen3:1.7b exige donc `MemAvailable ≥ 3 072 + 2 300 =
+5 372 Mio`. Sur le runner (7 932 Mio, 6 906 disponibles au départ), PostgreSQL, pytest et
+surtout **BGE-M3 resté résident** dans Ollama après la recherche (maintien par défaut de
+5 minutes) font passer la mémoire disponible sous ce seuil. Le routeur refuse à juste
+titre ; 0.6B n'est pas un repli possible car il n'est pas dans la liste blanche du test.
+Le défaut n'est pas la protection mémoire mais l'absence de déchargement de l'embedding.
+
+Correctif, sans abaisser aucun seuil ni activer aucun modèle :
+
+- `SEQUENTIAL_MODELS=1` : BGE-M3 est appelé avec `keep_alive=0`, puis, dans la place
+  d'inférence unique et avant la génération, la passerelle demande son déchargement et
+  vérifie son absence via `/api/ps` (attente bornée à 10 s). Le routeur décide ensuite
+  sur la mémoire réellement disponible ; si elle manque encore, 503 contrôlé.
+  Métrique : `dsig_route_decisions_total{reason="embed_released"|"embed_still_resident"}`.
+- Le test `rag-eval` déclare explicitement ce profil (identique au profil VPS) et
+  consigne la mémoire hôte disponible avant chaque réponse.
+- Registre embarqué : qwen3:1.7b (qualifié sur le VPS, 21/24) devient le modèle par
+  défaut de `chat` et `rag_answer` ; qwen3:0.6b (NO-GO comme modèle de réponse) n'est
+  plus qu'un repli, utilisable seulement s'il figure dans `AI_ALLOWED_MODELS`.
+  Auparavant, autoriser les deux faisait de 0.6B le défaut.
+
+Non-régression (`tests/unit/test_sequential_models.py`, doublures d'Ollama) : déchargement
+avant génération, absence de déchargement → 503 sans génération, déchargement en échec →
+protection maintenue, repli plus léger explicitement autorisé, aucun modèle admissible,
+repli désactivé signalé et non activé. La qualité réelle reste mesurée par `tests/rag_eval`.

@@ -84,6 +84,13 @@ async def query(body: RagQuery, request: Request,
             async with request.app.state.limiter.slot(
                 principal.credential_id, application=f"{principal.tenant}/{principal.app}"
             ):
+                if settings.sequential_models and hasattr(embedder, "release"):
+                    # Chargement séquentiel : l'embedding sort de mémoire avant la génération ;
+                    # le routeur décide ensuite sur la mémoire réellement disponible.
+                    released = await run_in_threadpool(embedder.release)
+                    decision = "embed_released" if released else "embed_still_resident"
+                    metrics = request.app.state.metrics
+                    metrics.route_decisions.labels("rag_answer", embedder.model, decision).inc()
                 model, out = await request.app.state.router.complete(
                     "rag_answer", rag.build_messages(body.question, hits),
                     min(256, settings.max_tokens_cap))
