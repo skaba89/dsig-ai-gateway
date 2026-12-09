@@ -26,7 +26,7 @@ jobs:
       - name: bandit (SAST)
         run: bandit -q -c pyproject.toml -r app ml
       - name: unit tests
-        run: python -m pytest -q -m "not integration" --ignore=tests/ml --junitxml=reports/unit.xml
+        run: python -m pytest -q -m "not integration" --ignore=tests/ml --ignore=tests/rag_eval --junitxml=reports/unit.xml
       - name: OpenAPI a jour
         run: python scripts/export_openapi.py && git diff --exit-code docs/openapi.json
       - uses: actions/upload-artifact@v7.0.2

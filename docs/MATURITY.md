@@ -26,23 +26,25 @@ Un runner GitHub n'est **pas** l'environnement cible : rien ne dépasse 70.
 | V03 PostgreSQL, RLS, migrations | 70 | **70** | 63 tests d'intégration réels ; chaîne 0001→0004 testée (une tête) | restauration sur gabarit cible |
 | V04 File, worker, cache | 70 | **70** | inchangé | coupure Valkey en isolé |
 | V05 Documents / OCR | 60 | **60** | inchangé | corpus réel DSIG |
-| V06 RAG | 55 | **55** | inchangé ; modèle et embeddings simulés | BGE-M3 mesuré, rappel@k annoté |
+| V06 RAG | 55 | **70** | BGE-M3 et qwen3:1.7b réels sous 2 Gio (run 48231583485) : rappel@3 0,972, MRR@5 0,959 ; réponses 6/6 citées, hors corpus 4/4 refusé ; pic 1 831 Mio, 0 OOM ; corpus **synthétique** annoté (`docs/RAG-EVAL.md`) | même mesure sur le VPS + corpus DSIG réel annoté |
 | V07/V10 ML | 50 | **50** | données synthétiques uniquement | données client + validation métier |
 | V08/V09 Voix, vision | 25 | **25** | contrats seulement | mesures isolées |
 | Sécurité / DevSecOps | 70 | **70** | + rotation de clés à expiration, rôles, rétention, SBOM, chaîne de signature cosign vérifiée | test d'intrusion externe |
 | Intégrations DSIG | 30 | **45** | adaptateurs V16 testés contre la passerelle réelle (Kora idempotent, drapeaux, mode dégradé) ; **aucune application connectée** | pilote Kora ou Guinea Tender en REC |
 | Exploitation (sauvegarde, restauration, retour arrière) | 35 | **70** | sauvegarde chiffrée age + empreinte, archive altérée refusée, restauration isolée **RTO 1,7 s** (runner, 1 000 docs synthétiques) | restauration chronométrée sur le VPS |
-| Licences commerciales | 65 | **65** | inchangé ; licences npm non contrôlées en CI | validation juridique |
+| Licences commerciales | 65 | **70** | pip et **npm** contrôlés en CI, bloquants (`scripts/check_npm_licences.py`) | validation juridique |
 | V11 Routeur de modèles | — | **70** | 14 tests + routage réel avec Ollama dans la répétition | qualification VPS |
 | V12 Quotas et facturation | — | **70** | réservation atomique Lua contre Valkey réel : 40 appels concurrents, limite 7 → exactement 7 ; remboursements | charge réelle en REC |
-| V14 Cockpit | — | **50** | Playwright navigateur → BFF → passerelle réelle (Ollama simulé) ; 8 écrans sur données réelles, **5 indisponibles** (pas d'API d'administration) | API d'administration + déploiement |
+| V14 Cockpit | — | **50** | Playwright navigateur → BFF → passerelle réelle (Ollama et Valkey simulés) ; **13 écrans branchés** sur des sources réelles (API d'administration V21, isolation RLS prouvée sur PostgreSQL réel) ; Documents et Audit « indisponible » en Ultra-Lite | Playwright en profil Enterprise (PostgreSQL réel) + déploiement |
 | V15 SDK Python / TypeScript | — | **70** | contrat contre l'application réelle ; TS bout en bout ; types générés et vérifiés | publication + adoption par une application |
 | V17 Observabilité | — | **50** | règles et configuration validées (promtool, amtool), tests unitaires d'alertes ; jamais exécutée contre la passerelle en marche | Prometheus réel sur le VPS, envoi Telegram vérifié |
 | V19 Livraison (GHCR, signature, porte) | — | **50** | images, Trivy, SBOM, signature/vérification réelles (registre jetable) ; porte testée ; **aucune publication réelle** | clé DSIG + première version publiée + REC |
 
-## Score global : **59 / 100** (1 065 / 18)
+## Score global : **60 / 100** (1 085 / 18)
 
-Sur les 12 objectifs de la campagne précédente seuls : 705 / 12 ≈ **59** (contre 51).
+Après V21 (2026-12-09) : V06 55 → 70, Licences 65 → 70. Avant : 59 (1 065 / 18).
+
+Sur les 12 objectifs de la campagne V03–V10 seuls : 725 / 12 ≈ **60** (contre 51).
 
 ## Pourquoi ni 85 ni 99
 
