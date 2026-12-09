@@ -31,6 +31,12 @@ export interface AdminJobList {
   tenant: string;
 }
 
+export interface AnalysisCheck {
+  detail: string;
+  name: string;
+  ok: boolean;
+}
+
 export interface AuditEntry {
   action: string;
   actor: string;
@@ -100,7 +106,25 @@ export interface DeleteResult {
   document_id: string;
 }
 
+export interface DocumentAnalysis {
+  checks?: AnalysisCheck[];
+  extraction: OcrResult;
+  fields?: ExtractedField[];
+  kind: string;
+  kind_confidence: number;
+  review_reasons?: string[];
+  signals?: string[];
+}
+
 export type EngineState = "up" | "down" | "unknown";
+
+export interface ExtractedField {
+  confidence: number;
+  evidence: string;
+  name: string;
+  page: number;
+  value: string;
+}
 
 export interface IngestResult {
   chunks: number;
