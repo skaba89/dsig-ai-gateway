@@ -35,6 +35,17 @@ def test_cgroup_budget_uses_available_bytes_at_each_level(tmp_path):
     assert probe() is None
 
 
+def test_kernel_cgroup_root_has_no_memory_max(tmp_path):
+    root = tmp_path / "cgroups"
+    scope = root / "ollama"
+    memory(scope, 2048, 1024)
+    (root / "cgroup.controllers").write_text("cpu memory", encoding="ascii")
+    probe = EngineMemoryProbe(root, Path("ollama"))
+    assert probe() == EngineMemory(2048, 1024)
+    (root / "cgroup.type").write_text("domain", encoding="ascii")
+    assert probe() is None
+
+
 def test_resource_settings_keep_reserve_and_match_authenticated_application(monkeypatch):
     monkeypatch.setenv("INFERENCE_APP_PRIORITIES", '{"kora-finance/kora-backend":7}')
     assert Settings.from_env().inference_app_priorities == {"kora-finance/kora-backend": 7}
@@ -103,7 +114,8 @@ def test_chat_refuses_and_recovers_with_engine_budget_and_current_residency(sett
         return fake_ollama.handler(request)
 
     app = create_app(configured, httpx.MockTransport(handle))
-    app.state.headroom = lambda: 7000
+    headroom = 7000
+    app.state.headroom = lambda: headroom
     with TestClient(app) as client:
         def chat():
             return client.post("/v1/chat", json={"prompt": "Bonjour"}, headers=bearer(V2_KEY))
@@ -115,6 +127,9 @@ def test_chat_refuses_and_recovers_with_engine_budget_and_current_residency(sett
         memory(scope, 2048, 1800)
         running[:] = [{"name": "qwen3:0.6b"}]
         assert chat().status_code == 200
+        headroom = 3071
+        assert "insufficient_memory" in chat().json()["error"]["message"]
+        headroom = 7000
         running.clear()
         assert "insufficient_engine_memory" in chat().json()["error"]["message"]
         (scope / "memory.max").unlink()

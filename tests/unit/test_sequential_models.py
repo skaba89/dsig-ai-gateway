@@ -6,13 +6,15 @@ qualité d'un modèle. La génération réelle est mesurée par ``tests/rag_eval
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import uuid
 from dataclasses import replace
+from threading import Event
 
 import httpx
 import pytest
-from conftest import READONLY_KEY, bearer
+from conftest import READONLY_KEY, V2_KEY, bearer
 from fastapi.testclient import TestClient
 from gateway import rag
 from gateway.main import create_app
@@ -112,6 +114,23 @@ def test_release_is_bounded_and_reports_failure_without_raising():
     assert engine.calls.count("/api/generate") == 1
 
 
+def test_release_spends_one_budget_across_observation_and_unload():
+    engine = Engine()
+    clock = FakeClock()
+    timeouts = []
+
+    def handle(request):
+        timeouts.append(request.extensions["timeout"]["read"])
+        clock.sleep(0.6)
+        return engine.handler(request)
+
+    embedder = OllamaEmbedder("http://ollama", "bge-m3", 4, transport=httpx.MockTransport(handle),
+                              clock=clock, sleep=clock.sleep)
+    assert embedder.release(timeout_s=1) is False
+    assert timeouts == pytest.approx([1.0, 0.4])
+    assert engine.calls == ["/api/ps", "/api/generate"]
+
+
 def test_release_reports_failure_when_engine_unreachable():
     def down(request):
         raise httpx.ConnectError("down")
@@ -123,8 +142,9 @@ def test_release_reports_failure_when_engine_unreachable():
 
 @pytest.fixture
 def rag_app(settings, monkeypatch):
-    def build(engine: Engine, *, sequential: bool, allowed=("qwen3:1.7b",)):
-        s = replace(settings, model="qwen3:1.7b", allowed_models=allowed, sequential_models=sequential)
+    def build(engine: Engine, *, sequential: bool, allowed=("qwen3:1.7b",), max_waiters=4):
+        s = replace(settings, model="qwen3:1.7b", allowed_models=allowed, sequential_models=sequential,
+                    max_waiters=max_waiters)
         app = create_app(s, ollama_transport=httpx.MockTransport(engine.handler))
         assert app.state.settings.host_reserve_mib >= RESERVE
         app.state.headroom = engine.headroom
@@ -151,6 +171,80 @@ def test_sequential_profile_releases_embedding_before_generation_and_answers(rag
     assert r.json()["model"] == "qwen3:1.7b" and r.json()["citations"]
     unload, chat = engine.calls.index("/api/generate"), engine.calls.index("/api/chat")
     assert unload < chat  # déchargement de l'embedding AVANT la génération
+
+
+@pytest.mark.asyncio
+async def test_active_chat_blocks_both_embedding_paths_before_they_call_ollama(rag_app, monkeypatch):
+    engine = Engine()
+    engine.resident.clear()
+    app = rag_app(engine, sequential=True, max_waiters=0)
+    keys_file = app.state.settings.keys_file
+    keys = json.loads(keys_file.read_text())
+    keys["credentials"][0]["scopes"].append("rag:write")
+    keys_file.write_text(json.dumps(keys))
+    monkeypatch.setattr("gateway.routers.rag.extract_isolated", lambda *args: object())
+
+    def embed(*args, **kwargs):
+        app.state.embedder.embed(["document"])
+        pytest.fail("L'embedding ne doit pas démarrer pendant le chat")
+
+    monkeypatch.setattr(rag, "search", embed)
+    monkeypatch.setattr(rag, "ingest", embed)
+    started, resume = asyncio.Event(), asyncio.Event()
+    async with app.router.lifespan_context(app), httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        original = app.state.router.complete
+
+        async def hold_chat(*args, **kwargs):
+            started.set()
+            await resume.wait()
+            return await original(*args, **kwargs)
+
+        monkeypatch.setattr(app.state.router, "complete", hold_chat)
+        chat = asyncio.create_task(client.post("/v1/chat", json={"prompt": "Bonjour"}, headers=bearer(V2_KEY)))
+        try:
+            await asyncio.wait_for(started.wait(), 3)
+            query = await client.post("/v1/rag/query", json={"question": "Quel est le délai ?"},
+                                      headers=bearer(READONLY_KEY))
+            ingest = await client.post("/v1/rag/documents", files={"file": ("d.txt", b"texte")},
+                                       headers=bearer(V2_KEY))
+            assert query.status_code == ingest.status_code == 429
+            assert "/api/embed" not in engine.calls
+        finally:
+            resume.set()
+            result = await chat
+        assert result.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_rag_slot_is_held_from_embedding_before_generation(rag_app, monkeypatch):
+    engine = Engine()
+    app = rag_app(engine, sequential=True, max_waiters=0)
+    original = rag.search
+    embedding_started, resume = Event(), Event()
+
+    def hold_search(*args, **kwargs):
+        app.state.embedder.embed(["texte"])
+        embedding_started.set()
+        assert resume.wait(3)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(rag, "search", hold_search)
+    async with app.router.lifespan_context(app), httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        query = asyncio.create_task(client.post("/v1/rag/query", json={"question": "Quel est le délai ?"},
+                                               headers=bearer(READONLY_KEY)))
+        try:
+            assert await asyncio.to_thread(embedding_started.wait, 2)
+            chat = await client.post("/v1/chat", json={"prompt": "Bonjour"}, headers=bearer(V2_KEY))
+            assert chat.status_code == 429
+            assert engine.chat_models == []
+        finally:
+            resume.set()
+            result = await query
+        assert result.status_code == 200
 
 
 def test_without_sequential_profile_resident_embedding_yields_controlled_503(rag_app):

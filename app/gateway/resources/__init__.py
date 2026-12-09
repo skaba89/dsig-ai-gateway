@@ -33,7 +33,15 @@ class EngineMemoryProbe:
             limits: list[int] = []
             available: list[int] = []
             for scope in (group, *group.parents):
-                maximum = (scope / "memory.max").read_text(encoding="ascii").strip()
+                try:
+                    maximum = (scope / "memory.max").read_text(encoding="ascii").strip()
+                except FileNotFoundError:
+                    # The true cgroup v2 root has controllers but no per-group memory ceiling.
+                    if (scope == root and (scope / "cgroup.controllers").is_file()
+                            and not (scope / "cgroup.type").exists()
+                            and not (scope / "memory.current").exists()):
+                        break
+                    raise
                 if maximum != "max":
                     limit = int(maximum)
                     used = int((scope / "memory.current").read_text(encoding="ascii"))
