@@ -125,6 +125,7 @@ _AMOUNT_RE = re.compile(
     rf"(?<![\w.,/\u2212-])(?<!\d[ .,'])(?P<sign>[-\u2212] ?)?"
     rf"(\d{{1,3}}(?:{_SEP}\d{{3}})+|\d+)(?:[.,](\d{{1,2}}))?(?![\d/%-])(?!\s*%)"
 )
+_ASIDE = re.compile(r"\([^()]*[A-Za-z][^()]*\)")
 # « 1,500 » : millier anglo-saxon ou 1,5 a la francaise ? Lu 1500, mais signale.
 _AMBIGUOUS_RE = re.compile(r"^\d{1,3},\d{3}$")
 # Fin utile d'une ligne etiquetee : on coupe aux parentheses explicatives
@@ -249,6 +250,8 @@ def _labeled_amount(name: str, lines: list[_Line]) -> tuple[ExtractedField | Non
             tail = _after(rx, line)
             if tail is None:
                 continue
+            # « (2 articles) », « (voir annexe 3) » : apartes retires avant lecture.
+            tail = _ASIDE.sub(" ", tail)
             stop = _TAIL_STOP.search(tail.lower())
             found = _amounts(tail[:stop.start()] if stop else tail)
             if found:

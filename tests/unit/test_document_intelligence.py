@@ -49,6 +49,8 @@ def test_un_montant_ne_commence_pas_au_milieu_d_un_groupe_de_milliers():
     "Total TTC 118 000 GNF   page 1 sur 2",
     "Total TTC 118 000 GNF (dont TVA 18 000)",
     "Total TTC : 118 000 GNF - Réf. client 4521",
+    "Total TTC (2 articles) 118 000 GNF",
+    "Total TTC (voir annexe 3) : 118 000 GNF",
 ])
 def test_le_montant_retenu_est_celui_qui_suit_l_etiquette(line):
     a = intel.analyze(result(f"FACTURE N° F-1\nDate : 01/12/2026\n{line}"))
