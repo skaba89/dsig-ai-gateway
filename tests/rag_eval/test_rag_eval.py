@@ -1,0 +1,178 @@
+"""Évaluation RAG mesurée : vrai BGE-M3 (Ollama), vrai pgvector, vrai code de la passerelle.
+
+Exécutée par .github/workflows/rag-eval.yml (jamais par les tests unitaires).
+Corpus SYNTHÉTIQUE annoté (tests/rag_eval/corpus.json) : la mesure porte sur la
+chaîne et le modèle d'embedding, pas sur la pertinence métier avec des documents
+clients. Seuils déclarés AVANT la première mesure ; ne pas les abaisser pour obtenir un vert.
+"""
+from __future__ import annotations
+
+import json
+import os
+import statistics
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from gateway import rag
+from gateway.auth import digest
+from gateway.config import Settings
+from gateway.contracts import OcrPage, OcrResult
+from gateway.db import tenant_tx
+from gateway.main import create_app
+from gateway.rag.embed import HashingEmbedder, OllamaEmbedder
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
+
+OLLAMA = os.getenv("RAG_EVAL_OLLAMA_URL")
+OWNER_URL = os.getenv("TEST_OWNER_DATABASE_URL")
+CHAT_MODEL = os.getenv("RAG_EVAL_CHAT_MODEL")
+if not (OLLAMA and OWNER_URL):
+    pytest.skip("RAG_EVAL_OLLAMA_URL / TEST_OWNER_DATABASE_URL absents", allow_module_level=True)
+
+ROOT = Path(__file__).resolve().parents[2]
+CORPUS = json.loads((ROOT / "tests/rag_eval/corpus.json").read_text("utf-8"))
+OUT = Path(os.getenv("RAG_EVAL_OUT", str(ROOT / "state" / "rag-eval.json")))
+KEY = "rag-eval-" + "e" * 40
+# Seuils déclarés avant mesure (docs/RAG-EVAL.md).
+MIN_RECALL_AT_3 = 0.85
+MIN_MRR_AT_5 = 0.75
+MIN_ANSWERS_OK = 5      # sur 6
+MIN_REFUSALS = 3        # sur 4 questions hors corpus
+RESULTS: dict = {"corpus": {"documents": len(CORPUS["documents"]), "queries": len(CORPUS["queries"]),
+                            "nature": "synthétique annoté"}}
+
+
+def _save():
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(json.dumps(RESULTS, ensure_ascii=False, indent=1), "utf-8")
+
+
+@pytest.fixture(scope="module")
+def engines():
+    env = {**os.environ, "MIGRATION_DATABASE_URL": OWNER_URL}
+    app_dir = ROOT / "app"
+    for step in (("downgrade", "base"), ("upgrade", "head")):
+        subprocess.run([sys.executable, "-m", "alembic", "-c", str(app_dir / "alembic.ini"), *step],  # noqa: S603
+                       check=True, env=env, cwd=app_dir)
+    owner = create_engine(OWNER_URL)
+    with owner.begin() as c:
+        c.execute(text("ALTER ROLE dsig_app LOGIN PASSWORD 'test-app-pw'"))
+        for slug in ("eval-bge", "eval-hash"):
+            c.execute(text("INSERT INTO tenants (slug, name) VALUES (:s, :s)"), {"s": slug})
+    app_url = make_url(OWNER_URL).set(username="dsig_app", password="test-app-pw")
+    app_engine = create_engine(app_url)
+    yield app_engine, app_url
+    app_engine.dispose()
+    owner.dispose()
+
+
+def _ingest(engine, tenant, embedder):
+    tid = rag.tenant_uuid(engine, tenant)
+    ids = {}
+    started = time.monotonic()
+    for key, body in CORPUS["documents"].items():
+        res = OcrResult(mime_type="text/plain", pages=[OcrPage(number=1, text=body, method="text_layer")])
+        doc_id, _, _ = rag.ingest(engine, tid, embedder, res, filename=f"{key}.txt", data=body.encode(),
+                                  collection="eval")
+        ids[doc_id] = key
+    return tid, ids, time.monotonic() - started
+
+
+def _measure(engine, tid, ids, embedder):
+    r1 = r3 = 0
+    rr, lat, top_rel, scores_out = [], [], [], []
+    misses = []
+    for item in CORPUS["queries"]:
+        t = time.monotonic()
+        hits = rag.search(engine, tid, embedder, item["q"], collection="eval", top_k=10, min_score=-1.0)
+        lat.append(time.monotonic() - t)
+        ranked = list(dict.fromkeys(ids[h.document_id] for h in hits))[:5]
+        rel = set(item["relevant"])
+        r1 += bool(rel & set(ranked[:1]))
+        r3 += bool(rel & set(ranked[:3]))
+        rank = next((i + 1 for i, d in enumerate(ranked) if d in rel), None)
+        rr.append(1 / rank if rank else 0.0)
+        if rank != 1:
+            misses.append({"q": item["q"], "attendu": sorted(rel), "obtenu": ranked[:3]})
+        if hits:
+            top_rel.append(hits[0].score)
+    for q in CORPUS["out_of_corpus"]:
+        hits = rag.search(engine, tid, embedder, q, collection="eval", top_k=1, min_score=-1.0)
+        scores_out.append(hits[0].score if hits else 0.0)
+    n = len(CORPUS["queries"])
+    return {"model": embedder.model, "recall_at_1": round(r1 / n, 3), "recall_at_3": round(r3 / n, 3),
+            "mrr_at_5": round(sum(rr) / n, 3), "query_latency_median_s": round(statistics.median(lat), 3),
+            "top1_score_in_corpus": {"min": round(min(top_rel), 3), "median": round(statistics.median(top_rel), 3)},
+            "top1_score_out_of_corpus": {"max": round(max(scores_out), 3),
+                                         "median": round(statistics.median(scores_out), 3)},
+            "misses": misses}
+
+
+def test_retrieval_bge_m3_against_lexical_baseline(engines):
+    engine, _ = engines
+    bge = OllamaEmbedder(OLLAMA, "bge-m3", 1024)
+    tid, ids, ingest_s = _ingest(engine, "eval-bge", bge)
+    real = _measure(engine, tid, ids, bge)
+    real["ingest_seconds"] = round(ingest_s, 1)
+    htid, hids, _ = _ingest(engine, "eval-hash", HashingEmbedder())
+    base = _measure(engine, htid, hids, HashingEmbedder())
+    RESULTS["retrieval"] = {"bge-m3": real, "baseline_lexical": base,
+                            "thresholds": {"recall_at_3": MIN_RECALL_AT_3, "mrr_at_5": MIN_MRR_AT_5}}
+    _save()
+    print(json.dumps(RESULTS["retrieval"], ensure_ascii=False, indent=1))
+    assert real["recall_at_3"] >= MIN_RECALL_AT_3
+    assert real["mrr_at_5"] >= MIN_MRR_AT_5
+    assert real["recall_at_3"] >= base["recall_at_3"]
+
+
+@pytest.mark.skipif(not CHAT_MODEL, reason="RAG_EVAL_CHAT_MODEL absent")
+def test_answers_cite_sources_and_refuse_out_of_corpus(engines, tmp_path):
+    _, app_url = engines
+    keys = tmp_path / "keys.json"
+    keys.write_text(json.dumps({"version": 2, "credentials": [
+        {"id": "eval", "tenant": "eval-bge", "app": "eval", "scopes": ["rag:read"], "sha256": digest(KEY)}]}))
+    settings = Settings(ollama_url=OLLAMA, model=CHAT_MODEL, allowed_models=(CHAT_MODEL,), keys_file=keys,
+                        min_interval_s=0, request_timeout_s=600, database_url=app_url.render_as_string(False),
+                        embed_model="bge-m3", embed_dimensions=1024)
+    app = create_app(settings)
+    h = {"Authorization": f"Bearer {KEY}"}
+    with TestClient(app) as c:
+        docs = _doc_ids(app.state.db)
+        answers = []
+        for item in CORPUS["answers"]:
+            t = time.monotonic()
+            r = c.post("/v1/rag/query", json={"question": item["q"], "collection": "eval"}, headers=h)
+            assert r.status_code == 200, r.text
+            body = r.json()
+            cited = {docs.get(x["document_id"]) for x in body["citations"]}
+            ok = any(e in body["answer"] for e in item["expect_any"]) and item["doc"] in cited
+            answers.append({"q": item["q"], "ok": ok, "seconds": round(time.monotonic() - t, 1),
+                            "answer": body["answer"][:300], "cited": sorted(x for x in cited if x)})
+        refusals = []
+        for q in CORPUS["out_of_corpus"]:
+            r = c.post("/v1/rag/query", json={"question": q, "collection": "eval"}, headers=h)
+            assert r.status_code == 200, r.text
+            body = r.json()
+            refusals.append({"q": q, "refused": body["insufficient_information"], "answer": body["answer"][:200],
+                             "model_called": body["model"] is not None})
+    RESULTS["generation"] = {
+        "model": CHAT_MODEL, "answers_ok": sum(a["ok"] for a in answers), "answers_total": len(answers),
+        "refusals": sum(r["refused"] for r in refusals), "out_of_corpus_total": len(refusals),
+        "answer_latency_median_s": statistics.median([a["seconds"] for a in answers]),
+        "thresholds": {"answers_ok": MIN_ANSWERS_OK, "refusals": MIN_REFUSALS},
+        "detail": {"answers": answers, "out_of_corpus": refusals}}
+    _save()
+    print(json.dumps(RESULTS["generation"], ensure_ascii=False, indent=1))
+    assert RESULTS["generation"]["answers_ok"] >= MIN_ANSWERS_OK
+    assert RESULTS["generation"]["refusals"] >= MIN_REFUSALS
+
+
+def _doc_ids(engine):
+    tid = rag.tenant_uuid(engine, "eval-bge")
+    with tenant_tx(engine, tid) as conn:
+        return {str(r.id): r.filename.removesuffix(".txt")
+                for r in conn.execute(text("SELECT id, filename FROM documents WHERE tenant_id = :t"), {"t": tid})}
