@@ -3,8 +3,10 @@
 Le module TypeScript `@dsig/ai-gateway/dist/src/offline.js` fournit
 `OfflineJobs` sous Node.js 20. Une application choisit explicitement les types
 de travaux qu’elle accepte en différé. Réserver un répertoire privé par
-couple tenant/application et confier ce répertoire à un seul processus
-écrivain. Fournir une clé AES de 32 octets depuis le coffre du service.
+couple tenant/application et confier les écritures à un seul runtime Node.
+Les instances de la file qui partagent le même répertoire dans ce runtime
+utilisent une séquence d’écriture commune. Fournir une clé AES de 32 octets
+depuis le coffre du service.
 Les permissions de ce dossier et ses sauvegardes suivent celles du backend.
 
 ```ts
@@ -29,7 +31,8 @@ Le serveur continue à prendre des demandes locales pendant la coupure.
 Une boucle de synchronisation appelle `replayNext` pour une entrée à la fois
 après rétablissement du réseau, et applique ses délais réseau avec le SDK.
 Une lecture locale momentanément en échec ou une erreur transitoire Gateway
-laisse l’entrée à traiter. Le chargeur renvoie `null` lorsqu’une version est
+laisse l’entrée à traiter. Le temps restant est transmis à `submitJob` pour
+borner les retries HTTP du SDK. Le chargeur renvoie `null` lorsqu’une version est
 définitivement absente. La commande expire au plus tard dans la fenêtre
 d’idempotence d’un jour des jobs. Utiliser des identifiants d’opération uniques.
 
