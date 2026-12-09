@@ -1,0 +1,62 @@
+# Alertes V17. Seuils alignés sur docs/DEPLOY-OVH.md (réserve mémoire) ; ils
+# sont à ajuster après mesure sur le VPS, jamais abaissés pour masquer un problème.
+groups:
+  - name: dsig-host
+    rules:
+      - alert: MemoireDisponibleBasse
+        # Réserve hôte = max(1 Gio, 10 % RAM) : en dessous, les SaaS DSIG sont menacés.
+        expr: node_memory_MemAvailable_bytes < clamp_min(node_memory_MemTotal_bytes * 0.10, 1073741824)
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: "MemAvailable sous la réserve hôte ({{ $value | humanize1024 }}o)"}
+      - alert: PressionMemoire
+        expr: rate(node_pressure_memory_stalled_seconds_total[5m]) > 0.10
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Pression mémoire PSI full > 10 % depuis 5 min"}
+      - alert: CPUSature
+        expr: 1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) > 0.90
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "CPU > 90 % depuis 10 min"}
+      - alert: DisqueBas
+        expr: node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{mountpoint="/",fstype!~"tmpfs|overlay"} < 0.15
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "Disque / : moins de 15 % libre"}
+  - name: dsig-gateway
+    rules:
+      - alert: GatewayInjoignable
+        expr: up{job="dsig-gateway"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: "La passerelle ne répond plus à Prometheus"}
+      - alert: Erreurs5xx
+        expr: sum(rate(dsig_http_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(dsig_http_requests_total[5m])), 1e-9) > 0.05
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "Plus de 5 % de réponses 5xx"}
+      - alert: LatenceInferenceElevee
+        expr: histogram_quantile(0.95, sum by (le) (rate(dsig_inference_seconds_bucket[15m]))) > 60
+        for: 15m
+        labels: {severity: warning}
+        annotations: {summary: "p95 d'inférence > 60 s"}
+      - alert: DisjoncteurModeleOuvert
+        expr: max(dsig_model_breaker_open) == 1
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Un modèle est disjoncté depuis 5 min"}
+      - alert: FileEnRetard
+        expr: sum(dsig_queue_depth{state=~"ready:.*"}) > 100
+        for: 15m
+        labels: {severity: warning}
+        annotations: {summary: "Plus de 100 travaux en attente depuis 15 min"}
+      - alert: TravauxEnLettreMorte
+        expr: dsig_queue_depth{state="dead"} > 0
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Des travaux sont en file de lettres mortes"}
+      - alert: RefusDeQuotaFrequents
+        expr: sum by (tenant) (increase(dsig_quota_rejections_total[1h])) > 50
+        labels: {severity: info}
+        annotations: {summary: "Tenant {{ $labels.tenant }} : plus de 50 refus de quota en 1 h"}

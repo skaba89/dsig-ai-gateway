@@ -96,6 +96,19 @@ jobs:
       - name: aucune image flottante
         run: |
           ! docker compose -f compose.yaml -f compose.enterprise.yaml config --images | grep -E ':latest$|^[^:]+$'
+      - name: observabilite (V17) - compose, regles, tests d'alertes, Alertmanager
+        run: |
+          mkdir -p state && : > secrets/prometheus_token && : > secrets/telegram_bot_token
+          sed 's/${TELEGRAM_CHAT_ID}/-1/' deploy/observability/alertmanager.yml.tmpl > state/alertmanager.yml
+          docker compose -f compose.yaml -f compose.observability.yaml config -q
+          ! docker compose -f compose.yaml -f compose.observability.yaml config --images | grep -E ':latest$|^[^:]+$'
+          P="docker run --rm -v $PWD/deploy/observability:/w -w /w --entrypoint promtool prom/prometheus:v3.16.0"
+          $P check rules alerts.yml
+          $P test rules alerts.test.yml
+          docker run --rm -v "$PWD/deploy/observability:/etc/prometheus" -v "$PWD/secrets/prometheus_token:/run/dsig/prometheus_token:ro" \
+            --entrypoint promtool prom/prometheus:v3.16.0 check config /etc/prometheus/prometheus.yml
+          docker run --rm -v "$PWD/state/alertmanager.yml:/a.yml:ro" -v "$PWD/secrets/telegram_bot_token:/run/dsig/telegram_bot_token:ro" \
+            --entrypoint amtool prom/alertmanager:v0.35.1 check-config /a.yml
       - name: build image passerelle
         run: docker build -t dsig-ai-gateway:ci app
       - name: scan image (Trivy, HIGH/CRITICAL corrigeables)

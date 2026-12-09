@@ -1,0 +1,70 @@
+# Overlay Observabilité (V17), DÉSACTIVÉ par défaut. Activation :
+#   bash scripts/32-observability.sh up
+# Coût mémoire : ~384 Mio de limites en plus (à ajouter au budget de
+# docs/DEPLOY-OVH.md avant activation sur le VPS). Rien n'est publié hors de
+# 127.0.0.1 ; aucun service tiers ; licences Apache-2.0.
+services:
+  observability-init:
+    # Donne aux volumes de données l'UID non privilégié de l'exploitation.
+    image: ${PROMETHEUS_IMAGE:-prom/prometheus:v3.16.0}
+    user: "0:0"
+    entrypoint: ["sh", "-c", "chown -R ${DSIG_UID:-1000}:${DSIG_GID:-1000} /prometheus /alertmanager"]
+    volumes: [promdata:/prometheus, amdata:/alertmanager]
+    network_mode: none
+    cap_drop: [ALL]
+    cap_add: [CHOWN]
+    restart: "no"
+  prometheus:
+    image: ${PROMETHEUS_IMAGE:-prom/prometheus:v3.16.0}
+    user: "${DSIG_UID:-1000}:${DSIG_GID:-1000}"
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus",
+              "--storage.tsdb.retention.time=15d", "--storage.tsdb.retention.size=1GB",
+              "--web.listen-address=:9090"]
+    volumes:
+      - ./deploy/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ./secrets/prometheus_token:/run/dsig/prometheus_token:ro
+      - promdata:/prometheus
+    ports: ["127.0.0.1:${PROMETHEUS_PORT:-19090}:9090"]
+    networks: [private, ingress]
+    mem_limit: 256m
+    cpus: 0.5
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      observability-init: {condition: service_completed_successfully}
+    restart: unless-stopped
+  alertmanager:
+    image: ${ALERTMANAGER_IMAGE:-prom/alertmanager:v0.35.1}
+    user: "${DSIG_UID:-1000}:${DSIG_GID:-1000}"
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--storage.path=/alertmanager"]
+    volumes:
+      - ./state/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./secrets/telegram_bot_token:/run/dsig/telegram_bot_token:ro
+      - amdata:/alertmanager
+    # Sortie Internet nécessaire pour api.telegram.org uniquement.
+    networks: [private, download]
+    mem_limit: 64m
+    cpus: 0.2
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      observability-init: {condition: service_completed_successfully}
+    restart: unless-stopped
+  node-exporter:
+    image: ${NODE_EXPORTER_IMAGE:-prom/node-exporter:v1.13.1}
+    command: ["--path.rootfs=/host", "--collector.pressure"]
+    volumes: ["/:/host:ro,rslave"]
+    pid: host
+    networks: [private]
+    mem_limit: 64m
+    cpus: 0.2
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+volumes:
+  promdata: {}
+  amdata: {}
