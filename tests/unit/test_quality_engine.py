@@ -548,3 +548,11 @@ def test_policy_fingerprint_and_digest_are_stable_across_processes():
                            env={**os.environ, "PYTHONHASHSEED": seed, "PYTHONPATH": app_dir}).stdout
             for seed in ("1", "2", "3", "4")}
     assert len(outs) == 1, outs
+
+
+def test_digest_accepts_same_candidate_with_and_without_page():
+    """Relecture V11-V20 de 7c5c640 : tri de listes mêlant page None et page entière."""
+    cands = invoice() + [Candidate("numero", "FAC-2026-118", 90, "rule", None, ""),
+                         Candidate("numero", "FAC-2026-118", 90, "rule", 2, "")]
+    a = ev(KORA, cands, today=TODAY)
+    assert a.digest == ev(KORA, list(reversed(cands)), today=TODAY).digest and "numero" in a.values
