@@ -82,14 +82,15 @@ def _ingest(engine, tenant, embedder):
     return tid, ids, time.monotonic() - started
 
 
-def _measure(engine, tid, ids, embedder, mode="vector"):
+def _measure(engine, tid, ids, embedder, mode="vector", hybrid=rag.DEFAULT_HYBRID, queries=None):
     r1 = r3 = 0
     rr, lat, top_rel, scores_out = [], [], [], []
     misses = []
-    for item in CORPUS["queries"]:
+    queries = CORPUS["queries"] if queries is None else queries
+    for item in queries:
         t = time.monotonic()
         hits = rag.search(engine, tid, embedder, item["q"], collection="eval", top_k=10, min_score=-1.0,
-                          mode=mode)
+                          mode=mode, hybrid=hybrid)
         lat.append(time.monotonic() - t)
         ranked = list(dict.fromkeys(ids[h.document_id] for h in hits))[:5]
         rel = set(item["relevant"])
@@ -104,7 +105,7 @@ def _measure(engine, tid, ids, embedder, mode="vector"):
     for q in CORPUS["out_of_corpus"]:
         hits = rag.search(engine, tid, embedder, q, collection="eval", top_k=1, min_score=-1.0)
         scores_out.append(hits[0].score if hits else 0.0)
-    n = len(CORPUS["queries"])
+    n = len(queries)
     return {"model": embedder.model, "mode": mode, "recall_at_1": round(r1 / n, 3), "recall_at_3": round(r3 / n, 3),
             "mrr_at_5": round(sum(rr) / n, 3), "query_latency_median_s": round(statistics.median(lat), 3),
             "top1_score_in_corpus": {"min": round(min(top_rel), 3), "median": round(statistics.median(top_rel), 3)},
@@ -131,6 +132,53 @@ def test_retrieval_bge_m3_against_lexical_baseline(engines):
     assert real["recall_at_3"] >= MIN_RECALL_AT_3
     assert real["mrr_at_5"] >= MIN_MRR_AT_5
     assert real["recall_at_3"] >= base["recall_at_3"]
+
+
+# P1-A : corpus de calibration et de validation DISTINCTS (partition fixe, rang pair /
+# impair). Les réglages sont choisis sur la calibration seulement ; la validation dit
+# s'ils généralisent. 18 questions par moitié : écarts de moins de 1/18 non significatifs.
+HYBRID_GRID = {
+    "publie (poids 1/1, k=60, collection)": rag.DEFAULT_HYBRID,
+    "lexical 0,5": rag.HybridConfig(lexical_weight=0.5),
+    "lexical 0,25": rag.HybridConfig(lexical_weight=0.25),
+    "reclassement candidats": rag.HybridConfig(lexical_scope="candidates"),
+    "reclassement candidats, lexical 0,5": rag.HybridConfig(lexical_scope="candidates", lexical_weight=0.5),
+    "reclassement candidats, lexical 0,25, k=20": rag.HybridConfig(lexical_scope="candidates",
+                                                                   lexical_weight=0.25, rrf_k=20),
+}
+
+
+def _key(m):
+    return (m["mrr_at_5"], m["recall_at_1"], m["recall_at_3"])
+
+
+def test_hybrid_calibration_then_validation(engines):
+    engine, _ = engines
+    bge = OllamaEmbedder(OLLAMA, "bge-m3", 1024)
+    tid = rag.tenant_uuid(engine, "eval-bge")
+    ids = _doc_ids(engine)
+    if not ids:  # corpus non encore ingéré par le test de récupération
+        tid, ids, _ = _ingest(engine, "eval-bge", bge)
+    calib, valid = CORPUS["queries"][0::2], CORPUS["queries"][1::2]
+    strip = lambda m: {k: m[k] for k in ("recall_at_1", "recall_at_3", "mrr_at_5")}  # noqa: E731
+    vec_calib = strip(_measure(engine, tid, ids, bge, queries=calib))
+    vec_valid = strip(_measure(engine, tid, ids, bge, queries=valid))
+    grid = {name: strip(_measure(engine, tid, ids, bge, mode="hybrid", hybrid=cfg, queries=calib))
+            for name, cfg in HYBRID_GRID.items()}
+    best = max(grid, key=lambda n: _key(grid[n]))
+    best_valid = strip(_measure(engine, tid, ids, bge, mode="hybrid", hybrid=HYBRID_GRID[best], queries=valid))
+    no_regression = all(best_valid[k] >= vec_valid[k] for k in vec_valid)
+    RESULTS["hybrid_calibration"] = {
+        "split": "questions de rang pair = calibration (18), impair = validation (18)",
+        "vector_calibration": vec_calib, "vector_validation": vec_valid, "grid_calibration": grid,
+        "best_on_calibration": best, "best_validation": best_valid,
+        "promote_as_default": False,
+        "verdict": "aucune régression face au vectoriel sur la validation" if no_regression
+                   else "régression face au vectoriel sur la validation : le vectoriel reste le défaut"}
+    _save()
+    print(json.dumps(RESULTS["hybrid_calibration"], ensure_ascii=False, indent=1))
+    # Mesure publiée, pas un seuil : le mode par défaut reste vectoriel quoi qu'il arrive ici.
+    assert set(grid) == set(HYBRID_GRID)
 
 
 @pytest.mark.skipif(not CHAT_MODEL, reason="RAG_EVAL_CHAT_MODEL absent")
