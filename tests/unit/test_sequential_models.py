@@ -194,3 +194,16 @@ def test_explicitly_allowed_lighter_fallback_is_used_when_memory_is_short(rag_ap
     assert r.status_code == 200, r.text
     assert r.json()["model"] == "qwen3:0.6b"
     assert engine.chat_models == ["qwen3:0.6b"]
+
+
+# --- P1-A : réglages hybrides (le défaut publié reste identique) ----------------------
+
+def test_hybrid_default_reproduces_published_fusion_and_bounds_are_enforced():
+    d = rag.DEFAULT_HYBRID
+    assert (d.vector_weight, d.lexical_weight, d.rrf_k, d.lexical_scope, d.min_candidates) == (1.0, 1.0, 60, "collection", 20)
+    for bad in ({"lexical_scope": "web"}, {"lexical_weight": 2}, {"rrf_k": 0}, {"vector_weight": -1}):
+        with pytest.raises(ValueError):
+            rag.HybridConfig(**bad)
+    sql = str(rag._HYBRID_SQL[(1024, "candidates")])
+    assert "c.id IN (SELECT id FROM cand)" in sql and ":wl" in sql
+    assert "c.id IN (SELECT id FROM cand) " not in str(rag._HYBRID_SQL[(1024, "collection")]).split("l AS")[1].split("SELECT c.document_id")[0]
