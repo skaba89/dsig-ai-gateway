@@ -62,10 +62,15 @@ renvoie l'extraction complète (`extraction`, tableaux compris) et une
   sa ligne source et une confiance **de règle** (90 / 70 / 50). Les montants ne
   sont proposés que pour les types commerciaux (facture, devis, bon de commande,
   contrat).
+- Règle des montants : le **premier** montant après l'étiquette, dans la partie
+  utile de la ligne (coupée à « (dont… », « page », « réf. », une autre étiquette).
+  Signe `-` ou parenthèses comptables conservés (avoirs, motif `montant_negatif`).
+  Plusieurs montants restants, ou une virgule suivie de trois chiffres (`1,500` :
+  millier ou 1,5 ?) : confiance 70 et motif `montant_ambigu:<champ>`.
 - `checks` : HT + TVA = TTC (à 1 unité près), taux de TVA plausible, échéance
   postérieure au document.
 - `review_reasons` : type non reconnu, champ obligatoire manquant, contrôle échoué,
-  confiance OCR < 60, champ à confiance réduite. Liste vide = rien à signaler.
+  montant ambigu ou négatif, confiance OCR < 60, champ à confiance réduite. Liste vide = rien à signaler.
 
 La passerelle propose, l'humain décide : aucune écriture, aucun enregistrement.
 Pour Kora, `invoice_review` (SDK, V26) reste le parcours de brouillon comptable ;

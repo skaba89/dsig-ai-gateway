@@ -32,9 +32,49 @@ def fields(analysis) -> dict[str, str]:
     ("1 475 000,00", ["1475000"]), ("12,50", ["12.50"]), ("1,234.56", ["1234.56"]),
     ("TVA 18 % 225 000", ["225000"]),  # le taux n'est pas un montant
     ("le 05/12/2026 pour 300 000", ["300000"]),  # la date n'est pas un montant
+    ("-100 000", ["-100000"]), ("(18 000)", ["-18000"]), ("\u2212 5 000", ["-5000"]),
+    ("N° 2026-0042", []),  # un numero n'est ni un montant ni un montant negatif
 ])
 def test_montants_normalises_en_chaine_decimale(text, expected):
-    assert [intel.format_amount(a) for a in intel._amounts(intel.fold(text))] == expected
+    assert [intel.format_amount(a) for a, _ in intel._amounts(intel.fold(text))] == expected
+
+
+def test_un_montant_ne_commence_pas_au_milieu_d_un_groupe_de_milliers():
+    assert [a for a, _ in intel._amounts("-100 000")] != [0]
+    assert [str(a) for a, _ in intel._amounts("118 000 et 2")] == ["118000", "2"]
+
+
+# Sondes de la revue de #54 : montant faux propose en confiance 90 sans relecture.
+@pytest.mark.parametrize("line", [
+    "Total TTC 118 000 GNF   page 1 sur 2",
+    "Total TTC 118 000 GNF (dont TVA 18 000)",
+    "Total TTC : 118 000 GNF - Réf. client 4521",
+])
+def test_le_montant_retenu_est_celui_qui_suit_l_etiquette(line):
+    a = intel.analyze(result(f"FACTURE N° F-1\nDate : 01/12/2026\n{line}"))
+    assert fields(a)["montant_ttc"] == "118000"
+
+
+def test_plusieurs_montants_apres_l_etiquette_ambigu_et_signale():
+    a = intel.analyze(result("FACTURE N° F-1\nDate : 01/12/2026\nNet à payer 118 000 GNF 95 000 GNF"))
+    ttc = next(f for f in a.fields if f.name == "montant_ttc")
+    assert ttc.value == "118000" and ttc.confidence == 70
+    assert "montant_ambigu:montant_ttc" in a.review_reasons
+
+
+def test_avoir_montants_negatifs_conserves_et_signales():
+    a = intel.analyze(result("FACTURE D'AVOIR N° AV-7\nDate : 01/12/2026\nTotal HT -100 000\n"
+                             "TVA -18 000\nTotal TTC -118 000 GNF"))
+    got = fields(a)
+    assert (got["montant_ht"], got["tva"], got["montant_ttc"]) == ("-100000", "-18000", "-118000")
+    assert {c.name: c.ok for c in a.checks}["totaux_coherents"] is True
+    assert "montant_negatif" in a.review_reasons
+
+
+def test_virgule_suivie_de_trois_chiffres_signalee():
+    a = intel.analyze(result("INVOICE / Facture No 9\nDate : 01/12/2026\nTotal TTC : 1,500 USD"))
+    assert fields(a)["montant_ttc"] == "1500"
+    assert "montant_ambigu:montant_ttc" in a.review_reasons
 
 
 def test_dates_numeriques_et_en_lettres_invalides_ecartees():

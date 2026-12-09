@@ -119,9 +119,18 @@ def classify(lines: list[_Line]) -> tuple[str, int, list[str]]:
 # --- valeurs -------------------------------------------------------------------
 
 _SEP = r"[ .,']"
+# Un montant ne commence jamais au milieu d'un groupe de milliers (« 100 000 » ne
+# donne pas « 000 ») ; signe « - » ou « − » accepte (avoirs).
 _AMOUNT_RE = re.compile(
-    rf"(?<![\w.,/-])(\d{{1,3}}(?:{_SEP}\d{{3}})+|\d+)(?:[.,](\d{{1,2}}))?(?![\d/%-])(?!\s*%)"
+    rf"(?<![\w.,/\u2212-])(?<!\d[ .,'])(?P<sign>[-\u2212] ?)?"
+    rf"(\d{{1,3}}(?:{_SEP}\d{{3}})+|\d+)(?:[.,](\d{{1,2}}))?(?![\d/%-])(?!\s*%)"
 )
+# « 1,500 » : millier anglo-saxon ou 1,5 a la francaise ? Lu 1500, mais signale.
+_AMBIGUOUS_RE = re.compile(r"^\d{1,3},\d{3}$")
+# Fin utile d'une ligne etiquetee : on coupe aux parentheses explicatives
+# (« (dont TVA ...) »), a la pagination, aux references et a une autre etiquette.
+_TAIL_STOP = re.compile(r"\((?=\s*[a-z])|\bpage\b|\bref\b|\breference\b|\bdont\b|\bn\s?[o°]\b"
+                        r"|\btva\b|\bht\b|\bttc\b|\btotal\b|\bnet a payer\b")
 _DATE_NUM_RE = re.compile(
     r"(?<!\d)(?:(\d{1,2})[/.-](\d{1,2})[/.-]((?:19|20)\d{2})|((?:19|20)\d{2})-(\d{1,2})-(\d{1,2}))(?!\d)"
 )
@@ -160,15 +169,21 @@ def _blank_dates(text: str) -> str:
     return text
 
 
-def _amounts(text: str) -> list[Decimal]:
-    out: list[Decimal] = []
-    for m in _AMOUNT_RE.finditer(_blank_dates(text)):
-        whole = re.sub(_SEP, "", m.group(1))
+def _amounts(text: str) -> list[tuple[Decimal, bool]]:
+    """Montants de la chaine, dans l'ordre : (valeur, ambigu). Negatif si signe
+    « - » ou entre parentheses comptables « (100 000) »."""
+    out: list[tuple[Decimal, bool]] = []
+    text = _blank_dates(text)
+    for m in _AMOUNT_RE.finditer(text):
+        whole, cents = m.group(2), m.group(3)
         try:
-            value = Decimal(whole) + (Decimal(m.group(2)) / (10 ** len(m.group(2))) if m.group(2) else 0)
+            value = Decimal(re.sub(_SEP, "", whole)) + (Decimal(cents) / (10 ** len(cents)) if cents else 0)
         except InvalidOperation:
             continue
-        out.append(value)
+        before, after = text[:m.start()].rstrip(), text[m.end():].lstrip()
+        if m.group("sign") or (before.endswith("(") and after.startswith(")")):
+            value = -value
+        out.append((value, cents is None and bool(_AMBIGUOUS_RE.match(whole))))
     return out
 
 
@@ -222,7 +237,10 @@ def _after(rx: re.Pattern[str], line: _Line) -> str | None:
     return None if m is None else line.norm[m.end():]
 
 
-def _labeled_amount(name: str, lines: list[_Line]) -> ExtractedField | None:
+def _labeled_amount(name: str, lines: list[_Line]) -> tuple[ExtractedField | None, bool]:
+    """Premier montant apres l'etiquette, dans la partie utile de la ligne.
+    Renvoie aussi « ambigu » : plusieurs montants restants ou notation douteuse ;
+    la confiance tombe alors a 70 et un motif de relecture est ajoute."""
     for rx in _AMOUNT_LABEL_RE[name]:
         for i, line in enumerate(lines):
             if name == "montant_ttc" and re.search(r"\bsous[- ]total\b|\bht\b", line.low) \
@@ -231,14 +249,18 @@ def _labeled_amount(name: str, lines: list[_Line]) -> ExtractedField | None:
             tail = _after(rx, line)
             if tail is None:
                 continue
-            found = _amounts(tail)
+            stop = _TAIL_STOP.search(tail.lower())
+            found = _amounts(tail[:stop.start()] if stop else tail)
             if found:
-                return _field(name, format_amount(found[-1]), CONF_SAME_LINE, line)
+                value, doubtful = found[0]
+                ambiguous = len(found) > 1 or doubtful
+                conf = CONF_NEXT_LINE if ambiguous else CONF_SAME_LINE
+                return _field(name, format_amount(value), conf, line), ambiguous
             if i + 1 < len(lines):
                 nxt = _amounts(lines[i + 1].norm)
                 if len(nxt) == 1:
-                    return _field(name, format_amount(nxt[0]), CONF_NEXT_LINE, lines[i + 1])
-    return None
+                    return _field(name, format_amount(nxt[0][0]), CONF_NEXT_LINE, lines[i + 1]), nxt[0][1]
+    return None, False
 
 
 def _labeled_date(name: str, lines: list[_Line]) -> ExtractedField | None:
@@ -343,7 +365,8 @@ def analyze(result: OcrResult) -> DocumentAnalysis:
     kind, kind_conf, signals = classify(lines)
     found: list[ExtractedField | None] = [_number(kind, lines) if kind != "autre" else None]
     found += [_labeled_date(name, lines) for name in DATE_LABELS]
-    found += [_labeled_amount(name, lines) for name in AMOUNT_LABELS]
+    amounts = {name: _labeled_amount(name, lines) for name in AMOUNT_LABELS}
+    found += [f for f, _ in amounts.values()]
     found += [_currency(lines) if any(found[-3:]) else None,
               _first_match(_NIF_RE, "nif", lines), _first_match(_RCCM_RE, "rccm", lines)]
     fields = {f.name: f for f in found if f is not None}
@@ -361,6 +384,9 @@ def analyze(result: OcrResult) -> DocumentAnalysis:
         reasons.append("type_non_reconnu")
     reasons += [f"champ_manquant:{name}" for name in REQUIRED.get(kind, ()) if name not in fields]
     reasons += [f"controle_echoue:{c.name}" for c in checks if not c.ok]
+    reasons += [f"montant_ambigu:{n}" for n, (f, amb) in amounts.items() if amb and n in fields]
+    if any(Decimal(fields[n].value) < 0 for n in AMOUNT_LABELS if n in fields):
+        reasons.append("montant_negatif")  # avoir ou extourne : a confirmer
     if any(p.confidence is not None and p.confidence < LOW_OCR_CONFIDENCE for p in result.pages):
         reasons.append("confiance_ocr_faible")
     if any(f.confidence < CONF_SAME_LINE for f in fields.values()):
