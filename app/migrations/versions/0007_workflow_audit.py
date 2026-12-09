@@ -23,13 +23,15 @@ down_revision = "0006_rag_hybrid"
 branch_labels = None
 depends_on = None
 
+# Plancher de rétention, écrit en littéral dans le SQL ci-dessous (pas de SQL construit).
+# tests/unit/test_migrations_chain.py vérifie la cohérence des trois occurrences.
 MIN_DAYS = 365
 
 _IMMUTABLE_V1 = """
 CREATE OR REPLACE FUNCTION audit_log_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN RAISE EXCEPTION 'audit_log is append-only'; END $$"""
 
-_IMMUTABLE_V2 = f"""
+_IMMUTABLE_V2 = """
 CREATE OR REPLACE FUNCTION audit_log_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE d text := current_setting('app.audit_retention_days', true);
 BEGIN
@@ -37,7 +39,7 @@ BEGIN
   -- positionnée (localement) par audit_retention_purge. UPDATE toujours refusé.
   -- Le paramètre de session peut être posé par n'importe qui : il n'ouvre rien seul,
   -- car seul le propriétaire a le droit DELETE (dsig_app : SELECT, INSERT).
-  IF TG_OP = 'DELETE' AND d ~ '^[0-9]{{1,6}}$' AND d::int >= {MIN_DAYS} THEN
+  IF TG_OP = 'DELETE' AND d ~ '^[0-9]{1,6}$' AND d::int >= 365 THEN
     -- OLD n'est lu que pour une suppression ligne à ligne (jamais pour TRUNCATE).
     IF OLD.occurred_at < now() - make_interval(days => d::int) THEN
       RETURN OLD;
@@ -46,13 +48,13 @@ BEGIN
   RAISE EXCEPTION 'audit_log is append-only';
 END $$"""
 
-_PURGE = f"""
+_PURGE = """
 CREATE FUNCTION audit_retention_purge(p_days int) RETURNS bigint
 LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_temp AS $$
 DECLARE t uuid; n bigint; total bigint := 0;
 BEGIN
-  IF p_days IS NULL OR p_days < {MIN_DAYS} THEN
-    RAISE EXCEPTION 'rétention du journal d''audit trop courte (min. {MIN_DAYS} jours)';
+  IF p_days IS NULL OR p_days < 365 THEN
+    RAISE EXCEPTION 'rétention du journal d''audit trop courte (min. 365 jours)';
   END IF;
   PERFORM set_config('app.audit_retention_days', p_days::text, true);
   FOR t IN SELECT id FROM tenants LOOP

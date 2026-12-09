@@ -32,3 +32,16 @@ def test_0005_downgrade_really_removes_the_audit_writes():
     mod.downgrade()
     assert len(executed) == 2 and all("audit_log" not in sql for sql in executed)
     assert "DELETE FROM documents" in executed[0] and "DELETE FROM documents" in executed[1]
+
+
+def test_0007_retention_floor_literal_matches_min_days():
+    import importlib.util
+    import re
+
+    path = Path(__file__).resolve().parents[2] / "app/migrations/versions/0007_workflow_audit.py"
+    spec = importlib.util.spec_from_file_location("m0007", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    floors = re.findall(r"d::int >= (\d+)", mod._IMMUTABLE_V2) + re.findall(r"p_days < (\d+)", mod._PURGE) \
+        + re.findall(r"min\. (\d+) jours", mod._PURGE)
+    assert floors == [str(mod.MIN_DAYS)] * 3
