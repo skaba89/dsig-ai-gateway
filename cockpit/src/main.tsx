@@ -1,0 +1,216 @@
+import { StrictMode, useEffect, useState, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import "./styles.css";
+
+/** Résultat d'un appel au BFF : chaque écran rend explicitement chacun de ces états. */
+type Load<T> =
+  | { state: "loading" }
+  | { state: "ok"; data: T }
+  | { state: "empty" }
+  | { state: "denied" }
+  | { state: "unavailable"; reason: string }
+  | { state: "error"; message: string };
+
+async function api<T>(path: string, init?: RequestInit): Promise<Load<T>> {
+  try {
+    const r = await fetch(path, { credentials: "same-origin", ...init });
+    const body = await r.json().catch(() => ({}));
+    if (r.status === 401 || r.status === 403) return { state: "denied" };
+    if (r.status === 501) return { state: "unavailable", reason: String(body.unavailable ?? "non disponible") };
+    if (r.status === 502) return { state: "error", message: "Passerelle injoignable" };
+    if (!r.ok) return { state: "error", message: `${r.status} ${body?.error?.code ?? body?.detail ?? "erreur"}` };
+    if (body == null || (Array.isArray(body) && body.length === 0)) return { state: "empty" };
+    return { state: "ok", data: body as T };
+  } catch {
+    return { state: "error", message: "Cockpit injoignable" };
+  }
+}
+
+function useApi<T>(path: string, tick = 0): Load<T> {
+  const [v, setV] = useState<Load<T>>({ state: "loading" });
+  useEffect(() => {
+    let live = true;
+    setV({ state: "loading" });
+    api<T>(path).then((r) => live && setV(r));
+    return () => { live = false; };
+  }, [path, tick]);
+  return v;
+}
+
+function View<T>({ load, children, empty = "Aucune donnée." }: { load: Load<T>; children: (d: T) => ReactNode; empty?: string }) {
+  switch (load.state) {
+    case "loading": return <p className="state" data-state="loading" aria-busy="true">Chargement…</p>;
+    case "denied": return <p className="state denied" data-state="denied">Accès refusé : session expirée ou droits insuffisants.</p>;
+    case "unavailable": return <p className="state unavailable" data-state="unavailable">Indisponible : {load.reason}.</p>;
+    case "error": return <p className="state error" data-state="error" role="alert">{load.message}.</p>;
+    case "empty": return <p className="state" data-state="empty">{empty}</p>;
+    case "ok": return <>{children(load.data)}</>;
+  }
+}
+
+const Kpi = ({ label, value }: { label: string; value: ReactNode }) => (
+  <div className="kpi"><span>{label}</span><strong>{value}</strong></div>
+);
+const Table = ({ head, rows }: { head: string[]; rows: ReactNode[][] }) => (
+  <table><thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+    <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody></table>
+);
+const json = (v: unknown) => <pre>{JSON.stringify(v, null, 1)}</pre>;
+
+type Overview = {
+  readiness: { status: string; model: string; checks: Record<string, string> };
+  metrics: null | { http_requests: number; http_5xx: number; inference_by_outcome: Record<string, number>;
+    tokens_by_direction: Record<string, number>; quota_rejections: number; queue_depth: Record<string, number>;
+    breakers_open: string[] };
+  metrics_status: number;
+};
+type Models = { engine_state: string; default_model: string; models: { name: string; engine: string; tasks: string[];
+  licence: string; memory_mib: number; enabled: boolean; installed?: boolean | null; breaker?: string }[] };
+type Usage = { tenant: string; app: string; plan: string; limits: { counter: string; period: string; limit: number | null; used: number }[] };
+type Catalog = Record<string, { name: string; status: string; priority: boolean; flag: string | null; sensitive: string | null }>;
+
+function Cockpit() {
+  const o = useApi<Overview>("/api/overview");
+  return <View load={o}>{(d) => (
+    <>
+      <div className="kpis">
+        <Kpi label="Passerelle" value={d.readiness.status === "ready" ? "prête" : "non prête"} />
+        <Kpi label="Modèle par défaut" value={d.readiness.model} />
+        <Kpi label="Requêtes HTTP (depuis le démarrage)" value={d.metrics?.http_requests ?? "—"} />
+        <Kpi label="Réponses 5xx" value={d.metrics?.http_5xx ?? "—"} />
+        <Kpi label="Refus de quota" value={d.metrics?.quota_rejections ?? "—"} />
+      </div>
+      {d.metrics === null && <p className="state unavailable">Métriques indisponibles (HTTP {d.metrics_status}) : clé sans scope metrics:read ?</p>}
+      <h3>Contrôles de disponibilité</h3>
+      <Table head={["Contrôle", "État"]} rows={Object.entries(d.readiness.checks).map(([k, v]) => [k, <b className={v === "ok" ? "ok" : "ko"}>{v}</b>])} />
+    </>)}</View>;
+}
+
+function ModelsScreen() {
+  return <View load={useApi<Models>("/api/models")}>{(d) => (
+    <>
+      <div className="kpis"><Kpi label="Moteur" value={d.engine_state} /><Kpi label="Défaut" value={d.default_model} /></div>
+      <Table head={["Modèle", "Moteur", "Tâches", "Licence", "Mémoire (Mio)", "Activé", "Installé", "Disjoncteur"]}
+        rows={d.models.map((m) => [m.name, m.engine, m.tasks.join(", "), m.licence, m.memory_mib, m.enabled ? "oui" : "non",
+          m.installed == null ? "inconnu" : m.installed ? "oui" : "non", m.breaker ?? "—"])} />
+    </>)}</View>;
+}
+
+function Applications() {
+  return <View load={useApi<Catalog>("/api/catalog")}>{(d) => (
+    <Table head={["Application", "Statut", "Prioritaire", "Drapeau", "Données sensibles"]}
+      rows={Object.entries(d).map(([slug, a]) => [`${a.name} (${slug})`, a.status, a.priority ? "oui" : "non", a.flag ?? "—", a.sensitive ?? "—"])} />
+  )}</View>;
+}
+
+function Quotas() {
+  return <>
+    <p className="note">Consommation de la clé du cockpit. La vue multi-tenant exige une API d'administration (non implémentée).</p>
+    <View load={useApi<Usage>("/api/usage")}>{(d) => (
+      <>
+        <div className="kpis"><Kpi label="Tenant" value={d.tenant} /><Kpi label="Application" value={d.app} /><Kpi label="Plan" value={d.plan} /></div>
+        <Table head={["Compteur", "Période", "Utilisé", "Limite"]}
+          rows={d.limits.map((l) => [l.counter, l.period, l.used, l.limit ?? "illimité"])} />
+      </>)}</View>
+  </>;
+}
+
+function Playground() {
+  const [prompt, setPrompt] = useState("");
+  const [out, setOut] = useState<Load<{ text: string; model: string; request_id?: string }> | null>(null);
+  return <>
+    <p className="note">Appel réel via le BFF (une inférence à la fois sur le VPS, quota décompté).</p>
+    <form onSubmit={async (e) => {
+      e.preventDefault();
+      setOut({ state: "loading" });
+      setOut(await api("/api/playground", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt, max_tokens: 128 }) }));
+    }}>
+      <textarea aria-label="Invite" value={prompt} onChange={(e) => setPrompt(e.target.value)} maxLength={4000} rows={4} />
+      <button disabled={!prompt.trim() || out?.state === "loading"}>Envoyer</button>
+    </form>
+    {out && <View load={out}>{(d) => <div className="answer"><p data-testid="answer">{d.text}</p><small>{d.model} · {d.request_id}</small></div>}</View>}
+  </>;
+}
+
+function Jobs() {
+  return <>
+    <View load={useApi<Overview>("/api/overview")}>{(d) => d.metrics
+      ? <Table head={["État", "Travaux"]} rows={Object.entries(d.metrics.queue_depth).map(([k, v]) => [k, v])} />
+      : <p className="state unavailable">Métriques indisponibles.</p>}</View>
+    <h3>Liste des travaux</h3>
+    <View load={useApi("/api/jobs")}>{json}</View>
+  </>;
+}
+
+function Infrastructure() {
+  return <View load={useApi<{ qualification: { file: string; data: unknown } | null; budget: { file: string; data: unknown } | null;
+    inference: { file: string; data: unknown } | null }>("/api/qualification")}>{(d) => (
+    <>
+      {[["Budget mémoire", d.budget], ["Mesure d'inférence", d.inference], ["Qualification OVH", d.qualification]].map(([t, v]) => (
+        <section key={t as string}><h3>{t as string}</h3>
+          {v ? <><small>{(v as { file: string }).file}</small>{json((v as { data: unknown }).data)}</>
+            : <p className="state" data-state="empty">Aucune preuve dans state/ (qualification non exécutée sur cet hôte).</p>}
+        </section>))}
+    </>)}</View>;
+}
+
+function Backups() {
+  return <View load={useApi<{ archives: { name: string; bytes: number; modified: string; checksum: boolean }[] | null;
+    last_restore_test: { file: string; data: unknown } | null }>("/api/backups")}>{(d) => (
+    <>
+      <h3>Archives</h3>
+      {d.archives?.length
+        ? <Table head={["Archive", "Taille (Mo)", "Date", "Empreinte"]}
+          rows={d.archives.map((a) => [a.name, (a.bytes / 1048576).toFixed(1), a.modified, a.checksum ? "oui" : "NON"])} />
+        : <p className="state" data-state="empty">Aucune sauvegarde trouvée.</p>}
+      <h3>Dernier test de restauration</h3>
+      {d.last_restore_test ? json(d.last_restore_test.data) : <p className="state" data-state="empty">Aucun test de restauration enregistré.</p>}
+    </>)}</View>;
+}
+
+const Unavailable = ({ path }: { path: string }) => <View load={useApi(path)}>{json}</View>;
+
+const SCREENS: [string, string, () => ReactNode][] = [
+  ["cockpit", "Cockpit", Cockpit], ["modeles", "Modèles", ModelsScreen], ["applications", "Applications", Applications],
+  ["organisations", "Organisations", () => <Unavailable path="/api/organizations" />],
+  ["quotas", "Abonnements et quotas", Quotas], ["playground", "Playground", Playground],
+  ["documents", "Documents et RAG", () => <Unavailable path="/api/documents" />], ["travaux", "File de travaux", Jobs],
+  ["infrastructure", "Infrastructure", Infrastructure], ["securite", "Sécurité", () => <Unavailable path="/api/security" />],
+  ["audit", "Audit", () => <Unavailable path="/api/audit" />], ["sauvegardes", "Sauvegardes", Backups],
+  ["configuration", "Configuration", () => <Unavailable path="/api/config" />],
+];
+
+function Login({ onDone }: { onDone: () => void }) {
+  const [token, setToken] = useState("");
+  const [err, setErr] = useState("");
+  return <form className="login" onSubmit={async (e) => {
+    e.preventDefault();
+    const r = await fetch("/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
+    if (r.ok) onDone(); else setErr("Jeton refusé.");
+  }}>
+    <h1>DSIG AI Gateway</h1>
+    <label>Jeton opérateur<input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} /></label>
+    <button>Se connecter</button>
+    {err && <p className="state denied" role="alert">{err}</p>}
+  </form>;
+}
+
+function App() {
+  const [screen, setScreen] = useState(() => location.hash.slice(1) || "cockpit");
+  const [authed, setAuthed] = useState<boolean | null>(null);
+  useEffect(() => { fetch("/auth/session").then((r) => setAuthed(r.ok), () => setAuthed(false)); }, []);
+  useEffect(() => { const f = () => setScreen(location.hash.slice(1) || "cockpit"); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
+  if (authed === null) return <p className="state">Chargement…</p>;
+  if (!authed) return <Login onDone={() => setAuthed(true)} />;
+  const current = SCREENS.find(([id]) => id === screen) ?? SCREENS[0]!;
+  const Screen = current[2];
+  return <div className="layout">
+    <nav><div className="brand">DSIG <span>AI Gateway</span></div>
+      {SCREENS.map(([id, label]) => <a key={id} href={`#${id}`} aria-current={id === current[0] ? "page" : undefined}>{label}</a>)}
+    </nav>
+    <main><h2>{current[1]}</h2><Screen key={current[0]} /></main>
+  </div>;
+}
+
+createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);

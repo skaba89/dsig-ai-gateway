@@ -158,3 +158,33 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/readyz)" = 503
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"prompt":"x"}' http://127.0.0.1:18080/v1/chat)" = 401
           docker logs gw
+
+  cockpit:
+    name: cockpit (BFF + Playwright, captures)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: "app/requirements*.txt" }
+      - uses: actions/setup-node@v7.2.0
+        with: { node-version: "20.19.6", cache: npm, cache-dependency-path: cockpit/package-lock.json }
+      - run: pip install -r app/requirements-dev.txt
+      - name: construction (BFF + SPA, vérification des types)
+        working-directory: cockpit
+        run: npm ci --no-audit --no-fund && npm run build
+      - name: passerelle réelle (Ollama simulé) + BFF + Playwright
+        working-directory: cockpit
+        run: |
+          S=$(mktemp -d)
+          python ../tests/sdk/serve_fake.py 18765 "$S/key" &
+          for _ in $(seq 1 40); do curl -sf http://127.0.0.1:18765/healthz >/dev/null && break; sleep 0.5; done
+          python -c "import secrets;print(secrets.token_urlsafe(32))" > "$S/token"
+          GATEWAY_URL=http://127.0.0.1:18765 GATEWAY_KEY_FILE="$S/key" COCKPIT_TOKEN_FILE="$S/token" \
+            STATE_DIR="$S/state" BACKUP_DIR="$S/backups" node dist-server/server/bff.js &
+          for _ in $(seq 1 20); do curl -sf http://127.0.0.1:18090/ >/dev/null && break; sleep 0.5; done
+          npx playwright install --with-deps chromium
+          GATEWAY_KEY_FILE="$S/key" COCKPIT_TOKEN_FILE="$S/token" npx playwright test
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with: { name: cockpit-screenshots, path: cockpit/e2e/screenshots/ }
