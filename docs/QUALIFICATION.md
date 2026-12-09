@@ -1,3 +1,74 @@
+# Qualification réelle sur le VPS OVH (2026-12-09)
+
+Premières mesures sur l'environnement cible (6 vCPU, 11 671 Mio, **sans swap**).
+Deux sources, distinguées ci-dessous : la campagne V11–V20 (scripts du dépôt) et
+les tests manuels de l'exploitant (campagne Q01–Q08). **Qualification technique
+uniquement** : aucune donnée ni validation métier.
+
+## A. Campagne V11–V20 — version qualifiée `b8dee3c` (`integration/v11-v20`)
+
+Répertoire `~/dsig-ai-gateway-v20`, `.env` : `OLLAMA_MEM_LIMIT=2g`,
+`AI_MODEL=qwen3:1.7b`. Ollama **0.40.21 figé** (image `sha256:8079c3b9ed3c`),
+modèle `qwen3:1.7b` (`8f68893c685c`, 1,4 Go). Clé de qualification de scope `chat`
+seul, fichier 0600, jamais affichée.
+
+| Étape (`scripts/24-ovh-qualification.sh`) | Heure (UTC) | Résultat |
+|---|---|---|
+| Étape 1 lecture seule : audit, instantané SaaS, budget | 04:48 | **GO** : 5 903 Mio disponibles / 5 760 requis (marge 143 Mio) |
+| Étape 2 : budget | 04:58 | **GO** : 6 005 / 5 760 (marge 245 Mio) |
+| Sauvegarde | 04:58 | PASS (archive locale **non chiffrée**, 80 Kio, jamais exportée) |
+| Installation + readiness réelle | 05:00 | **PASS** : `ready`, Ollama ok, modèle ok, clés ok |
+| Garde-fou mémoire (simulation) | 05:00 | PASS : 5 516 Mio disponibles, PSI 0,01 |
+| Inférence et sécurité HTTP | 05:03 | **invalides** : conteneurs arrêtés en cours de mesure par une autre intervention sur le même projet Compose |
+| Non-régression SaaS (présence et état des conteneurs) | 05:03 | PASS |
+
+Mesure reprise dans une fenêtre dédiée (`state/inference-20261209T051127Z.json`),
+services IA arrêtés ensuite :
+
+| Mesure via la passerelle FastAPI authentifiée | Résultat |
+|---|---|
+| Cas fonctionnels qwen3:1.7b (8 cas × 3) | **21/24** : calcul 6/6, traduction 3/3, extraction date 3/3, extraction montant 3/3, sentiment 3/3, oui/non 3/3, **capitale 0/3** |
+| Latence | min 0,52 s, médiane **3,1 s**, max 11,73 s |
+| Pic mémoire | Ollama **1 879 Mio** (limite 2 048), passerelle 73 Mio |
+| Mémoire minimale disponible | 3 996 Mio (réserve 3 072), 78 échantillons |
+| OOM noyau | **0** |
+| Sécurité HTTP (`05-security.sh`) | **8/8 PASS** : 401 sans clé et avec clé invalide, 413 au-delà de la limite, OpenAPI non exposée, Ollama non publié, passerelle sur 127.0.0.1 seulement, non root, `keys.json` en 0600 |
+
+Verdict du script : **NO-GO** (fonctionnel PARTIAL 21/24). Le seuil n'est pas
+abaissé. Le seul cas en échec est une question de connaissance sans source :
+conforme à la règle « aucune question de connaissance sans RAG ».
+
+## B. Tests manuels de l'exploitant (Q01–Q08) — ancienne installation Ultra-Lite V0.1
+
+Ne portent **pas** sur la version du dépôt ; résultats déclarés par l'exploitant.
+
+| Test | Résultat |
+|---|---|
+| Première inférence qwen3:0.6b (Ollama depuis le conteneur passerelle) | réussie : 37,37 s, 38 → 96 tokens, 3,14 tokens/s, réponse cohérente en français ; pic mémoire non mesuré |
+| qwen3:0.6b, 1 vCPU | 5/5 inférences techniques ; latence moyenne 16,12 s (max 21,30) ; 7,73 tokens/s ; ≥ 4,67 Gio disponibles ; 0 OOM |
+| qwen3:0.6b, 2 vCPU | 5/5 ; moyenne 16,20 s (max 20,50) ; 7,05 tokens/s ; ≥ 4,73 Gio ; 0 OOM → **1 vCPU conservé**, pas de gain mesuré |
+| BGE-M3 (2 essais) | dimension 1 024 ; similarité factures/factures 0,8734 contre factures/agriculture 0,4951 ; 16,05 et 16,16 s ; ≥ 4,31 Gio ; 0 OOM |
+| Contrôle préalable mémoire | a bloqué un test à 4,8 Gio disponibles |
+| Passerelle authentifiée (V0.1) | premier test HTTP en échec (`Connection reset by peer` au démarrage) |
+
+Réponses de qwen3:0.6b parfois tronquées ou imprécises : 10 inférences techniques
+≠ 10 validations métier. qwen3:4b, qwen3:8b présents sur le VPS : **non qualifiés**.
+
+## Incident de coordination
+
+Deux intervenants pilotaient le même projet Compose `dsig-ai-gateway` depuis deux
+répertoires : chacun arrêtait les conteneurs de l'autre. Règle : un seul
+intervenant à la fois sur le VPS, services IA arrêtés entre les campagnes.
+
+## Reste à qualifier sur le VPS
+
+Non-régression **fonctionnelle** des SaaS (`config/saas-endpoints.txt` absent :
+seuls les conteneurs sont comparés) ; routage séquentiel qwen3 + BGE-M3 via la
+passerelle ; OCR et RAG cités (profil Enterprise, non dimensionné) ; restauration
+chronométrée ; charge ; candidat Enterprise.
+
+---
+
 # Complément V21 (2026-12-09)
 
 | Exécution | Résultat |
