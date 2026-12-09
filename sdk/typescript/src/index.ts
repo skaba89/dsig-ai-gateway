@@ -5,20 +5,20 @@
  * s'instancier quand `window` existe. Un frontend appelle son propre backend,
  * qui appelle la passerelle.
  *
- * Politique de nouvelle tentative (identique au SDK Python) :
+ * Politique de nouvelle tentative :
  * - 429 de débit et 503 : rien n'a été traité ; attente Retry-After (bornée).
  * - Erreur réseau avant réponse : nouvelle tentative pour les appels idempotents
  *   seulement (GET, DELETE, travaux avec clé d'idempotence, ingestion RAG).
  * - 429 `quota_exceeded` et autres 4xx : jamais réessayés.
  */
 import type {
-  AdminDocumentList, AdminJobList, AuditList, ChatResponse, ConfigView, DeleteResult, IngestResult, JobType, JobView,
+  AdminDocumentList, AdminJobList, AuditList, ChatResponse, ConfigView, DeleteResult, DocumentAnalysis, IngestResult, JobType, JobView,
   ModelList, OcrResult, OrganizationView, RagAnswer, SecurityView, UsageView,
 } from "./types.js";
 
 export type * from "./types.js";
 export const VERSION = "0.5.0";
-export const TERMINAL_JOB_STATUSES = new Set(["succeeded", "failed", "cancelled", "dead_lettered"]);
+export const TERMINAL_JOB_STATUSES = new Set(["succeeded", "cancelled", "dead_lettered"]);
 
 export class GatewayError extends Error {
   constructor(
@@ -45,6 +45,12 @@ export class TransportError extends Error {
     this.name = "TransportError";
   }
 }
+export class DeadlineExceededError extends TransportError {
+  constructor(operation: string) {
+    super(`délai dépassé pour ${operation}`);
+    this.name = "DeadlineExceededError";
+  }
+}
 
 export interface ClientOptions {
   baseUrl: string;
@@ -61,6 +67,7 @@ interface CallOptions {
   requestId?: string;
   json?: unknown;
   form?: FormData;
+  deadline?: number;
 }
 
 function parseRetryAfter(v: string | null): number | null {
@@ -89,7 +96,20 @@ async function toError(r: Response): Promise<GatewayError> {
   return new GatewayError(...args);
 }
 
-const sleep = (ms: number) => new Promise<void>((res) => setTimeout(res, ms));
+const sleep = (ms: number) => new Promise<void>((res) => setTimeout(res, Math.ceil(ms)));
+const MAX_TIMEOUT_MS = 2_147_483_647;
+
+function validateTimeout(ms: number, min: number): void {
+  if (!Number.isFinite(ms) || ms < min || ms > MAX_TIMEOUT_MS) {
+    throw new RangeError(`délai hors de l'intervalle [${min}, ${MAX_TIMEOUT_MS}] ms`);
+  }
+}
+
+function remaining(deadline: number, operation: string): number {
+  const ms = deadline - performance.now();
+  if (ms <= 0) throw new DeadlineExceededError(operation);
+  return ms;
+}
 
 export class GatewayClient {
   private readonly baseUrl: string;
@@ -109,6 +129,9 @@ export class GatewayClient {
     this.timeoutMs = opts.timeoutMs ?? 240_000;
     this.maxRetries = Math.max(0, opts.maxRetries ?? 3);
     this.maxRetryWaitMs = opts.maxRetryWaitMs ?? 60_000;
+    validateTimeout(this.timeoutMs, 1);
+    validateTimeout(this.maxRetryWaitMs, 0);
+    if (!Number.isSafeInteger(this.maxRetries)) throw new RangeError("maxRetries doit être un entier");
     this.fetchImpl = opts.fetch ?? fetch;
   }
 
@@ -119,11 +142,14 @@ export class GatewayClient {
     return new GatewayClient({ baseUrl, apiKey, ...extra });
   }
 
-  private wait(attempt: number, hintS: number | null): Promise<void> {
-    return sleep(Math.min(hintS !== null ? hintS * 1000 : 2 ** attempt * 1000, this.maxRetryWaitMs));
+  private wait(attempt: number, hintS: number | null, deadline: number, operation: string): Promise<void> {
+    return sleep(Math.min(hintS !== null ? hintS * 1000 : 2 ** attempt * 1000, this.maxRetryWaitMs,
+      remaining(deadline, operation)));
   }
 
   private async call<T>(method: string, path: string, o: CallOptions): Promise<T> {
+    const deadline = Math.min(o.deadline ?? Infinity, performance.now() + this.timeoutMs);
+    const operation = `${method} ${path}`;
     const headers: Record<string, string> = {
       Authorization: `Bearer ${this.apiKey}`,
       "User-Agent": `dsig-gateway-typescript/${VERSION}`,
@@ -138,21 +164,40 @@ export class GatewayClient {
     }
     for (let attempt = 0; ; attempt++) {
       const last = attempt >= this.maxRetries;
-      let r: Response;
+      const budget = remaining(deadline, operation);
+      const controller = new AbortController();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const expired = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          const error = new DeadlineExceededError(operation);
+          controller.abort(error);
+          reject(error);
+        }, Math.ceil(budget));
+      });
+      let result: { ok: true; value: T } | { ok: false; error: GatewayError };
       try {
-        r = await this.fetchImpl(this.baseUrl + path, {
-          method, headers, body, signal: AbortSignal.timeout(this.timeoutMs),
-        });
+        const request = async (): Promise<typeof result> => {
+          const r = await this.fetchImpl(this.baseUrl + path, {
+            method, headers, body, signal: controller.signal,
+          });
+          return r.ok ? { ok: true, value: (await r.json()) as T } : { ok: false, error: await toError(r) };
+        };
+        // Une réponse reçue avant l'expiration est toujours rendue, même si
+        // l'échéance tombe juste après : la passerelle l'a traitée et facturée.
+        result = await Promise.race([request(), expired]);
       } catch (e) {
-        // Sans réponse, on ne sait pas si la passerelle a traité la requête.
-        if (last || !o.idempotent) throw new TransportError(`${method} ${path} : ${String(e)}`, e);
-        await this.wait(attempt, null);
+        if (e instanceof DeadlineExceededError || e instanceof SyntaxError) throw e;
+        remaining(deadline, operation);
+        if (last || !o.idempotent) throw new TransportError(`${operation} : ${String(e)}`, e);
+        await this.wait(attempt, null, deadline, operation);
         continue;
+      } finally {
+        clearTimeout(timer);
       }
-      if (r.ok) return (await r.json()) as T;
-      const err = await toError(r);
+      if (result.ok) return result.value;
+      const err = result.error;
       if ((err instanceof RateLimitedError || err instanceof UnavailableError) && !last) {
-        await this.wait(attempt, err.retryAfter);
+        await this.wait(attempt, err.retryAfter, deadline, operation);
         continue;
       }
       throw err;
@@ -209,7 +254,11 @@ export class GatewayClient {
   }
 
   job(id: string): Promise<JobView> {
-    return this.call("GET", `/v1/jobs/${encodeURIComponent(id)}`, { idempotent: true });
+    return this.getJob(id);
+  }
+
+  private getJob(id: string, deadline?: number): Promise<JobView> {
+    return this.call("GET", `/v1/jobs/${encodeURIComponent(id)}`, { idempotent: true, deadline });
   }
 
   cancelJob(id: string): Promise<JobView> {
@@ -217,12 +266,13 @@ export class GatewayClient {
   }
 
   async waitJob(id: string, timeoutMs = 600_000, pollMs = 2_000): Promise<JobView> {
-    const deadline = Date.now() + timeoutMs;
+    validateTimeout(timeoutMs, 1);
+    validateTimeout(pollMs, 0);
+    const deadline = performance.now() + timeoutMs;
     for (;;) {
-      const j = await this.job(id);
+      const j = await this.getJob(id, deadline);
       if (TERMINAL_JOB_STATUSES.has(j.status)) return j;
-      if (Date.now() > deadline) throw new Error(`délai dépassé pour le travail ${id}`);
-      await sleep(pollMs);
+      await sleep(Math.min(pollMs, remaining(deadline, `le travail ${id}`)));
       pollMs = Math.min(pollMs * 1.5, 15_000);
     }
   }
@@ -231,6 +281,13 @@ export class GatewayClient {
     const form = new FormData();
     form.append("file", new Blob([data]), filename);
     return this.call("POST", "/v1/documents/extract", { idempotent: false, form });
+  }
+
+  /** V23 : type et champs PROPOSÉS (règles déterministes) ; à valider par un humain. */
+  analyze(filename: string, data: Uint8Array<ArrayBuffer>): Promise<DocumentAnalysis> {
+    const form = new FormData();
+    form.append("file", new Blob([data]), filename);
+    return this.call("POST", "/v1/documents/analyze", { idempotent: false, form });
   }
 
   ragIngest(filename: string, data: Uint8Array<ArrayBuffer>, collection = "default"): Promise<IngestResult> {
@@ -260,7 +317,7 @@ export class GatewayClient {
 export const OPERATIONS: Record<string, keyof GatewayClient> = {
   "POST /v1/chat": "chat", "GET /v1/models": "models", "GET /v1/usage": "usage",
   "POST /v1/jobs": "submitJob", "GET /v1/jobs/{job_id}": "job", "DELETE /v1/jobs/{job_id}": "cancelJob",
-  "POST /v1/documents/extract": "extract", "POST /v1/rag/documents": "ragIngest", "POST /v1/rag/query": "ragQuery", "DELETE /v1/rag/documents/{document_id}": "ragDelete",
+  "POST /v1/documents/extract": "extract", "POST /v1/documents/analyze": "analyze", "POST /v1/rag/documents": "ragIngest", "POST /v1/rag/query": "ragQuery", "DELETE /v1/rag/documents/{document_id}": "ragDelete",
   "GET /v1/admin/organization": "adminOrganization", "GET /v1/admin/security": "adminSecurity",
   "GET /v1/admin/config": "adminConfig", "GET /v1/admin/jobs": "adminJobs",
   "GET /v1/admin/documents": "adminDocuments", "GET /v1/admin/audit": "adminAudit",

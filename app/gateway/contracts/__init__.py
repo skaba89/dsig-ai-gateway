@@ -8,17 +8,27 @@ Rules (see docs/CONTRACTS.md):
 """
 from .chat import ChatRequest, ChatResponse
 from .common import ErrorBody, ErrorResponse, Principal, Usage
-from .documents import DocumentView, OcrPage, OcrResult
+from .documents import (
+    AnalysisCheck,
+    DocumentAnalysis,
+    DocumentView,
+    ExtractedField,
+    OcrPage,
+    OcrResult,
+)
 from .jobs import JobCreate, JobStatus, JobType, JobView
 from .rag import Citation, RagAnswer, RagQuery
 
 __all__ = [
+    "AnalysisCheck",
     "Citation",
     "ChatRequest",
     "ChatResponse",
+    "DocumentAnalysis",
     "DocumentView",
     "ErrorBody",
     "ErrorResponse",
+    "ExtractedField",
     "JobCreate",
     "JobStatus",
     "JobType",

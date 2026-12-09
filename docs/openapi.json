@@ -137,6 +137,34 @@
     "title": "AdminJobList",
     "type": "object"
    },
+   "AnalysisCheck": {
+    "properties": {
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "name": {
+      "enum": [
+       "totaux_coherents",
+       "taux_tva",
+       "echeance_apres_document"
+      ],
+      "title": "Name",
+      "type": "string"
+     },
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "name",
+     "ok",
+     "detail"
+    ],
+    "title": "AnalysisCheck",
+    "type": "object"
+   },
    "AuditEntry": {
     "description": "Métadonnées d'audit uniquement : le champ ``detail`` n'est jamais exposé.",
     "properties": {
@@ -208,6 +236,21 @@
      "entries"
     ],
     "title": "AuditList",
+    "type": "object"
+   },
+   "Body_analyze_document_v1_documents_analyze_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "format": "binary",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_analyze_document_v1_documents_analyze_post",
     "type": "object"
    },
    "Body_extract_document_v1_documents_extract_post": {
@@ -518,6 +561,71 @@
     "title": "DeleteResult",
     "type": "object"
    },
+   "DocumentAnalysis": {
+    "properties": {
+     "checks": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/AnalysisCheck"
+      },
+      "title": "Checks",
+      "type": "array"
+     },
+     "extraction": {
+      "$ref": "#/components/schemas/OcrResult"
+     },
+     "fields": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/ExtractedField"
+      },
+      "title": "Fields",
+      "type": "array"
+     },
+     "kind": {
+      "enum": [
+       "facture",
+       "devis",
+       "bon_de_commande",
+       "dao",
+       "contrat",
+       "releve_bancaire",
+       "autre"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "kind_confidence": {
+      "maximum": 100.0,
+      "minimum": 0.0,
+      "title": "Kind Confidence",
+      "type": "integer"
+     },
+     "review_reasons": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Review Reasons",
+      "type": "array"
+     },
+     "signals": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Signals",
+      "type": "array"
+     }
+    },
+    "required": [
+     "kind",
+     "kind_confidence",
+     "extraction"
+    ],
+    "title": "DocumentAnalysis",
+    "type": "object"
+   },
    "EngineState": {
     "enum": [
      "up",
@@ -526,6 +634,54 @@
     ],
     "title": "EngineState",
     "type": "string"
+   },
+   "ExtractedField": {
+    "properties": {
+     "confidence": {
+      "maximum": 100.0,
+      "minimum": 0.0,
+      "title": "Confidence",
+      "type": "integer"
+     },
+     "evidence": {
+      "title": "Evidence",
+      "type": "string"
+     },
+     "name": {
+      "enum": [
+       "numero",
+       "date_document",
+       "date_echeance",
+       "date_limite_depot",
+       "montant_ht",
+       "tva",
+       "montant_ttc",
+       "devise",
+       "nif",
+       "rccm"
+      ],
+      "title": "Name",
+      "type": "string"
+     },
+     "page": {
+      "minimum": 1.0,
+      "title": "Page",
+      "type": "integer"
+     },
+     "value": {
+      "title": "Value",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "value",
+     "confidence",
+     "page",
+     "evidence"
+    ],
+    "title": "ExtractedField",
+    "type": "object"
    },
    "HTTPValidationError": {
     "properties": {
@@ -842,6 +998,13 @@
       "title": "Number",
       "type": "integer"
      },
+     "tables": {
+      "items": {
+       "$ref": "#/components/schemas/OcrTable"
+      },
+      "title": "Tables",
+      "type": "array"
+     },
      "text": {
       "title": "Text",
       "type": "string"
@@ -903,6 +1066,43 @@
      "pages"
     ],
     "title": "OcrResult",
+    "type": "object"
+   },
+   "OcrTable": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "rows": {
+      "items": {
+       "items": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "type": "array"
+      },
+      "title": "Rows",
+      "type": "array"
+     }
+    },
+    "required": [
+     "rows"
+    ],
+    "title": "OcrTable",
     "type": "object"
    },
    "OrganizationView": {
@@ -1718,6 +1918,66 @@
     "summary": "Chat",
     "tags": [
      "chat"
+    ]
+   }
+  },
+  "/v1/documents/analyze": {
+   "post": {
+    "description": "V23 : extraction (V05) puis proposition deterministe de type, champs et\ntableaux. Une seule unite de quota « document » ; aucune inference de modele.",
+    "operationId": "analyze_document_v1_documents_analyze_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_analyze_document_v1_documents_analyze_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DocumentAnalysis"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Analyze Document",
+    "tags": [
+     "documents"
     ]
    }
   },

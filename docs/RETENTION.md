@@ -10,7 +10,7 @@ minimums sont imposés en base (une purge totale accidentelle est refusée).
 | Travaux terminés (`succeeded`, `cancelled`, `dead_lettered`) | 30 jours après fin | `RETENTION_JOBS_DAYS` | 1 jour | `retention_purge` ; les travaux en cours ne sont jamais purgés |
 | Documents RAG + fragments + vecteurs | 365 jours | `RETENTION_DOCUMENTS_DAYS` | 1 jour | `retention_purge` (fragments en cascade) |
 | Évènements d'usage (facturation) | 400 jours | `RETENTION_USAGE_DAYS` | 31 jours | `retention_purge` |
-| Journal d'audit | conservé | — | — | append-only ; archivage hors ligne à définir (V18). V22 : chaque purge (`retention.purge`) et chaque effacement (`tenant.erase`) y laisse une ligne avec les compteurs, dans la même transaction |
+| Journal d'audit (dont approbations de workflows, V27) | 3 650 jours (10 ans) | `RETENTION_AUDIT_DAYS` | 365 jours | `audit_retention_purge` (propriétaire seul) ; UPDATE toujours refusé ; une ligne n'est supprimable que plus ancienne que la rétention, et chaque purge laisse `audit.retention_purge` avec le nombre de lignes. V22 : chaque purge (`retention.purge`) et chaque effacement (`tenant.erase`) y laisse une ligne avec les compteurs, dans la même transaction |
 | Compteurs de quotas (Valkey) | fin de période + 1 jour | — | — | expiration automatique |
 | Sauvegardes | selon V18 | — | — | rotation des archives chiffrées |
 

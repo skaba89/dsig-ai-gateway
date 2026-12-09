@@ -85,6 +85,52 @@ VPS : toujours rien exécuté par cette campagne.
 
 ---
 
+# Complément V27 — gouvernance des approbations (PR #56, 2026-12-09)
+
+Commit final relu : `e605f95`. Commit de fusion : `2d1c4b7` (`integration/v21-v30`, 12:15:35Z).
+Le développeur et le relecteur sont deux sessions distinctes.
+
+## Relecture indépendante
+
+Les preuves sont conservées en commentaires sur la PR.
+
+| Étape | Commit | Verdict | Preuve |
+|---|---|---|---|
+| Relecture initiale | `8e7d5d3` | changements demandés. Bloquant : une annulation durable était ignorée après une perte de Valkey, et le rejeu faisait renaître l'exécution en RUNNING. | [#issuecomment-7549846122](https://github.com/skaba89/dsig-ai-gateway/pull/56#issuecomment-7549846122) |
+| Réponse de l'auteur | `85aa7a8` | correctifs et tests. Un second trou a été trouvé : une annulation interrompue laissait passer une approbation. | [#issuecomment-7549953193](https://github.com/skaba89/dsig-ai-gateway/pull/56#issuecomment-7549953193) |
+| Re-relecture | `85aa7a8` | point bloquant levé | [#issuecomment-7549971214](https://github.com/skaba89/dsig-ai-gateway/pull/56#issuecomment-7549971214) |
+| Relecture du SHA final | `2c294f6` + `e605f95` | approuvable si la CI est entièrement verte | [#issuecomment-7550405682](https://github.com/skaba89/dsig-ai-gateway/pull/56#issuecomment-7550405682) |
+
+Un défaut a été trouvé par la CI, pas par la relecture. Sur `2c294f6`, `lint + sast + unit` a échoué sur bandit
+`B608` (requête SQL construite par f-string dans la migration 0007). Le correctif `e605f95` écrit le SQL
+en littéraux, sans `nosec` et sans modifier le contrôle. Le test
+`test_0007_retention_floor_literal_matches_min_days` vérifie que le plancher écrit en dur vaut `MIN_DAYS`.
+
+## Exécutions
+
+| Exécution | Commit | Résultat |
+|---|---|---|
+| 10 contrôles de la PR | `e605f95` | **10/10 verts** : lint + sast + unit, postgres-valkey, rehearsal, backup-restore, images, cockpit, SDK, ML, dépendances, compose |
+| `ci` 48299737496 (après fusion) | `2d1c4b7` | unitaires **340 passés, 7 ignorés**, 13 désélectionnés (avant fusion, `c5b066a` : 309 / 6) ; ML : 0 ignoré (contrôlé par le workflow) |
+| `integration` 48299736486 (après fusion) | `2d1c4b7` | **108 passés**, 0 ignoré, 69 désélectionnés (avant : 96) |
+| `backup-restore` 48299736552 (après fusion) | `2d1c4b7` | vert |
+
+- **Le 7ᵉ test ignoré en unitaire** est le module d'intégration V27. Il se saute lui-même sans
+  `TEST_OWNER_DATABASE_URL`, et il est exécuté dans `integration` contre PostgreSQL et Valkey réels
+  (+12 tests).
+- **Couverture réelle :**
+  - annulation durable qui survit à une perte de Valkey ;
+  - `TRUNCATE` du journal d'audit refusé, même pour le propriétaire ;
+  - isolation par tenant ;
+  - séparation des responsabilités.
+- **Non couvert :**
+  - aucune exécution sur le VPS ;
+  - moteur non exposé par l'API (voir `docs/WORKFLOWS.md`) ;
+  - l'évaluation documentaire (`doc-eval`, OCR) n'a pas été relancée sur `2d1c4b7`, car le workflow
+    ne se déclenche que si certains chemins changent. Dernier run vert : `c5b066a`, juste avant la fusion.
+
+---
+
 # Rapport de qualification — campagne V11–V20 (2026-12-09)
 
 Commit `7c1b6db` (`integration/v11-v20`). **VPS OVH : rien exécuté** (aucun accès utilisé).

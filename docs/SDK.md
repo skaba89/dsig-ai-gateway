@@ -35,6 +35,11 @@ document. Documents et audit : `UnavailableError` (503) sans PostgreSQL.
 `AuthenticationError` (401), `PermissionDeniedError` (403), `QuotaExceededError` (429 `quota_exceeded`),
 `RateLimitedError` (429 de débit), `UnavailableError` (503), `InvalidRequestError` (autres 4xx).
 TypeScript ajoute `TransportError` (pas de réponse HTTP).
+`DeadlineExceededError` signale l’épuisement du délai global. En Python, cette
+erreur hérite de `TimeoutError`. En TypeScript, elle hérite de `TransportError`.
+Elle n’est levée que si **aucune réponse** n’a été reçue à temps : une réponse reçue
+(succès ou erreur HTTP) est toujours rendue telle quelle, même si l’échéance tombe
+pendant son traitement, car la passerelle a déjà exécuté et facturé la requête.
 
 ## Nouvelles tentatives (bornées : `max_retries`, `max_retry_wait_s`)
 
@@ -48,3 +53,20 @@ TypeScript ajoute `TransportError` (pas de réponse HTTP).
 Un `chat` ou une requête RAG sans réponse n'est pas réessayé : la passerelle a pu le traiter et le décompter.
 Les travaux reçoivent toujours une clé d'idempotence (aléatoire si non fournie) ; `request_id`
 (`X-Request-ID`) permet de corréler un appel avec les journaux de la passerelle.
+
+## Délais et attente des travaux
+
+- `timeout_s` (Python) et `timeoutMs` (TypeScript) fixent le budget d’une
+  opération SDK, y compris les nouvelles tentatives et leurs pauses. Le SDK
+  utilise une horloge monotone. Le plafond de connexion Python
+  `connect_timeout_s` et les délais du client HTTP fourni s’appliquent dans
+  la limite du budget restant au début d’une tentative.
+- Le client TypeScript annule la lecture réseau et du corps à l’expiration.
+  HTTPX synchrone applique ses délais par phase ou période d’inactivité. Un
+  transport Python qui ignore ces limites, ou une réponse qui arrive en plusieurs
+  fragments, peut rendre la main après le délai global. Le SDK rejette alors
+  la réponse tardive et ne lance aucune nouvelle tentative.
+- `wait_job(id, timeout_s, poll_s)` et `waitJob(id, timeoutMs, pollMs)` utilisent
+  le même délai global pour tous les GET successifs et leurs pauses. Une
+  réponse `failed` indique une erreur transitoire et la lecture continue
+  jusqu’à `succeeded`, `cancelled` ou `dead_lettered`, ou jusqu’à expiration.

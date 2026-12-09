@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  AuthenticationError, GatewayClient, InvalidRequestError, OPERATIONS, PermissionDeniedError,
+  AuthenticationError, DeadlineExceededError, GatewayClient, InvalidRequestError, OPERATIONS, PermissionDeniedError,
   QuotaExceededError, RateLimitedError, TransportError, UnavailableError,
 } from "../src/index.js";
 
@@ -81,6 +81,50 @@ test("travaux : clé d'idempotence toujours présente", async () => {
   assert.equal(seen[1]?.idempotency_key, "facture-2026-0001");
 });
 
+test("attente du travail : un échec transitoire peut être suivi d'un succès", async () => {
+  const statuses = ["failed", "queued", "succeeded"];
+  const result = await client(() => ok({ id: "j1", status: statuses.shift() })).waitJob("j1", 1_000, 0);
+  assert.equal(result.status, "succeeded");
+  assert.deepEqual(statuses, []);
+});
+
+test("délai d'attente global : couvre la pause entre deux lectures", async () => {
+  let calls = 0;
+  const c = client(() => {
+    calls++;
+    return ok({ id: "j1", status: "queued" });
+  });
+  await assert.rejects(c.waitJob("j1", 40, 5_000), DeadlineExceededError);
+  assert.equal(calls, 1);
+});
+
+test("budget de requête : Retry-After ne lance aucun appel après expiration", async () => {
+  let calls = 0;
+  const fetchImpl = (async () => {
+    calls++;
+    return err(503, "busy", { "Retry-After": "60" });
+  }) as typeof fetch;
+  const c = new GatewayClient({ baseUrl: "http://gw", apiKey: KEY, fetch: fetchImpl, timeoutMs: 40 });
+  await assert.rejects(c.models(), DeadlineExceededError);
+  assert.equal(calls, 1);
+});
+
+test("attente du travail : le délai interrompt aussi la lecture d'un corps incomplet", async () => {
+  let signal: AbortSignal | null | undefined;
+  const c = client((_url, init) => {
+    signal = init.signal;
+    return new Response(new ReadableStream({
+      start(controller) { controller.enqueue(new TextEncoder().encode('{"id":"j1",')); },
+    }));
+  });
+  await assert.rejects(c.waitJob("j1", 40, 10), DeadlineExceededError);
+  assert.ok(signal?.aborted);
+});
+
+test("délai invalide : refus de configurations non finies", () => {
+  assert.throws(() => new GatewayClient({ baseUrl: "http://gw", apiKey: KEY, timeoutMs: Infinity }), RangeError);
+});
+
 test("refus en navigateur et sans clé", () => {
   assert.throws(() => new GatewayClient({ baseUrl: "http://gw", apiKey: "" }));
   (globalThis as { window?: unknown }).window = {};
@@ -123,4 +167,26 @@ test("bout en bout contre la passerelle", { skip: !E2E_URL && "DSIG_E2E_URL non 
   assert.deepEqual((await c.adminJobs()).jobs, []);
   await assert.rejects(c.adminAudit(10), UnavailableError);
   await assert.rejects(new GatewayClient({ baseUrl: E2E_URL!, apiKey: "x".repeat(48) }).models(), AuthenticationError);
+});
+
+test("réponse reçue à la limite de l'échéance : rendue, jamais transformée en délai dépassé", async () => {
+  // Horloge simulée : la passerelle répond 200 alors que l'échéance (40 ms) vient de
+  // passer. Le résultat (traité et facturé) doit être rendu, pas DeadlineExceededError.
+  const realNow = performance.now.bind(performance);
+  let offset = 0;
+  Object.defineProperty(performance, "now", { value: () => realNow() + offset, configurable: true });
+  try {
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls++;
+      offset += 1_000;
+      return ok({ text: "4", model: "m", request_id: "r1" });
+    }) as typeof fetch;
+    const c = new GatewayClient({ baseUrl: "http://gw", apiKey: KEY, fetch: fetchImpl, timeoutMs: 40 });
+    const r = await c.chat("2+2");
+    assert.equal(r.text, "4");
+    assert.equal(calls, 1);
+  } finally {
+    Object.defineProperty(performance, "now", { value: realNow, configurable: true });
+  }
 });

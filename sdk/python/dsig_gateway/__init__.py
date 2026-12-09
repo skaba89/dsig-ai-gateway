@@ -17,6 +17,7 @@ Politique de nouvelle tentative (bornée, jamais de doublon facturé) :
 """
 from __future__ import annotations
 
+import math
 import os
 import time
 import uuid
@@ -33,6 +34,7 @@ from .types import (
     ChatResponse,
     ConfigView,
     DeleteResult,
+    DocumentAnalysis,
     IngestResult,
     JobType,
     JobView,
@@ -47,9 +49,14 @@ from .types import (
 __version__ = "0.5.0"
 __all__ = [
     "GatewayClient", "GatewayError", "AuthenticationError", "PermissionDeniedError", "QuotaExceededError",
-    "RateLimitedError", "UnavailableError", "InvalidRequestError", "TERMINAL_JOB_STATUSES", "__version__",
+    "RateLimitedError", "UnavailableError", "InvalidRequestError", "DeadlineExceededError",
+    "TERMINAL_JOB_STATUSES", "__version__",
 ]
-TERMINAL_JOB_STATUSES = frozenset({"succeeded", "failed", "cancelled", "dead_lettered"})
+TERMINAL_JOB_STATUSES = frozenset({"succeeded", "cancelled", "dead_lettered"})
+
+
+class DeadlineExceededError(TimeoutError):
+    """Budget global de l'appel ou de l'attente du travail épuisé."""
 
 
 class GatewayError(Exception):
@@ -90,7 +97,8 @@ def _retry_after(value: str | None) -> float | None:
     if not value:
         return None
     try:
-        return max(0.0, float(value))
+        seconds = float(value)
+        return max(0.0, seconds) if math.isfinite(seconds) else None
     except ValueError:
         try:
             return max(0.0, parsedate_to_datetime(value).timestamp() - time.time())
@@ -120,6 +128,18 @@ def _error(r: httpx.Response) -> GatewayError:
     return GatewayError(*args)
 
 
+def _remaining(deadline: float, operation: str) -> float:
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise DeadlineExceededError(f"délai dépassé pour {operation}")
+    return remaining
+
+
+def _validate_timeout(seconds: float, *, allow_zero: bool = False) -> None:
+    if not math.isfinite(seconds) or seconds < 0 or (seconds == 0 and not allow_zero):
+        raise ValueError("délai invalide")
+
+
 class GatewayClient:
     def __init__(self, base_url: str, api_key: str, *, timeout_s: float = 240, connect_timeout_s: float = 5,
                  max_retries: int = 3, max_retry_wait_s: float = 60,
@@ -127,6 +147,9 @@ class GatewayClient:
                  http_client: httpx.Client | None = None) -> None:
         if not api_key or len(api_key) < 32:
             raise ValueError("clé d'accès absente ou invalide")
+        _validate_timeout(timeout_s)
+        _validate_timeout(connect_timeout_s)
+        _validate_timeout(max_retry_wait_s, allow_zero=True)
         headers = {"Authorization": f"Bearer {api_key}", "User-Agent": f"dsig-gateway-python/{__version__}"}
         if http_client is not None:  # client fourni (tests de contrat, proxy d'entreprise)
             http_client.headers.update(headers)
@@ -136,6 +159,7 @@ class GatewayClient:
                                       timeout=httpx.Timeout(timeout_s, connect=connect_timeout_s))
         self.max_retries = max(0, max_retries)
         self.max_retry_wait_s = max_retry_wait_s
+        self._timeout_s = timeout_s
 
     @classmethod
     def from_env(cls, **kw: Any) -> GatewayClient:
@@ -150,31 +174,49 @@ class GatewayClient:
     def __exit__(self, *exc: object) -> None:
         self.close()
 
-    def _sleep(self, attempt: int, hint: float | None) -> None:
-        time.sleep(min(hint if hint is not None else 2 ** attempt, self.max_retry_wait_s))
+    def _retry_wait(self, attempt: int, hint: float | None, deadline: float, operation: str) -> None:
+        delay = min(hint if hint is not None else 2 ** attempt, self.max_retry_wait_s)
+        time.sleep(min(delay, _remaining(deadline, operation)))
+
+    def _attempt_timeout(self, remaining: float) -> httpx.Timeout:
+        limits = {
+            phase: min(value, remaining) if value is not None else remaining
+            for phase, value in self._http.timeout.as_dict().items()
+        }
+        return httpx.Timeout(**limits)
 
     def _request(self, method: str, path: str, *, idempotent: bool, request_id: str | None = None,
-                 **kw: Any) -> Any:
+                 deadline: float | None = None, **kw: Any) -> Any:
+        request_deadline = time.monotonic() + self._timeout_s
+        deadline = request_deadline if deadline is None else min(deadline, request_deadline)
+        operation = f"{method} {path}"
         headers = {"X-Request-ID": request_id} if request_id else None
         for attempt in range(self.max_retries + 1):
+            remaining = _remaining(deadline, operation)
             last = attempt == self.max_retries
             try:
-                r = self._http.request(method, path, headers=headers, **kw)
+                r = self._http.request(method, path, headers=headers,
+                                       timeout=self._attempt_timeout(remaining), **kw)
             except httpx.ConnectError:
+                _remaining(deadline, operation)
                 if last:
                     raise
-                self._sleep(attempt, None)
+                self._retry_wait(attempt, None, deadline, operation)
                 continue
             except httpx.TimeoutException:
+                _remaining(deadline, operation)
                 if last or not idempotent:
                     raise
-                self._sleep(attempt, None)
+                self._retry_wait(attempt, None, deadline, operation)
                 continue
+            # Une réponse reçue n'est jamais remplacée par DeadlineExceededError :
+            # la passerelle a traité (et facturé) la requête ; masquer ce résultat
+            # pousserait l'application à rappeler une opération non idempotente.
             if r.status_code < 400:
                 return r.json()
             err = _error(r)
             if isinstance(err, (RateLimitedError, UnavailableError)) and not last:
-                self._sleep(attempt, err.retry_after)
+                self._retry_wait(attempt, err.retry_after, deadline, operation)
                 continue
             raise err
         raise AssertionError("unreachable")
@@ -225,26 +267,36 @@ class GatewayClient:
             json={"type": job_type, "payload": payload, "priority": priority, "idempotency_key": key}))
 
     def job(self, job_id: str) -> JobView:
-        return cast(JobView, self._request("GET", f"/v1/jobs/{job_id}", idempotent=True))
+        return self._get_job(job_id)
+
+    def _get_job(self, job_id: str, deadline: float | None = None) -> JobView:
+        path = f"/v1/jobs/{quote(job_id, safe='')}"
+        return cast(JobView, self._request("GET", path, idempotent=True, deadline=deadline))
 
     def cancel_job(self, job_id: str) -> JobView:
-        return cast(JobView, self._request("DELETE", f"/v1/jobs/{job_id}", idempotent=True))
+        path = f"/v1/jobs/{quote(job_id, safe='')}"
+        return cast(JobView, self._request("DELETE", path, idempotent=True))
 
     def wait_job(self, job_id: str, timeout_s: float = 600, poll_s: float = 2) -> JobView:
+        _validate_timeout(timeout_s)
+        _validate_timeout(poll_s, allow_zero=True)
         deadline = time.monotonic() + timeout_s
         while True:
-            j = self.job(job_id)
+            j = self._get_job(job_id, deadline)
             if j["status"] in TERMINAL_JOB_STATUSES:
                 return j
-            if time.monotonic() > deadline:
-                raise TimeoutError(job_id)
-            time.sleep(poll_s)
+            time.sleep(min(poll_s, _remaining(deadline, f"le travail {job_id}")))
             poll_s = min(poll_s * 1.5, 15)
 
     # --- documents et RAG ------------------------------------------------------
     def extract(self, filename: str, data: bytes) -> OcrResult:
         return cast(OcrResult, self._request("POST", "/v1/documents/extract", idempotent=False,
                                              files={"file": (filename, data)}))
+
+    def analyze(self, filename: str, data: bytes) -> DocumentAnalysis:
+        """V23 : type et champs PROPOSÉS (règles déterministes) ; à valider par un humain."""
+        return cast(DocumentAnalysis, self._request("POST", "/v1/documents/analyze", idempotent=False,
+                                                    files={"file": (filename, data)}))
 
     def rag_ingest(self, filename: str, data: bytes, collection: str = "default") -> IngestResult:
         # Idempotent côté passerelle (déduplication par empreinte du contenu).

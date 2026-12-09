@@ -8,11 +8,15 @@ optionnel (``OCR_ENGINE=paddleocr``) mais n'est pas installe dans l'image Lite.
 """
 from __future__ import annotations
 
+import csv
 import io
 import os
 import shutil
+from collections.abc import Iterable
+from dataclasses import dataclass
 
 from ..contracts import OcrPage, OcrResult
+from ..contracts.documents import OcrTable
 from . import validate as v
 
 MAX_PAGES = int(os.getenv("OCR_MAX_PAGES", "50"))
@@ -21,7 +25,31 @@ MIN_TEXT_CHARS = 20  # en dessous : page consideree comme scannee
 OCR_DPI = 200
 OCR_TIMEOUT_S = int(os.getenv("OCR_PAGE_TIMEOUT_S", "60"))
 LANGS = os.getenv("OCR_LANGS", "fra+eng")
-MAX_XLSX_CELLS = 200_000
+MAX_TABLE_CELLS = 200_000
+MAX_TABLE_CHARS = 5_000_000
+CSV_SAMPLE_CHARS = 8_192
+
+
+@dataclass
+class _TableBudget:
+    error_code: str
+    cells: int = 0
+    chars: int = 0
+
+    def consume_cells(self, count: int) -> None:
+        # A row still needs storage when an input format supplies no cells for it.
+        self.cells += max(1, count)
+        if self.cells > MAX_TABLE_CELLS:
+            raise v.Rejected(self.error_code)
+
+    def collect_text(self, values: Iterable[str | None]) -> list[str | None]:
+        row = []
+        for value in values:
+            self.chars += len(value or "")
+            if self.chars > MAX_TABLE_CHARS:
+                raise v.Rejected(self.error_code)
+            row.append(value)
+        return row
 
 
 def tesseract_available() -> bool:
@@ -125,32 +153,69 @@ def _docx(data: bytes) -> list[OcrPage]:
 
     doc = docx.Document(io.BytesIO(data))
     parts = [p.text for p in doc.paragraphs if p.text.strip()]
+    tables = []
+    budget = _TableBudget("document_table_too_large")
     for table in doc.tables:
+        rows = []
         for row in table.rows:
-            parts.append(" | ".join(c.text.strip() for c in row.cells))
-    return [OcrPage(number=1, text="\n".join(parts), method="office")]
+            before, after = row.grid_cols_before, row.grid_cols_after
+            # python-docx expands merged cells when accessing row.cells.
+            width = sum(cell.grid_span for cell in row._tr.tc_lst)
+            budget.consume_cells(before + width + after)
+            values = budget.collect_text(cell.text.strip() for cell in row.cells)
+            row_values = [None] * before + values + [None] * after
+            rows.append(row_values)
+            parts.append(" | ".join(value or "" for value in values))
+        if rows:
+            tables.append(OcrTable(rows=rows))
+    return [OcrPage(number=1, text="\n".join(parts), method="office", tables=tables)]
 
 
 def _xlsx(data: bytes) -> list[OcrPage]:
     import openpyxl
 
-    wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-    pages, cells = [], 0
+    wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True, keep_links=False)
+    pages = []
+    budget = _TableBudget("spreadsheet_too_large")
     try:
         for n, ws in enumerate(wb.worksheets, start=1):
             if n > MAX_PAGES:
                 raise v.Rejected("too_many_pages")
+            # A declared width can cause a large allocation on the first read.
+            if (ws.max_column or 0) > MAX_TABLE_CELLS - budget.cells:
+                raise v.Rejected(budget.error_code)
             rows = []
+            lines = [f"# {ws.title}"]
             for row in ws.iter_rows(values_only=True):
-                cells += len(row)
-                if cells > MAX_XLSX_CELLS:
-                    raise v.Rejected("spreadsheet_too_large")
+                budget.consume_cells(len(row))
+                values = budget.collect_text(None if cell is None else str(cell) for cell in row)
+                rows.append(values)
                 if any(c is not None for c in row):
-                    rows.append(" | ".join("" if c is None else str(c) for c in row))
-            pages.append(OcrPage(number=n, text=f"# {ws.title}\n" + "\n".join(rows), method="office"))
+                    lines.append(" | ".join(cell or "" for cell in values))
+            tables = [OcrTable(name=ws.title, rows=rows)] if rows else []
+            page_text = "\n".join(lines) if len(lines) > 1 else lines[0] + "\n"
+            pages.append(OcrPage(number=n, text=page_text, method="office", tables=tables))
     finally:
         wb.close()
     return pages
+
+
+def _csv(data: bytes) -> list[OcrPage]:
+    text = data.decode("utf-8-sig")
+    try:
+        delimiter = csv.Sniffer().sniff(text[:CSV_SAMPLE_CHARS], delimiters=",;\t").delimiter
+    except csv.Error:
+        delimiter = ","
+    budget = _TableBudget("spreadsheet_too_large")
+    rows = []
+    try:
+        for row in csv.reader(io.StringIO(text, newline=""), delimiter=delimiter, strict=True):
+            budget.consume_cells(len(row))
+            rows.append(budget.collect_text(row))
+    except csv.Error:
+        raise v.Rejected("invalid_csv") from None
+    tables = [OcrTable(rows=rows)] if rows else []
+    return [OcrPage(number=1, text=text, method="text_layer", tables=tables)]
 
 
 def extract(data: bytes, filename: str | None = None, max_bytes: int = v.MAX_BYTES) -> OcrResult:
@@ -164,6 +229,8 @@ def extract(data: bytes, filename: str | None = None, max_bytes: int = v.MAX_BYT
         pages = _docx(data)
     elif checked.mime_type == v.XLSX:
         pages = _xlsx(data)
+    elif checked.mime_type == v.CSV:
+        pages = _csv(data)
     else:
         pages = [OcrPage(number=1, text=data.decode("utf-8"), method="text_layer")]
     if not any(p.text.strip() for p in pages):
