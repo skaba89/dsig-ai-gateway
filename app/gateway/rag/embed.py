@@ -38,8 +38,8 @@ class OllamaEmbedder:
     def close(self) -> None:
         self._http.close()
 
-    def _resident(self) -> bool:
-        res = self._http.get("/api/ps", timeout=2)
+    def _resident(self, timeout_s: float) -> bool:
+        res = self._http.get("/api/ps", timeout=timeout_s)
         res.raise_for_status()
         names = {m.get("name") for m in res.json().get("models") or []}
         return self._name in names or f"{self._name}:latest" in names
@@ -51,16 +51,20 @@ class OllamaEmbedder:
         génération reste soumise au contrôle mémoire du routeur, qui refusera
         proprement (503) si la place manque. Rien n'est contourné.
         """
+        if timeout_s <= 0:
+            return False
+        deadline = self._clock() + timeout_s
         try:
-            if not self._resident():
+            if not self._resident(min(2.0, timeout_s)):
                 return True
-            # Demande explicite de déchargement (sans génération).
-            self._http.post("/api/generate", json={"model": self._name, "keep_alive": 0}, timeout=timeout_s)
-            deadline = self._clock() + timeout_s
-            while self._clock() < deadline:
-                if not self._resident():
+            remaining = deadline - self._clock()
+            if remaining <= 0:
+                return False
+            self._http.post("/api/generate", json={"model": self._name, "keep_alive": 0}, timeout=remaining)
+            while (remaining := deadline - self._clock()) > 0:
+                if not self._resident(min(2.0, remaining)):
                     return True
-                self._sleep(0.2)
+                self._sleep(min(0.2, max(0.0, deadline - self._clock())))
         except (httpx.HTTPError, ValueError, AttributeError):
             return False
         return False

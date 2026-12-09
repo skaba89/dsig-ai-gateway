@@ -13,7 +13,8 @@ Une priorité supérieure passe devant les requêtes déjà en attente lorsqu'un
 Le délai maximal s'applique à toutes les priorités.
 
 La réserve mémoire hôte par défaut et la valeur minimale de `HOST_RESERVE_MIB` sont de
-3 072 Mio. Un modèle à charger doit tenir au-delà de cette réserve. La résidence est
+3 072 Mio. Un modèle à charger doit tenir au-delà de cette réserve. Un modèle résident
+est également refusé lorsque la mémoire hôte est sous le plancher. La résidence est
 revérifiée via `/api/ps` avant d'accorder ce crédit sur un appel ultérieur. Une réponse
 illisible annule le crédit. Le [contrat des modèles résidents d'Ollama](https://docs.ollama.com/api/ps)
 décrit le signal utilisé.
@@ -21,8 +22,9 @@ décrit le signal utilisé.
 Pour un essai Linux isolé avec cgroup v2, monter en lecture seule un ancêtre du cgroup
 d'Ollama dans la Gateway. Configurer `OLLAMA_CGROUP_ROOT` avec le chemin du montage et
 `OLLAMA_CGROUP_GROUP` avec le chemin relatif du groupe effectif d'Ollama. Inclure tous les
-ancêtres plafonnés dans le montage et vérifier `memory.max` et `memory.current` sous l'UID
-de la Gateway. Configurer les deux variables dans la même surcharge Compose. Une fois la
+ancêtres plafonnés dans le montage et vérifier `memory.max` et `memory.current` sur les groupes
+plafonnés sous l'UID de la Gateway. La racine cgroup v2 du noyau expose `cgroup.controllers`
+et ne fournit pas de plafond mémoire propre. Configurer les deux variables dans la même surcharge Compose. Une fois la
 sonde activée, une lecture indisponible rend la génération indisponible (HTTP 503).
 Le budget retient la limite la plus contraignante et le minimum de marge disponible sur
 la hiérarchie observée. Le plafond Docker demeure la dernière limite d'exécution.
@@ -48,9 +50,12 @@ Le défaut n'est pas la protection mémoire mais l'absence de déchargement de l
 
 Correctif, sans abaisser aucun seuil ni activer aucun modèle :
 
-- `SEQUENTIAL_MODELS=1` : BGE-M3 est appelé avec `keep_alive=0`, puis, dans la place
-  d'inférence unique et avant la génération, la passerelle demande son déchargement et
-  vérifie son absence via `/api/ps` (attente bornée à 10 s). Le routeur décide ensuite
+- `SEQUENTIAL_MODELS=1` : la recherche RAG acquiert la place d'inférence avant la
+  vectorisation et la garde jusqu'à la fin de la génération. L'indexation utilise
+  la même place pour ses appels d'embedding. Le chat partage cette admission.
+  BGE-M3 est appelé avec `keep_alive=0`. La passerelle demande son déchargement
+  avant la génération et vérifie son absence via `/api/ps` dans le même budget
+  de 10 s. Le routeur décide ensuite
   sur la mémoire réellement disponible ; si elle manque encore, 503 contrôlé.
   Métrique : `dsig_route_decisions_total{reason="embed_released"|"embed_still_resident"}`.
 - Le test `rag-eval` déclare explicitement ce profil (identique au profil VPS) et
