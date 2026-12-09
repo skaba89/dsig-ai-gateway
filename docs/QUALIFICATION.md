@@ -1,3 +1,30 @@
+# Rapport de qualification — campagne V11–V20 (2026-12-09)
+
+Commit `7c1b6db` (`integration/v11-v20`). **VPS OVH : rien exécuté** (aucun accès utilisé).
+
+| Exécution | Job | Résultat |
+|---|---|---|
+| `ci` 48199039760 | lint + sast + unit | **196 passés**, 4 modules ignorés (PostgreSQL/Valkey requis, exécutés dans `integration`) |
+| | SDK Python + TypeScript | Python **33 passés** (politique de réessai, contrat contre l'application réelle, adaptateurs V16) ; TypeScript **10/10, 0 ignoré** dont le bout en bout contre la passerelle |
+| | cockpit | Playwright **3/3** (navigateur → BFF → passerelle ; clé absente de toutes les réponses) ; captures des 13 écrans en artefact |
+| | ML (V07/V10) | 14 passés |
+| | compose + scripts + image | shellcheck, compose (3 overlays), Trivy, SBOM, **promtool/amtool + tests d'alertes** |
+| `integration` 48199039856 | PostgreSQL/pgvector + Valkey + Tesseract réels | **63 passés, 0 ignoré** (quotas concurrents, rétention, chaîne de migrations) |
+| `backup-restore` 48199039754 | sauvegarde chiffrée, archive altérée refusée (empreinte et age), restauration isolée | **PASS, RTO 1,7 s** (runner, données synthétiques) |
+| `ovh-rehearsal` 48191091618 | installation Ultra-Lite réelle sur runner, `OLLAMA_MEM_LIMIT=2g` | mécanique PASS ; inférence 0.6B 10/16, **1.7B 14/16**, pic 1 830 Mio, 0 OOM ; verdict global NO-GO (fonctionnel PARTIAL) |
+| `release` (PR #27) | images, Trivy, SBOM, signature + vérification cosign (registre jetable), clé étrangère refusée | PASS |
+
+Défauts trouvés et corrigés pendant la campagne : double tête Alembic après fusion
+V12/V13 (CI rouge → PR #23 + test de chaîne) ; empreinte de sauvegarde
+invérifiable (toute restauration aurait échoué → PR #20) ; réserve mémoire
+sous-dimensionnée au regard de l'OOM du VPS (→ 3 Gio, PR #25) ; options cosign v3
+(détecté en PR, avant toute publication) ; catalogue absent → 500 dans le cockpit.
+
+Synthétique ≠ métier : toutes les données de test sont synthétiques ; aucune
+mesure n'a été faite sur des données ou une charge de client réel.
+
+---
+
 # Rapport de qualification — campagne V03–V10 (2026-12-08)
 
 ## Périmètre réellement exécuté
