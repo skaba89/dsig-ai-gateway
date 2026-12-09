@@ -21,7 +21,7 @@ Un runner GitHub n'est **pas** l'environnement cible : rien ne dépasse 70.
 
 | Objectif | Avant | Maintenant | Preuve | Pour monter d'un niveau |
 |---|---|---|---|---|
-| Socle Ultra-Lite (auth, limites, readiness, scripts) | 70 | **80** | **sur le VPS** (2026-12-09) : budget GO, sauvegarde, installation et readiness réelle PASS, sécurité HTTP **8/8**, 0 OOM, conteneurs SaaS inchangés | étape 2 GO complète + non-régression fonctionnelle des SaaS (85) |
+| Socle Ultra-Lite (auth, limites, readiness, scripts) | 70 | **85** | **sur le VPS** (2026-12-09) : installation et readiness réelle, sécurité HTTP 8/8, fenêtre E **19/19** (401/403 par scope, 413, 422 sans écho, corrélation, mode dégradé 503 sans Ollama, reprise en 2 s), non-régression SaaS **9 URL réelles** PASS, 0 OOM (`docs/OVH-E01-E15.md`) | production supervisée (95) |
 | Inférence locale (Qwen3) | 10 | **70** | **sur le VPS** via la passerelle authentifiée : qwen3:1.7b **21/24**, médiane 3,1 s, pic 1 879 / 2 048 Mio, 0 OOM ; exploitant : qwen3:0.6b 10/10 techniques (16 s, 7–8 tokens/s), BGE-M3 opérationnel ; fonctionnel PARTIAL (connaissance sans RAG) | RAG cité sur le VPS + validation métier |
 | V03 PostgreSQL, RLS, migrations | 70 | **70** | 63 tests d'intégration réels ; chaîne 0001→0004 testée (une tête) | restauration sur gabarit cible |
 | V04 File, worker, cache | 70 | **70** | inchangé | coupure Valkey en isolé |
@@ -33,14 +33,16 @@ Un runner GitHub n'est **pas** l'environnement cible : rien ne dépasse 70.
 | Intégrations DSIG | 30 | **45** | adaptateurs V16 testés contre la passerelle réelle (Kora idempotent, drapeaux, mode dégradé) ; **aucune application connectée** | pilote Kora ou Guinea Tender en REC |
 | Exploitation (sauvegarde, restauration, retour arrière) | 35 | **70** | sauvegarde chiffrée age + empreinte, archive altérée refusée, restauration isolée **RTO 1,7 s** (runner, 1 000 docs synthétiques) | restauration chronométrée sur le VPS |
 | Licences commerciales | 65 | **70** | pip et **npm** contrôlés en CI, bloquants (`scripts/check_npm_licences.py`) | validation juridique |
-| V11 Routeur de modèles | — | **70** | 14 tests + routage réel avec Ollama dans la répétition | qualification VPS |
+| V11 Routeur de modèles | — | **80** | 14 tests ; **sur le VPS** : registre `/v1/models` (moteur up, installé/activé par modèle), modèle par défaut, qwen3:8b refusé (400 `model_not_allowed`) sans chargement | repli et disjoncteur exercés sur le VPS (85) |
 | V12 Quotas et facturation | — | **70** | réservation atomique Lua contre Valkey réel : 40 appels concurrents, limite 7 → exactement 7 ; remboursements | charge réelle en REC |
 | V14 Cockpit | — | **70** | Playwright navigateur → BFF → passerelle, **deux profils** : Ultra-Lite, et Enterprise contre **PostgreSQL et Valkey réels** (document ingéré, travail soumis, ligne d'audit et compteurs de quota relus à l'écran, 4/4 sans test ignoré) ; 13 écrans sur sources réelles ; modèle et embedding simulés (mesurés par `rag-eval`) | déploiement sur le VPS |
 | V15 SDK Python / TypeScript | — | **70** | contrat contre l'application réelle ; TS bout en bout ; types générés et vérifiés | publication + adoption par une application |
 | V17 Observabilité | — | **50** | règles et configuration validées (promtool, amtool), tests unitaires d'alertes ; jamais exécutée contre la passerelle en marche | Prometheus réel sur le VPS, envoi Telegram vérifié |
 | V19 Livraison (GHCR, signature, porte) | — | **50** | images, Trivy, SBOM, signature/vérification réelles (registre jetable) ; porte testée ; **aucune publication réelle** | clé DSIG + première version publiée + REC |
 
-## Score global : **63 / 100** (1 130 / 18)
+## Score global : **64 / 100** (1 145 / 18)
+
+Après la fenêtre E du 2026-12-09 (VPS) : socle 80 → 85, routeur 70 → 80. Avant : 63.
 
 Après V22 (2026-12-09) : cockpit 50 → 70 (e2e Enterprise contre PostgreSQL et Valkey réels). Avant : 62 (1 110 / 18).
 
