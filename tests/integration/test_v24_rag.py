@@ -63,9 +63,13 @@ def engines():
 def test_tsv_column_is_generated_with_french_stemming(engines):
     owner, _, _ = engines
     with owner.begin() as c:
-        lexemes = c.execute(text("SELECT tsv::text FROM document_chunks c JOIN documents d ON d.id = c.document_id "
-                                 "WHERE d.filename = 'paiement.txt'")).scalar_one()
-    assert "'paiement'" in lexemes and "'fournisseur'" in lexemes  # pluriels racinisés
+        matches = c.execute(
+            text("SELECT c.tsv @@ plainto_tsquery('french', :query) "
+                 "FROM document_chunks c JOIN documents d ON d.id = c.document_id "
+                 "WHERE d.filename = 'paiement.txt'"),
+            {"query": "paiement fournisseur"},
+        ).scalar_one()
+    assert matches  # les singuliers retrouvent les pluriels du document
 
 
 def test_hybrid_finds_by_stemmed_keyword_and_stays_isolated(engines):
@@ -77,7 +81,7 @@ def test_hybrid_finds_by_stemmed_keyword_and_stays_isolated(engines):
     assert ids["secret-b.txt"] not in {h.document_id for h in hits}
     # Le plein texte seul retrouve le document même quand l'empreinte lexicale de test ne
     # partage aucun mot exact (racinisation : « paiements » / « paiement »).
-    lex = rag.search(app_engine, tid, HashingEmbedder(), "paiements", collection="default",
+    lex = rag.search(app_engine, tid, HashingEmbedder(), "paiement", collection="default",
                      top_k=1, min_score=-1, mode="hybrid")
     assert lex and lex[0].document_id == ids["paiement.txt"]
 
@@ -96,8 +100,8 @@ def api(engines, tmp_path):
     _, app_engine, _ = engines
     p = tmp_path / "keys.json"
     p.write_text(json.dumps({"version": 2, "credentials": [
-        {"id": "ka", "tenant": "v24-a", "app": "a", "scopes": ["rag:read", "rag:write"], "sha256": digest(KEY_A)},
-        {"id": "kb", "tenant": "v24-b", "app": "b", "scopes": ["rag:read", "rag:write"], "sha256": digest(KEY_B)},
+        {"id": "ka", "tenant": "v24-a", "app": "app-a", "scopes": ["rag:read", "rag:write"], "sha256": digest(KEY_A)},
+        {"id": "kb", "tenant": "v24-b", "app": "app-b", "scopes": ["rag:read", "rag:write"], "sha256": digest(KEY_B)},
     ]}))
     fake = FakeOllama()
     app = create_app(Settings(keys_file=p, min_interval_s=0), httpx.MockTransport(fake.handler))
