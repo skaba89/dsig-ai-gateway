@@ -188,3 +188,15 @@ def test_api_ingest_upload(api):
                                                     "text/plain")}, headers=bearer(V2_KEY))
     assert r.status_code == 200, r.text
     assert r.json()["created"] and r.json()["chunks"] == 1
+    # V22 : trace d'audit dans la transaction de l'ingestion, sans nom de fichier ni contenu.
+    rid = r.headers["X-Request-ID"]
+    owner = create_engine(OWNER_URL)
+    try:
+        with owner.begin() as conn:
+            row = conn.execute(text("SELECT actor, action, target, detail FROM audit_log WHERE request_id = :r"),
+                               {"r": rid}).one()
+    finally:
+        owner.dispose()
+    assert (row.actor, row.action, row.target) == ("k", "document.ingest", r.json()["document_id"])
+    assert row.detail["chunks"] == 1 and row.detail["collection"] == "default"
+    assert "note.txt" not in json.dumps(row.detail) and "gasoil" not in json.dumps(row.detail)
