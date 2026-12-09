@@ -1,7 +1,8 @@
 """Validation des fichiers recus (V05), AVANT toute analyse.
 
-Le type est determine par les octets (signature), jamais par l'extension
-ni par l'en-tete Content-Type fourni par le client.
+Les signatures binaires et le decodage UTF-8 priment sur l'extension.
+Seuls les fichiers texte valides peuvent etre interpretes comme CSV.
+L'en-tete Content-Type fourni par le client est ignore.
 """
 from __future__ import annotations
 
@@ -23,7 +24,8 @@ TIFF = "image/tiff"
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 TEXT = "text/plain"
-SUPPORTED = {PDF, PNG, JPEG, TIFF, DOCX, XLSX, TEXT}
+CSV = "text/csv"
+SUPPORTED = {PDF, PNG, JPEG, TIFF, DOCX, XLSX, TEXT, CSV}
 
 
 class Rejected(Exception):
@@ -101,4 +103,8 @@ def check(data: bytes, filename: str | None, max_bytes: int = MAX_BYTES) -> Chec
         raise Rejected("empty_file")
     if len(data) > max_bytes:
         raise Rejected("file_too_large")
-    return Checked(mime_type=sniff(data), filename=safe_filename(filename), size=len(data))
+    mime_type = sniff(data)
+    name = safe_filename(filename)
+    if mime_type == TEXT and name.casefold().endswith(".csv"):
+        mime_type = CSV
+    return Checked(mime_type=mime_type, filename=name, size=len(data))
