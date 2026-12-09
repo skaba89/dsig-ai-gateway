@@ -38,6 +38,7 @@ COVERAGE = {
     ("POST", "/v1/chat"): "chat", ("GET", "/v1/models"): "models", ("GET", "/v1/usage"): "usage",
     ("POST", "/v1/jobs"): "submit_job", ("GET", "/v1/jobs/{job_id}"): "job",
     ("DELETE", "/v1/jobs/{job_id}"): "cancel_job", ("POST", "/v1/documents/extract"): "extract",
+    ("POST", "/v1/documents/analyze"): "analyze",
     ("POST", "/v1/rag/documents"): "rag_ingest", ("POST", "/v1/rag/query"): "rag_query",
     ("DELETE", "/v1/rag/documents/{document_id}"): "rag_delete",
     ("GET", "/v1/admin/organization"): "admin_organization", ("GET", "/v1/admin/security"): "admin_security",

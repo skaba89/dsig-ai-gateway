@@ -34,6 +34,7 @@ from .types import (
     ChatResponse,
     ConfigView,
     DeleteResult,
+    DocumentAnalysis,
     IngestResult,
     JobType,
     JobView,
@@ -291,6 +292,11 @@ class GatewayClient:
     def extract(self, filename: str, data: bytes) -> OcrResult:
         return cast(OcrResult, self._request("POST", "/v1/documents/extract", idempotent=False,
                                              files={"file": (filename, data)}))
+
+    def analyze(self, filename: str, data: bytes) -> DocumentAnalysis:
+        """V23 : type et champs PROPOSÉS (règles déterministes) ; à valider par un humain."""
+        return cast(DocumentAnalysis, self._request("POST", "/v1/documents/analyze", idempotent=False,
+                                                    files={"file": (filename, data)}))
 
     def rag_ingest(self, filename: str, data: bytes, collection: str = "default") -> IngestResult:
         # Idempotent côté passerelle (déduplication par empreinte du contenu).

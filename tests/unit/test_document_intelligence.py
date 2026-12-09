@@ -1,0 +1,157 @@
+"""V23 : regles d'intelligence documentaire (sans OCR) et route /v1/documents/analyze."""
+from __future__ import annotations
+
+import io
+import json
+
+import httpx
+import pytest
+from conftest import V2_KEY, bearer
+from fastapi.testclient import TestClient
+from gateway.auth import digest
+from gateway.config import Settings
+from gateway.contracts import OcrPage, OcrResult
+from gateway.documents import intelligence as intel
+from gateway.main import create_app
+
+
+def result(*pages: str, confidence: float | None = None) -> OcrResult:
+    method = "tesseract" if confidence is not None else "text_layer"
+    return OcrResult(mime_type="application/pdf", pages=[
+        OcrPage(number=i + 1, text=t, method=method, confidence=confidence) for i, t in enumerate(pages)])
+
+
+def fields(analysis) -> dict[str, str]:
+    return {f.name: f.value for f in analysis.fields}
+
+
+# --- valeurs -------------------------------------------------------------------
+
+@pytest.mark.parametrize("text,expected", [
+    ("1 475 000", ["1475000"]), ("1.475.000", ["1475000"]), ("1 475 000", ["1475000"]),
+    ("1 475 000,00", ["1475000"]), ("12,50", ["12.50"]), ("1,234.56", ["1234.56"]),
+    ("TVA 18 % 225 000", ["225000"]),  # le taux n'est pas un montant
+    ("le 05/12/2026 pour 300 000", ["300000"]),  # la date n'est pas un montant
+])
+def test_montants_normalises_en_chaine_decimale(text, expected):
+    assert [intel.format_amount(a) for a in intel._amounts(intel.fold(text))] == expected
+
+
+def test_dates_numeriques_et_en_lettres_invalides_ecartees():
+    assert [d.isoformat() for d in intel._dates("du 05/12/2026 au 2026-12-31, le 1er mars 2027")] == [
+        "2026-12-05", "2026-12-31", "2027-03-01"]
+    assert intel._dates("le 31/02/2026 ou le 2026-13-01") == []
+
+
+# --- document hors corpus (redige a part, en euros, avec decimales) ----------------
+
+FACTURE_EUR = """Atlantic Consulting SAS
+INVOICE / Facture No 2026/INV-118
+Date : 14/11/2026
+Échéance : 14/12/2026
+Total HT : 1.250,00 EUR
+TVA 20 % : 250,00 EUR
+Total TTC : 1.500,00 EUR
+"""
+
+
+def test_facture_hors_corpus_en_euros():
+    a = intel.analyze(result(FACTURE_EUR))
+    assert a.kind == "facture"
+    assert fields(a) == {"numero": "2026/INV-118", "date_document": "2026-11-14",
+                         "date_echeance": "2026-12-14", "montant_ht": "1250", "tva": "250",
+                         "montant_ttc": "1500", "devise": "EUR"}
+    assert {c.name: c.ok for c in a.checks} == {"totaux_coherents": True, "taux_tva": True,
+                                                "echeance_apres_document": True}
+    assert a.review_reasons == []
+
+
+def test_chaque_champ_porte_sa_page_et_sa_ligne_source():
+    a = intel.analyze(result("Entete sans valeur", FACTURE_EUR))
+    ttc = next(f for f in a.fields if f.name == "montant_ttc")
+    assert ttc.page == 2 and ttc.evidence == "Total TTC : 1.500,00 EUR" and ttc.confidence == 90
+
+
+def test_totaux_incoherents_signales_pour_relecture():
+    a = intel.analyze(result(FACTURE_EUR.replace("Total TTC : 1.500,00", "Total TTC : 1.900,00")))
+    assert "controle_echoue:totaux_coherents" in a.review_reasons
+
+
+def test_champ_obligatoire_manquant_et_ocr_faible_signales():
+    a = intel.analyze(result("FACTURE\nNet à payer : 300 000 GNF", confidence=41.0))
+    assert a.kind == "facture"
+    assert "champ_manquant:numero" in a.review_reasons
+    assert "champ_manquant:date_document" in a.review_reasons
+    assert "confiance_ocr_faible" in a.review_reasons
+
+
+def test_document_quelconque_non_classe_et_sans_montant():
+    a = intel.analyze(result("Note de service\nLa cantine sera fermee vendredi. Total 3 jours."))
+    assert a.kind == "autre" and a.kind_confidence == 0
+    assert "type_non_reconnu" in a.review_reasons
+    assert not {"montant_ttc", "devise", "numero"} & set(fields(a))
+
+
+def test_proforma_est_un_devis_pas_une_facture():
+    a = intel.analyze(result("FACTURE PRO FORMA N° PF00012\nMontant total : 900 000 GNF"))
+    assert a.kind == "devis" and "proforma" in a.signals
+
+
+def test_telephone_et_identifiants_ne_sont_pas_des_numeros_de_document():
+    a = intel.analyze(result("Bon de commande\nTél : 622 45 18 90\nNIF : 123456789A\nCommande n° 4512/2026"))
+    got = fields(a)
+    assert got["numero"] == "4512/2026" and got["nif"] == "123456789A"
+
+
+def test_texte_borne():
+    a = intel.analyze(result("ligne\n" * (intel.MAX_LINES + 50)))
+    assert a.kind == "autre"
+
+
+# --- route ---------------------------------------------------------------------
+
+def _docx(lines: list[str]) -> bytes:
+    import docx
+
+    d = docx.Document()
+    for line in lines:
+        d.add_paragraph(line)
+    buf = io.BytesIO()
+    d.save(buf)
+    return buf.getvalue()
+
+
+@pytest.fixture
+def api(tmp_path, fake_ollama):
+    p = tmp_path / "keys.json"
+    p.write_text(json.dumps({"version": 2, "credentials": [
+        {"id": "c1", "tenant": "kora-finance", "app": "kb", "scopes": ["documents:write"],
+         "sha256": digest(V2_KEY)},
+        {"id": "c2", "tenant": "kora-finance", "app": "ro", "scopes": ["chat"],
+         "sha256": digest("ro-" + "r" * 44)}]}))
+    with TestClient(create_app(Settings(keys_file=p), httpx.MockTransport(fake_ollama.handler))) as c:
+        yield c
+
+
+def test_route_analyse_un_docx_et_renvoie_l_extraction(api, fake_ollama):
+    data = _docx(FACTURE_EUR.splitlines())
+    r = api.post("/v1/documents/analyze", files={"file": ("f.docx", data, "application/pdf")},
+                 headers=bearer(V2_KEY))
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["kind"] == "facture"
+    assert {f["name"]: f["value"] for f in body["fields"]}["montant_ttc"] == "1500"
+    assert "Atlantic Consulting" in body["extraction"]["pages"][0]["text"]
+    assert fake_ollama.calls == []  # aucune inference de modele
+
+
+def test_route_exige_le_scope_documents_write(api):
+    r = api.post("/v1/documents/analyze", files={"file": ("a.txt", b"Facture", "text/plain")},
+                 headers=bearer("ro-" + "r" * 44))
+    assert r.status_code == 403
+
+
+def test_route_refuse_un_type_non_supporte(api):
+    r = api.post("/v1/documents/analyze", files={"file": ("x.exe", b"MZ\x00\x00", "application/pdf")},
+                 headers=bearer(V2_KEY))
+    assert r.status_code == 422 and r.json()["error"]["code"] == "unsupported_type"

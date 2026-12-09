@@ -36,6 +36,12 @@ class AdminJobList(TypedDict):
     tenant: str
 
 
+class AnalysisCheck(TypedDict):
+    detail: str
+    name: str
+    ok: bool
+
+
 class AuditEntry(TypedDict):
     action: str
     actor: str
@@ -101,6 +107,24 @@ class CredentialInfo(TypedDict):
 class DeleteResult(TypedDict):
     deleted_chunks: int
     document_id: str
+
+
+class DocumentAnalysis(TypedDict):
+    checks: NotRequired[list[AnalysisCheck]]
+    extraction: OcrResult
+    fields: NotRequired[list[ExtractedField]]
+    kind: str
+    kind_confidence: int
+    review_reasons: NotRequired[list[str]]
+    signals: NotRequired[list[str]]
+
+
+class ExtractedField(TypedDict):
+    confidence: int
+    evidence: str
+    name: str
+    page: int
+    value: str
 
 
 class IngestResult(TypedDict):
