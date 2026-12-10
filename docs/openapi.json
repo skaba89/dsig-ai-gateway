@@ -1134,6 +1134,451 @@
     "title": "OrganizationView",
     "type": "object"
    },
+   "QualityAssessment": {
+    "properties": {
+     "checks_passed": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Checks Passed",
+      "type": "array"
+     },
+     "checks_skipped": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Checks Skipped",
+      "type": "array"
+     },
+     "corrected_fields": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Corrected Fields",
+      "type": "array"
+     },
+     "decision": {
+      "enum": [
+       "blocked",
+       "review",
+       "ready"
+      ],
+      "title": "Decision",
+      "type": "string"
+     },
+     "evaluated_on": {
+      "format": "date",
+      "title": "Evaluated On",
+      "type": "string"
+     },
+     "human_validation_required": {
+      "const": true,
+      "default": true,
+      "title": "Human Validation Required",
+      "type": "boolean"
+     },
+     "issues": {
+      "items": {
+       "$ref": "#/components/schemas/QualityIssueView"
+      },
+      "title": "Issues",
+      "type": "array"
+     },
+     "policy_fingerprint": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Policy Fingerprint",
+      "type": "string"
+     },
+     "validated_fields": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Validated Fields",
+      "type": "array"
+     }
+    },
+    "required": [
+     "evaluated_on",
+     "policy_fingerprint",
+     "decision",
+     "validated_fields",
+     "corrected_fields",
+     "checks_passed",
+     "checks_skipped",
+     "issues"
+    ],
+    "title": "QualityAssessment",
+    "type": "object"
+   },
+   "QualityCandidate": {
+    "additionalProperties": false,
+    "properties": {
+     "confidence": {
+      "maximum": 100.0,
+      "minimum": 0.0,
+      "title": "Confidence",
+      "type": "integer"
+     },
+     "field": {
+      "pattern": "^[a-z][a-z0-9_-]{0,62}$",
+      "title": "Field",
+      "type": "string"
+     },
+     "origin": {
+      "enum": [
+       "rule",
+       "ocr",
+       "llm"
+      ],
+      "title": "Origin",
+      "type": "string"
+     },
+     "page": {
+      "anyOf": [
+       {
+        "maximum": 10000.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Page"
+     },
+     "raw": {
+      "maxLength": 512,
+      "title": "Raw",
+      "type": "string"
+     }
+    },
+    "required": [
+     "field",
+     "raw",
+     "confidence",
+     "origin"
+    ],
+    "title": "QualityCandidate",
+    "type": "object"
+   },
+   "QualityDecisionCreate": {
+    "additionalProperties": false,
+    "properties": {
+     "acknowledged": {
+      "items": {
+       "maxLength": 128,
+       "pattern": "^[a-z0-9_]+:[a-z0-9_]+(#[0-9]+)?$",
+       "type": "string"
+      },
+      "maxItems": 250,
+      "title": "Acknowledged",
+      "type": "array"
+     },
+     "approve": {
+      "title": "Approve",
+      "type": "boolean"
+     },
+     "digest": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Digest",
+      "type": "string"
+     },
+     "reason_code": {
+      "anyOf": [
+       {
+        "pattern": "^[a-z][a-z_-]{0,30}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason Code"
+     }
+    },
+    "required": [
+     "digest",
+     "approve"
+    ],
+    "title": "QualityDecisionCreate",
+    "type": "object"
+   },
+   "QualityDecisionView": {
+    "properties": {
+     "acknowledged": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Acknowledged",
+      "type": "array"
+     },
+     "decided_at": {
+      "format": "date-time",
+      "title": "Decided At",
+      "type": "string"
+     },
+     "decision": {
+      "enum": [
+       "approved",
+       "rejected"
+      ],
+      "title": "Decision",
+      "type": "string"
+     },
+     "digest": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Digest",
+      "type": "string"
+     },
+     "dossier_id": {
+      "format": "uuid",
+      "title": "Dossier Id",
+      "type": "string"
+     },
+     "issue_codes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Issue Codes",
+      "type": "array"
+     },
+     "policy_id": {
+      "title": "Policy Id",
+      "type": "string"
+     },
+     "reason_code": {
+      "title": "Reason Code",
+      "type": "string"
+     },
+     "report_decision": {
+      "enum": [
+       "blocked",
+       "review",
+       "ready"
+      ],
+      "title": "Report Decision",
+      "type": "string"
+     },
+     "reviewer": {
+      "title": "Reviewer",
+      "type": "string"
+     },
+     "submitted_by": {
+      "title": "Submitted By",
+      "type": "string"
+     }
+    },
+    "required": [
+     "dossier_id",
+     "digest",
+     "policy_id",
+     "report_decision",
+     "decision",
+     "submitted_by",
+     "reviewer",
+     "acknowledged",
+     "issue_codes",
+     "reason_code",
+     "decided_at"
+    ],
+    "title": "QualityDecisionView",
+    "type": "object"
+   },
+   "QualityDossier": {
+    "properties": {
+     "assessment": {
+      "$ref": "#/components/schemas/QualityAssessment"
+     },
+     "digest": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Digest",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "policy_id": {
+      "title": "Policy Id",
+      "type": "string"
+     },
+     "reference": {
+      "title": "Reference",
+      "type": "string"
+     },
+     "submitted_at": {
+      "format": "date-time",
+      "title": "Submitted At",
+      "type": "string"
+     },
+     "submitted_by": {
+      "title": "Submitted By",
+      "type": "string"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "reference",
+     "version",
+     "policy_id",
+     "digest",
+     "submitted_by",
+     "submitted_at",
+     "assessment"
+    ],
+    "title": "QualityDossier",
+    "type": "object"
+   },
+   "QualityDossierCreate": {
+    "additionalProperties": false,
+    "properties": {
+     "candidates": {
+      "items": {
+       "$ref": "#/components/schemas/QualityCandidate"
+      },
+      "maxItems": 200,
+      "title": "Candidates",
+      "type": "array"
+     },
+     "policy_id": {
+      "maxLength": 80,
+      "pattern": "^[a-z0-9-]+\\.[a-z0-9-]+$",
+      "title": "Policy Id",
+      "type": "string"
+     },
+     "reference": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$",
+      "title": "Reference",
+      "type": "string"
+     },
+     "upstream_flags": {
+      "items": {
+       "pattern": "^[a-z][a-z0-9_-]{0,62}$",
+       "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Upstream Flags",
+      "type": "array"
+     },
+     "version": {
+      "maximum": 2147483647.0,
+      "minimum": 1.0,
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "reference",
+     "version",
+     "policy_id",
+     "candidates"
+    ],
+    "title": "QualityDossierCreate",
+    "type": "object"
+   },
+   "QualityDossierHistory": {
+    "properties": {
+     "decisions": {
+      "items": {
+       "$ref": "#/components/schemas/QualityDecisionView"
+      },
+      "title": "Decisions",
+      "type": "array"
+     },
+     "dossier": {
+      "$ref": "#/components/schemas/QualityDossier"
+     }
+    },
+    "required": [
+     "dossier",
+     "decisions"
+    ],
+    "title": "QualityDossierHistory",
+    "type": "object"
+   },
+   "QualityEvidenceRef": {
+    "properties": {
+     "origin": {
+      "enum": [
+       "rule",
+       "ocr",
+       "llm",
+       "human"
+      ],
+      "title": "Origin",
+      "type": "string"
+     },
+     "page": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Page"
+     }
+    },
+    "required": [
+     "origin",
+     "page"
+    ],
+    "title": "QualityEvidenceRef",
+    "type": "object"
+   },
+   "QualityIssueView": {
+    "properties": {
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "field": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Field"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "severity": {
+      "enum": [
+       "block",
+       "review"
+      ],
+      "title": "Severity",
+      "type": "string"
+     },
+     "sources": {
+      "items": {
+       "$ref": "#/components/schemas/QualityEvidenceRef"
+      },
+      "title": "Sources",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "code",
+     "severity",
+     "field",
+     "sources"
+    ],
+    "title": "QualityIssueView",
+    "type": "object"
+   },
    "QuotaLimit": {
     "description": "Une limite d'un plan. ``limit`` absent = illimité pour ce compteur.",
     "properties": {
@@ -2259,6 +2704,263 @@
     "summary": "List Models",
     "tags": [
      "models"
+    ]
+   }
+  },
+  "/v1/quality/dossiers": {
+   "post": {
+    "description": "Evaluate the producer's candidates and submit an immutable version for review.",
+    "operationId": "submit_quality_dossier_v1_quality_dossiers_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/QualityDossierCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QualityDossier"
+        }
+       }
+      },
+      "description": "OK"
+     },
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QualityDossier"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Submit Quality Dossier",
+    "tags": [
+     "quality"
+    ]
+   }
+  },
+  "/v1/quality/dossiers/{dossier_id}": {
+   "get": {
+    "operationId": "get_quality_dossier_v1_quality_dossiers__dossier_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dossier_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Dossier Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QualityDossier"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Quality Dossier",
+    "tags": [
+     "quality"
+    ]
+   }
+  },
+  "/v1/quality/dossiers/{dossier_id}/decision": {
+   "post": {
+    "operationId": "decide_quality_dossier_v1_quality_dossiers__dossier_id__decision_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dossier_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Dossier Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/QualityDecisionCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QualityDecisionView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Decide Quality Dossier",
+    "tags": [
+     "quality"
+    ]
+   }
+  },
+  "/v1/quality/dossiers/{dossier_id}/history": {
+   "get": {
+    "operationId": "quality_dossier_history_v1_quality_dossiers__dossier_id__history_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dossier_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Dossier Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QualityDossierHistory"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Quality Dossier History",
+    "tags": [
+     "quality"
     ]
    }
   },

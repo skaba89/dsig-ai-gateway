@@ -44,6 +44,10 @@ COVERAGE = {
     ("GET", "/v1/admin/organization"): "admin_organization", ("GET", "/v1/admin/security"): "admin_security",
     ("GET", "/v1/admin/config"): "admin_config", ("GET", "/v1/admin/jobs"): "admin_jobs",
     ("GET", "/v1/admin/documents"): "admin_documents", ("GET", "/v1/admin/audit"): "admin_audit",
+    ("POST", "/v1/quality/dossiers"): "quality_submit",
+    ("GET", "/v1/quality/dossiers/{dossier_id}"): "quality_dossier",
+    ("POST", "/v1/quality/dossiers/{dossier_id}/decision"): "quality_decide",
+    ("GET", "/v1/quality/dossiers/{dossier_id}/history"): "quality_history",
 }
 
 

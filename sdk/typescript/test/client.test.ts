@@ -145,6 +145,40 @@ test("contrat : chaque opération /v1 de l'OpenAPI est couverte", () => {
   for (const name of Object.values(OPERATIONS)) assert.equal(typeof GatewayClient.prototype[name], "function");
 });
 
+test("qualité : les requêtes suivent le contrat et le rejeu garde le condensat", async () => {
+  const seen: Array<{ url: string; method: string | undefined; body?: string; requestId?: string }> = [];
+  const id = "89454148-ed99-4f82-b657-06563623e4ad";
+  const digest = "a".repeat(64);
+  const submitted = { id, digest };
+  let decisions = 0;
+  const gateway = client((url, init) => {
+    seen.push({ url, method: init.method, body: init.body as string | undefined,
+      requestId: (init.headers as Record<string, string>)["X-Request-ID"] });
+    if (url.endsWith("/decision")) {
+      return ++decisions === 1 ? err(503, "quality_audit_unavailable", { "Retry-After": "0" })
+        : ok({ dossier_id: id, digest, decision: "approved" });
+    }
+    return url.endsWith("/history") ? ok({ dossier: submitted, decisions: [] }) : ok(submitted);
+  });
+  const body = { reference: "expense-source-a", version: 1, policy_id: "kora-finance.invoice", candidates: [] };
+  assert.equal((await gateway.qualitySubmit(body, "quality-submit-01")).id, id);
+  assert.equal((await gateway.qualityDossier(id)).digest, digest);
+  assert.equal((await gateway.qualityDecide(id, { digest, approve: true }, "quality-review-01")).decision,
+    "approved");
+  assert.equal((await gateway.qualityHistory(id)).dossier.id, id);
+  assert.deepEqual(seen.map((x) => [x.method, x.url]), [
+    ["POST", "http://gw/v1/quality/dossiers"], ["GET", `http://gw/v1/quality/dossiers/${id}`],
+    ["POST", `http://gw/v1/quality/dossiers/${id}/decision`],
+    ["POST", `http://gw/v1/quality/dossiers/${id}/decision`],
+    ["GET", `http://gw/v1/quality/dossiers/${id}/history`],
+  ]);
+  assert.deepEqual(JSON.parse(seen[0]!.body!), body);
+  assert.equal(seen[0]!.requestId, "quality-submit-01");
+  assert.deepEqual(seen[2], seen[3]);
+  assert.deepEqual(JSON.parse(seen[3]!.body!), { digest, approve: true });
+  assert.equal(seen[3]!.requestId, "quality-review-01");
+});
+
 // Bout en bout contre une passerelle réelle (Ollama simulé) lancée par la CI.
 const E2E_URL = process.env.DSIG_E2E_URL;
 test("bout en bout contre la passerelle", { skip: !E2E_URL && "DSIG_E2E_URL non défini" }, async () => {

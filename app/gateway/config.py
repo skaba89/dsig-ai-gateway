@@ -98,6 +98,8 @@ class Settings:
     models_file: Path | None = None
     host_reserve_mib: int = MIN_HOST_RESERVE_MIB
     engine_memory_probe: EngineMemoryProbe | None = None
+    quality_api_enabled: bool = False
+    quality_access_file: Path | None = None
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -108,6 +110,7 @@ class Settings:
         if model not in allowed:
             raise ValueError(f"AI_MODEL {model!r} is not in AI_ALLOWED_MODELS")
         host_reserve = _int("HOST_RESERVE_MIB", cls.host_reserve_mib)
+        quality_access = os.getenv("QUALITY_ACCESS_FILE")
         if host_reserve < MIN_HOST_RESERVE_MIB:
             raise ValueError("HOST_RESERVE_MIB must be at least 3072")
         return cls(
@@ -135,4 +138,6 @@ class Settings:
             models_file=Path(os.environ["MODELS_FILE"]) if os.getenv("MODELS_FILE") else None,
             host_reserve_mib=host_reserve,
             engine_memory_probe=_engine_memory_probe(),
+            quality_api_enabled=_bool("QUALITY_API_ENABLED", cls.quality_api_enabled),
+            quality_access_file=Path(quality_access) if quality_access else None,
         )

@@ -13,7 +13,8 @@
  */
 import type {
   AdminDocumentList, AdminJobList, AuditList, ChatResponse, ConfigView, DeleteResult, DocumentAnalysis, IngestResult, JobType, JobView,
-  ModelList, OcrResult, OrganizationView, RagAnswer, SecurityView, UsageView,
+  ModelList, OcrResult, OrganizationView, QualityDecisionCreate, QualityDecisionView, QualityDossier,
+  QualityDossierCreate, QualityDossierHistory, RagAnswer, SecurityView, UsageView,
 } from "./types.js";
 
 export type * from "./types.js";
@@ -253,6 +254,23 @@ export class GatewayClient {
     return this.call("GET", `/v1/admin/audit?limit=${Math.trunc(limit)}`, { idempotent: true });
   }
 
+  qualitySubmit(json: QualityDossierCreate, requestId?: string): Promise<QualityDossier> {
+    return this.call("POST", "/v1/quality/dossiers", { idempotent: true, requestId, json });
+  }
+
+  qualityDossier(dossierId: string): Promise<QualityDossier> {
+    return this.call("GET", `/v1/quality/dossiers/${encodeURIComponent(dossierId)}`, { idempotent: true });
+  }
+
+  qualityDecide(dossierId: string, json: QualityDecisionCreate, requestId?: string): Promise<QualityDecisionView> {
+    return this.call("POST", `/v1/quality/dossiers/${encodeURIComponent(dossierId)}/decision`,
+      { idempotent: true, requestId, json });
+  }
+
+  qualityHistory(dossierId: string): Promise<QualityDossierHistory> {
+    return this.call("GET", `/v1/quality/dossiers/${encodeURIComponent(dossierId)}/history`, { idempotent: true });
+  }
+
   submitJob(type: JobType, payload: Record<string, unknown>,
     o: { priority?: number; idempotencyKey?: string; requestId?: string; timeoutMs?: number } = {}): Promise<JobView> {
     let deadline: number | undefined;
@@ -336,4 +354,7 @@ export const OPERATIONS: Record<string, keyof GatewayClient> = {
   "GET /v1/admin/organization": "adminOrganization", "GET /v1/admin/security": "adminSecurity",
   "GET /v1/admin/config": "adminConfig", "GET /v1/admin/jobs": "adminJobs",
   "GET /v1/admin/documents": "adminDocuments", "GET /v1/admin/audit": "adminAudit",
+  "POST /v1/quality/dossiers": "qualitySubmit", "GET /v1/quality/dossiers/{dossier_id}": "qualityDossier",
+  "POST /v1/quality/dossiers/{dossier_id}/decision": "qualityDecide",
+  "GET /v1/quality/dossiers/{dossier_id}/history": "qualityHistory",
 };
