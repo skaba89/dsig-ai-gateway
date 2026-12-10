@@ -44,14 +44,30 @@ jobs:
           sudo apt-get install -y -q --no-install-recommends tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng fonts-dejavu-core
           tesseract --version | head -1
       - run: pip install -r app/requirements-dev.txt
-      - name: tests d'integration
-        id: run
+      - name: provenance du checkout réellement testé
         run: |
-          if [ ! -d tests/integration ]; then echo "aucun test d'integration sur cette branche"; exit 0; fi
-          echo "present=1" >> "$GITHUB_OUTPUT"
-          python -m pytest -m integration -v -rs --junitxml=reports/integration.xml tests/integration
+          mkdir -p reports
+          export TESTED_SHA="$(git rev-parse HEAD)"
+          test "$TESTED_SHA" = "$GITHUB_SHA"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          event = os.environ["GITHUB_EVENT_NAME"]
+          payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+          pr = payload.get("pull_request")
+          tested = os.environ["TESTED_SHA"]
+          revision = {
+              "event": event, "tested_sha": tested,
+              "head_sha": pr["head"]["sha"] if pr else tested,
+              "base_sha": pr["base"]["sha"] if pr else None,
+              "pull_request": payload["number"] if pr else None,
+          }
+          Path("reports/integration-revision.json").write_text(json.dumps(revision) + "\n")
+          PY
+      - name: tests d'integration
+        run: python -m pytest -m integration -v -rs --junitxml=reports/integration.xml tests/integration
       - name: aucun test d'integration ignore
-        if: steps.run.outputs.present == '1'
         run: |
           python - <<'PY'
           import xml.etree.ElementTree as ET

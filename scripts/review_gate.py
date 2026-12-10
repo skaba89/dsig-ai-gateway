@@ -106,9 +106,12 @@ def check_snapshot(rollup: list[dict], required: set[str]) -> dict[str, str]:
 def integration_counts(path: Path) -> dict[str, int]:
     with path.open("rb") as source:
         data = source.read(2_000_001)
-    if len(data) > 2_000_000 or b"<!DOCTYPE" in data or b"<!ENTITY" in data:
+    if len(data) > 2_000_000:
         raise GateError("Rapport JUnit inattendu")
-    root = ElementTree.fromstring(data)  # noqa: S314 - bounded JUnit, no declarations
+    document = data.decode("utf-8-sig")
+    if "<!DOCTYPE" in document or "<!ENTITY" in document:
+        raise GateError("Rapport JUnit inattendu")
+    root = ElementTree.fromstring(document)  # noqa: S314 - bounded UTF-8 JUnit, no declarations
     suites = [root] if root.tag == "testsuite" else root.findall("testsuite")
     fields = ("tests", "skipped", "failures", "errors")
     rows = [[int(suite.attrib[field]) for field in fields] for suite in suites]
@@ -117,7 +120,32 @@ def integration_counts(path: Path) -> dict[str, int]:
     return dict(zip(fields, map(sum, zip(*rows, strict=True)), strict=True))
 
 
-def integration_evidence(repo: str, run_id: str, sha: str, event: str) -> dict:
+def tested_revision(path: Path, sha: str, *, base: str | None = None, pr: int | None = None) -> str:
+    if not path.exists():
+        if pr is None:
+            return sha  # Les rapports historiques push sont déjà attachés au commit testé.
+        raise GateError("Provenance du checkout d'intégration absente")
+    with path.open("rb") as source:
+        raw = source.read(2049)
+    if len(raw) > 2048:
+        raise GateError("Provenance du checkout inattendue")
+    record = json.loads(raw)
+    if not isinstance(record, dict):
+        raise GateError("Provenance du checkout inattendue")
+    tested = record.get("tested_sha")
+    event = "pull_request" if pr is not None else "push"
+    if (record.get("event") != event or record.get("head_sha") != sha
+            or record.get("base_sha") != base or record.get("pull_request") != pr
+            or not isinstance(tested, str) or not re.fullmatch(r"[a-f0-9]{40}", tested)):
+        raise GateError("Intégration exécutée sur une autre tête, une autre base ou une autre PR")
+    if pr is None and tested != sha:
+        raise GateError("Le checkout post-fusion diffère du commit attendu")
+    return tested
+
+
+def integration_evidence(repo: str, run_id: str, sha: str, *, base: str | None = None,
+                         pr: int | None = None) -> dict:
+    event = "pull_request" if pr is not None else "push"
     run = json.loads(gh("api", f"repos/{repo}/actions/runs/{run_id}"))
     if (run["head_sha"] != sha or run["event"] != event or run["conclusion"] != "success"
             or run["path"] != ".github/workflows/integration.yml"):
@@ -125,7 +153,12 @@ def integration_evidence(repo: str, run_id: str, sha: str, event: str) -> dict:
     with tempfile.TemporaryDirectory() as folder:
         gh("run", "download", run_id, "--repo", repo, "--name", "integration-report", "--dir", folder)
         counts = integration_counts(Path(folder) / "integration.xml")
-    return {"run": run["html_url"], **counts}
+        tested = tested_revision(Path(folder) / "integration-revision.json", sha, base=base, pr=pr)
+    if pr is not None:
+        merge = json.loads(gh("api", f"repos/{repo}/commits/{tested}"))
+        if [parent["sha"] for parent in merge["parents"]] != [base, sha]:
+            raise GateError("Les parents du checkout testé diffèrent de la base et de la tête actuelles")
+    return {"run": run["html_url"], "tested_sha": tested, **counts}
 
 
 def unresolved_threads(repo: str, number: int) -> list[str]:
@@ -163,7 +196,7 @@ def pre_merge(repo: str, number: int, sha: str, required_checks: set[str]) -> di
     run_id = re.search(r"/actions/runs/(\d+)/", url)
     if not run_id:
         raise GateError("Run d'intégration GitHub introuvable")
-    evidence = integration_evidence(repo, run_id[1], sha, "pull_request")
+    evidence = integration_evidence(repo, run_id[1], sha, base=pr["base"]["sha"], pr=number)
     current = json.loads(gh("api", endpoint))
     if (current["head"]["sha"], current["base"]["sha"], current["state"]) != (sha, pr["base"]["sha"], "open"):
         raise GateError("La tête ou sa base a changé pendant la qualification")
@@ -185,7 +218,7 @@ def post_merge(repo: str, number: int, sha: str) -> dict:
     incomplete = {name for name in PUSH_WORKFLOWS if by_name.get(name, {}).get("conclusion") != "success"}
     if incomplete:
         raise GateError("Qualification après fusion incomplète: " + ", ".join(sorted(incomplete)))
-    evidence = integration_evidence(repo, str(by_name["integration"]["databaseId"]), sha, "push")
+    evidence = integration_evidence(repo, str(by_name["integration"]["databaseId"]), sha)
     return {"head": pr["head"]["sha"], "author": pr["user"]["login"],
             "workflows": {name: by_name[name]["url"] for name in sorted(PUSH_WORKFLOWS)},
             "integration": evidence}

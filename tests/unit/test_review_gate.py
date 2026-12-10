@@ -53,6 +53,34 @@ def test_junit_requires_no_skips_or_failures_in_any_suite(tmp_path):
         gate.integration_counts(path)
 
 
+def test_integration_revision_refuses_a_stale_base_or_another_pull_request(tmp_path):
+    head, base, merged = SHA, "b" * 40, "c" * 40
+    path = tmp_path / "integration-revision.json"
+    path.write_text(json.dumps({
+        "event": "pull_request", "head_sha": head, "base_sha": base, "pull_request": 73,
+        "tested_sha": merged,
+    }))
+    assert gate.tested_revision(path, head, base=base, pr=73) == merged
+    with pytest.raises(gate.GateError, match="autre base"):
+        gate.tested_revision(path, head, base="d" * 40, pr=73)
+    with pytest.raises(gate.GateError, match="autre PR"):
+        gate.tested_revision(path, head, base=base, pr=74)
+
+
+def test_pre_merge_evidence_requires_a_revision_and_legacy_push_remains_readable(tmp_path):
+    path = tmp_path / "integration-revision.json"
+    with pytest.raises(gate.GateError, match="absente"):
+        gate.tested_revision(path, SHA, base="b" * 40, pr=73)
+    assert gate.tested_revision(path, SHA) == SHA
+
+
+def test_junit_refuses_xml_declarations_of_external_content(tmp_path):
+    path = tmp_path / "integration.xml"
+    path.write_text('<?xml version="1.0"?><!DOCTYPE testsuite><testsuite/>', encoding="utf-8")
+    with pytest.raises(gate.GateError, match="inattendu"):
+        gate.integration_counts(path)
+
+
 def test_reviewer_threads_are_paginated(monkeypatch):
     cursors = []
 
