@@ -11,11 +11,10 @@ from __future__ import annotations
 
 import json
 
-import httpx
 import pytest
+from conftest import create_app_with_fake_ollama
 from fastapi.testclient import TestClient
 from gateway.config import Settings
-from gateway.main import create_app
 
 # Clés au format V0.1 exact (01-bootstrap.sh V0.1 : {nom: token_urlsafe(48)}).
 V01_KEYS = {"kora-finance": "k" * 64, "guinea-tender-ia": "g" * 64, "qualification": "q" * 64}
@@ -25,9 +24,10 @@ V01_KEYS = {"kora-finance": "k" * 64, "guinea-tender-ia": "g" * 64, "qualificati
 def v01(tmp_path, fake_ollama):
     p = tmp_path / "keys.json"
     p.write_text(json.dumps(V01_KEYS))
-    app = create_app(Settings(keys_file=p, min_interval_s=0, max_wait_s=1, model="qwen3:1.7b",
-                              allowed_models=("qwen3:1.7b",)),
-                     httpx.MockTransport(fake_ollama.handler))
+    app = create_app_with_fake_ollama(
+        Settings(keys_file=p, min_interval_s=0, max_wait_s=1, model="qwen3:1.7b", allowed_models=("qwen3:1.7b",)),
+        fake_ollama,
+    )
     fake_ollama.models = {"qwen3:1.7b"}
     with TestClient(app) as c:
         yield c
