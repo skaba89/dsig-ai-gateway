@@ -41,6 +41,11 @@ from .types import (
     ModelList,
     OcrResult,
     OrganizationView,
+    QualityDecisionCreate,
+    QualityDecisionView,
+    QualityDossier,
+    QualityDossierCreate,
+    QualityDossierHistory,
     RagAnswer,
     SecurityView,
     UsageView,
@@ -256,6 +261,27 @@ class GatewayClient:
     def admin_audit(self, limit: int = 100) -> AuditList:
         return cast(AuditList, self._request("GET", "/v1/admin/audit", idempotent=True,
                                              params={"limit": limit}))
+
+    def quality_submit(self, body: QualityDossierCreate, *, request_id: str | None = None) -> QualityDossier:
+        return cast(QualityDossier, self._request(
+            "POST", "/v1/quality/dossiers", idempotent=True, request_id=request_id, json=body,
+        ))
+
+    def quality_dossier(self, dossier_id: str) -> QualityDossier:
+        path = f"/v1/quality/dossiers/{quote(dossier_id, safe='')}"
+        return cast(QualityDossier, self._request("GET", path, idempotent=True))
+
+    def quality_decide(
+        self, dossier_id: str, body: QualityDecisionCreate, *, request_id: str | None = None,
+    ) -> QualityDecisionView:
+        path = f"/v1/quality/dossiers/{quote(dossier_id, safe='')}/decision"
+        return cast(QualityDecisionView, self._request(
+            "POST", path, idempotent=True, request_id=request_id, json=body,
+        ))
+
+    def quality_history(self, dossier_id: str) -> QualityDossierHistory:
+        path = f"/v1/quality/dossiers/{quote(dossier_id, safe='')}/history"
+        return cast(QualityDossierHistory, self._request("GET", path, idempotent=True))
 
     # --- travaux asynchrones ---------------------------------------------------
     def submit_job(self, job_type: JobType, payload: dict[str, Any], *, priority: int = 5,

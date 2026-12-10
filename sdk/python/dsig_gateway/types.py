@@ -201,6 +201,84 @@ class OrganizationView(TypedDict):
     tenant: str
 
 
+class QualityAssessment(TypedDict):
+    checks_passed: list[str]
+    checks_skipped: list[str]
+    corrected_fields: list[str]
+    decision: str
+    evaluated_on: str
+    human_validation_required: NotRequired[bool]
+    issues: list[QualityIssueView]
+    policy_fingerprint: str
+    validated_fields: list[str]
+
+
+class QualityCandidate(TypedDict):
+    confidence: int
+    field: str
+    origin: str
+    page: NotRequired[int | None]
+    raw: str
+
+
+class QualityDecisionCreate(TypedDict):
+    acknowledged: NotRequired[list[str]]
+    approve: bool
+    digest: str
+    reason_code: NotRequired[str | None]
+
+
+class QualityDecisionView(TypedDict):
+    acknowledged: list[str]
+    decided_at: str
+    decision: str
+    digest: str
+    dossier_id: str
+    issue_codes: list[str]
+    policy_id: str
+    reason_code: str
+    report_decision: str
+    reviewer: str
+    submitted_by: str
+
+
+class QualityDossier(TypedDict):
+    assessment: QualityAssessment
+    digest: str
+    id: str
+    policy_id: str
+    reference: str
+    submitted_at: str
+    submitted_by: str
+    version: int
+
+
+class QualityDossierCreate(TypedDict):
+    candidates: list[QualityCandidate]
+    policy_id: str
+    reference: str
+    upstream_flags: NotRequired[list[str]]
+    version: int
+
+
+class QualityDossierHistory(TypedDict):
+    decisions: list[QualityDecisionView]
+    dossier: QualityDossier
+
+
+class QualityEvidenceRef(TypedDict):
+    origin: str
+    page: int | None
+
+
+class QualityIssueView(TypedDict):
+    code: str
+    field: str | None
+    id: str
+    severity: str
+    sources: list[QualityEvidenceRef]
+
+
 class QuotaLimit(TypedDict):
     counter: str
     limit: NotRequired[int | None]

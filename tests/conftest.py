@@ -6,6 +6,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
@@ -46,6 +47,13 @@ class FakeOllama:
         return httpx.Response(404)
 
 
+def create_app_with_fake_ollama(settings: Settings, fake: FakeOllama, *, redis_client=None) -> FastAPI:
+    app = create_app(settings, httpx.MockTransport(fake.handler), redis_client=redis_client)
+    # The model is simulated, so admission tests supply their own memory probe.
+    app.state.headroom = lambda: 10_000
+    return app
+
+
 @pytest.fixture
 def keys_file(tmp_path: Path) -> Path:
     p = tmp_path / "keys.json"
@@ -79,7 +87,7 @@ def settings(keys_file: Path) -> Settings:
 
 @pytest.fixture
 def client(settings: Settings, fake_ollama: FakeOllama):
-    app = create_app(settings, httpx.MockTransport(fake_ollama.handler))
+    app = create_app_with_fake_ollama(settings, fake_ollama)
     with TestClient(app) as c:
         yield c
 
