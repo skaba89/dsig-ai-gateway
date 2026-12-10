@@ -41,6 +41,8 @@ services:
     environment:
       DATABASE_URL_FILE: /run/dsig/database_url
       REDIS_URL: redis://valkey:6379/0
+      QUALITY_API_ENABLED: ${QUALITY_API_ENABLED:-false}
+      QUALITY_ACCESS_FILE: ${QUALITY_ACCESS_FILE:-/run/dsig/quality-access.json}
     depends_on:
       postgres:
         condition: service_healthy

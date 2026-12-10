@@ -57,6 +57,13 @@ L'étape 2 enchaîne, avec arrêt au premier échec bloquant : sauvegarde
 simulation, inférence réelle mesurée (`22-inference-measure.sh`), contrôles de
 sécurité HTTP (`05-security.sh`), instantané SaaS « après » et comparaison.
 
+Pour qualifier une image signée et publiée par empreinte, utiliser
+`QUALIFICATION_EXISTING_RELEASE=yes` après son installation sur la cible de
+recette isolée et avec le checkout du commit du manifeste. Ce mode utilise le
+conteneur en service et relève l’empreinte observée avant et après les tests.
+La lecture seule et la répétition GitHub restent des preuves distinctes.
+[Procédure de livraison](DELIVERY.md)
+
 ## Preuves produites (à archiver)
 
 | Fichier | Contenu |

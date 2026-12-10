@@ -15,7 +15,9 @@ dans son propre stockage. Les routes sont désactivées par défaut.
    ne donne aucun droit sur ces routes.
 3. Monter un fichier d’autorisation en lecture seule et configurer
    `QUALITY_ACCESS_FILE` avec son chemin. Activer `QUALITY_API_ENABLED=1`
-   uniquement pour le profil de recette désigné.
+   uniquement pour le profil de recette désigné. L’overlay Compose Enterprise
+   transmet ces variables à la Gateway et lit par défaut
+   `secrets/quality-access.json` depuis le volume déjà monté en lecture seule.
 
 ```json
 [

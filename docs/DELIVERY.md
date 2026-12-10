@@ -31,8 +31,8 @@ les **refuse en PRD**.
 | Références `ghcr.io/...@sha256:` (jamais une étiquette mobile) | exigé | exigé |
 | Trivy HIGH/CRITICAL corrigeables : aucun | exigé | exigé |
 | SBOM présent | exigé | exigé |
-| Signature vérifiée avec `deploy/cosign.pub` | avertissement | **exigé** |
-| Dernière qualification OVH (`state/ovh-qualification-*.json`) = GO | avertissement | **exigé** |
+| Signature vérifiée avec `deploy/cosign.pub` | avertissement | **exigé avec l’annotation `git_sha` du manifeste** |
+| Dernière qualification OVH complète sur la cible | avertissement | **exigé pour le même hôte, profil, commit et la même empreinte Gateway** |
 | Budget mémoire courant (`scripts/20-memory-budget.sh`) = GO | exigé | exigé |
 
 ## 3. Déploiement et retour arrière (`scripts/41-deploy-release.sh`)
@@ -48,6 +48,23 @@ sécurité ; en cas d'échec, retour automatique à l'image précédente. Ollama
 volumes, Caddy et les autres applications ne sont pas touchés. REC et PRD
 diffèrent par la sévérité de la porte ; un environnement REC séparé sur le VPS
 n'existe pas aujourd'hui (décision DSIG, et budget mémoire à refaire).
+
+Sur un hôte de recette OVH isolé destiné à accueillir ce profil, l’exploitant
+checkout le SHA du manifeste et installe d’abord l’image publiée en REC après
+autorisation. La qualification s’exécute ensuite sur l’image qui tourne déjà.
+Fournir préalablement `QUALIFICATION_KEY` dans l’environnement de la session.
+
+```bash
+CONFIRM_OVH=yes QUALIFICATION_EXISTING_RELEASE=yes bash scripts/24-ovh-qualification.sh
+```
+
+Ce mode vérifie la disponibilité de la Gateway et relève son conteneur et son
+empreinte avant et après les contrôles. Il conserve le profil, le commit et
+l’empreinte de l’hôte dans le rapport. La porte PRD écarte les rapports
+d’audit, les répétitions CI et les installations construites localement.
+La recette de ce script couvre le profil Ultra-Lite. Pour Business Quality,
+la cible devra aussi disposer de PostgreSQL, de la migration 0008 et d’une
+validation métier des deux applications.
 
 ## 4. Caddy (`deploy/caddy/dsig-ai-gateway.caddy`)
 

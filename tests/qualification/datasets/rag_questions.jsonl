@@ -1,0 +1,24 @@
+{"expected_doc": "pol-carburant", "id": "q-00", "question": "Combien de litres de carburant par semaine un camion peut-il consommer avec sa carte ?", "synthetic": true}
+{"expected_doc": "pol-mission", "id": "q-01", "question": "Quel est le plafond d'hebergement en mission ?", "synthetic": true}
+{"expected_doc": "proc-achat", "id": "q-02", "question": "A partir de quel montant faut-il trois devis ?", "synthetic": true}
+{"expected_doc": "proc-conges", "id": "q-03", "question": "Combien de jours de conges payes par an ?", "synthetic": true}
+{"expected_doc": "maint-camion", "id": "q-04", "question": "Tous les combien d'heures fait-on la vidange des camions ?", "synthetic": true}
+{"expected_doc": "secu-site", "id": "q-05", "question": "Quels equipements de protection sont obligatoires sur le site ?", "synthetic": true}
+{"expected_doc": "it-mdp", "id": "q-06", "question": "Quelle est la longueur minimale d'un mot de passe ?", "synthetic": true}
+{"expected_doc": "it-sauvegarde", "id": "q-07", "question": "A quelle heure les serveurs sont-ils sauvegardes ?", "synthetic": true}
+{"expected_doc": "ecole-notes", "id": "q-08", "question": "Quelle moyenne faut-il pour passer en classe superieure ?", "synthetic": true}
+{"expected_doc": "ecole-frais", "id": "q-09", "question": "Quelle reduction pour le troisieme enfant inscrit ?", "synthetic": true}
+{"expected_doc": "fin-paiement", "id": "q-10", "question": "Sous quel delai les fournisseurs sont-ils payes ?", "synthetic": true}
+{"expected_doc": "fin-caisse", "id": "q-11", "question": "Quel est le plafond de la petite caisse ?", "synthetic": true}
+{"expected_doc": "rh-recrutement", "id": "q-12", "question": "Quelle est la duree de la periode d'essai ?", "synthetic": true}
+{"expected_doc": "geo-cartes", "id": "q-13", "question": "Quelle projection utilisent les cartes ?", "synthetic": true}
+{"expected_doc": "code-route", "id": "q-14", "question": "Combien de bonnes reponses pour reussir le code ?", "synthetic": true}
+{"expected_doc": "conformite-rgpd", "id": "q-15", "question": "Combien de temps conserve-t-on les donnees personnelles des clients ?", "synthetic": true}
+{"expected_doc": "pol-carburant", "id": "q-16", "question": "Qui doit justifier un depassement de carburant ?", "synthetic": true}
+{"expected_doc": "maint-camion", "id": "q-17", "question": "A quel moment remplace-t-on les pneus ?", "synthetic": true}
+{"expected_doc": "it-sauvegarde", "id": "q-18", "question": "Un test de restauration est-il prevu ?", "synthetic": true}
+{"expected_doc": "ecole-frais", "id": "q-19", "question": "En combien de tranches paie-t-on la scolarite ?", "synthetic": true}
+{"expected_doc": "fin-paiement", "id": "q-20", "question": "Quelles sont les penalites de retard de paiement ?", "synthetic": true}
+{"expected_doc": "fin-caisse", "id": "q-21", "question": "Quand la caisse est-elle controlee ?", "synthetic": true}
+{"expected_doc": "it-mdp", "id": "q-22", "question": "Faut-il la double authentification pour les courriels ?", "synthetic": true}
+{"expected_doc": "secu-site", "id": "q-23", "question": "Les visiteurs peuvent-ils circuler seuls sur le site ?", "synthetic": true}
