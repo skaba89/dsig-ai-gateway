@@ -1,0 +1,453 @@
+{
+  "kind": "nonregression-snapshot",
+  "generated_at": "2026-12-08T20:06:17Z",
+  "tool_version": "cba0024",
+  "host": {
+    "mem_available_mib": 5939,
+    "psi_memory": {
+      "some": {
+        "avg10": 0.0,
+        "avg60": 0.0,
+        "avg300": 0.0,
+        "total": 1199734029.0
+      },
+      "full": {
+        "avg10": 0.0,
+        "avg60": 0.0,
+        "avg300": 0.0,
+        "total": 800281687.0
+      }
+    },
+    "oom_kills": 6
+  },
+  "label": "baseline-ia-arretee",
+  "apps": {
+    "kora-finance": {
+      "containers": {
+        "kora-scheduler-1": {
+          "state": "running",
+          "health": "none",
+          "restarts": 0,
+          "cpu_pct": 0.0,
+          "mem": "74.79MiB / 128MiB"
+        },
+        "kora-worker-1": {
+          "state": "running",
+          "health": "none",
+          "restarts": 0,
+          "cpu_pct": 0.33,
+          "mem": "124.4MiB / 512MiB"
+        },
+        "kora-api-1": {
+          "state": "running",
+          "health": "healthy",
+          "restarts": 0,
+          "cpu_pct": 0.23,
+          "mem": "154.5MiB / 512MiB"
+        },
+        "kora-web-1": {
+          "state": "running",
+          "health": "healthy",
+          "restarts": 0,
+          "cpu_pct": 12.45,
+          "mem": "197.7MiB / 512MiB"
+        },
+        "kora-postgres-1": {
+          "state": "running",
+          "health": "healthy",
+          "restarts": 0,
+          "cpu_pct": 8.36,
+          "mem": "54.49MiB / 1GiB"
+        },
+        "kora-redis-1": {
+          "state": "running",
+          "health": "healthy",
+          "restarts": 0,
+          "cpu_pct": 1.27,
+          "mem": "5.938MiB / 256MiB"
+        }
+      },
+      "probes": [
+        {
+          "url": "https://kora.51-75-248-4.sslip.io/",
+          "codes": [
+            200
+          ],
+          "ok": 10,
+          "n": 10,
+          "errors": [],
+          "latency_s": {
+            "n": 10,
+            "min": 0.07,
+            "p50": 0.645,
+            "p95": 1.058,
+            "max": 1.201,
+            "mean": 0.565
+          }
+        }
+      ]
+    },
+    "kora-demo": {
+      "containers": {
+        "kora-demo-web-1": {
+          "state": "running",
+          "health": "healthy",
+          "restarts": 0,
+          "cpu_pct": 18.44,
+          "mem": "180.8MiB / 512MiB"
+        },
+        "kora-demo-api-1": {
+          "state": "running",
+          "health": "healthy",
+          "restarts": 0,
+          "cpu_pct": 0.68,
+          "mem": "136.1MiB / 512MiB"
+        },
+        "kora-demo-postgres-1": {
+          "state": "running",
+          "health": "healthy",
+          "restarts": 0,
+          "cpu_pct": 0.0,
+          "mem": "37.71MiB / 512MiB"
+        },
+        "kora-demo-redis-1": {
+          "state": "running",
+          "health": "healthy",
+          "restarts": 0,
+          "cpu_pct": 1.06,
+          "mem": "3.977MiB / 128MiB"
+        },
+        "kora-demo-minio-1": {
+          "state": "running",
+          "health": "none",
+          "restarts": 0,
+          "cpu_pct": 0.09,
+          "mem": "144.8MiB / 384MiB"
+        }
+      },
+      "probes": [
+        {
+          "url": "http://127.0.0.1:8500/",
+          "codes": [
+            200
+          ],
+          "ok": 10,
+          "n": 10,
+          "errors": [],
+          "latency_s": {
+            "n": 10,
+            "min": 0.038,
+            "p50": 0.046,
+            "p95": 0.165,
+            "max": 0.238,
+            "mean": 0.067
+          }
+        }
+      ]
+    },
+    "gestion-scolaire-pro": {
+      "containers": {
+        "gestion-scolaire-pro-frontend-1": {
+          "state": "running",
+          "health": "healthy",
+          "restarts": 0,
+          "cpu_pct": 0.0,
+          "mem": "9.336MiB / 128MiB"
+        },
+        "gestion-scolaire-pro-db-backup-1": {
+          "state": "running",
+          "health": "healthy",
+          "restarts": 0,
+          "cpu_pct": 0.0,
+          "mem": "4.543MiB / 11.4GiB"
+        },
+        "gestion-scolaire-pro-api-1": {
+          "state": "running",
+          "health": "healthy",
+          "restarts": 0,
+          "cpu_pct": 0.97,
+          "mem": "871MiB / 1.5GiB"
+        },
+        "gestion-scolaire-pro-worker-1": {
+          "state": "running",
+          "health": "healthy",
+          "restarts": 0,
+          "cpu_pct": 0.0,
+          "mem": "136.6MiB / 512MiB"
+        },
+        "gestion-scolaire-pro-minio-1": {
+          "state": "running",
+          "health": "healthy",
+          "restarts": 0,
+          "cpu_pct": 0.1,
+          "mem": "104.9MiB / 512MiB"
+        },
+        "gestion-scolaire-pro-postgres-1": {
+          "state": "running",
+          "health": "healthy",
+          "restarts": 0,
+          "cpu_pct": 0.01,
+          "mem": "52.02MiB / 1GiB"
+        },
+        "gestion-scolaire-pro-redis-1": {
+          "state": "running",
+          "health": "healthy",
+          "restarts": 0,
+          "cpu_pct": 1.23,
+          "mem": "8.258MiB / 256MiB"
+        }
+      },
+      "probes": [
+        {
+          "url": "https://academy-guineenne.org/",
+          "codes": [
+            200
+          ],
+          "ok": 10,
+          "n": 10,
+          "errors": [],
+          "latency_s": {
+            "n": 10,
+            "min": 0.014,
+            "p50": 0.032,
+            "p95": 0.055,
+            "max": 0.055,
+            "mean": 0.034
+          }
+        }
+      ]
+    },
+    "minefleet-360": {
+      "containers": {
+        "minefleet-db-1": {
+          "state": "running",
+          "health": "healthy",
+          "restarts": 0,
+          "cpu_pct": 0.0,
+          "mem": "84.12MiB / 1GiB"
+        },
+        "minefleet-api-1": {
+          "state": "running",
+          "health": "none",
+          "restarts": 0,
+          "cpu_pct": 0.77,
+          "mem": "280.1MiB / 768MiB"
+        },
+        "minefleet-web-1": {
+          "state": "running",
+          "health": "none",
+          "restarts": 0,
+          "cpu_pct": 0.0,
+          "mem": "45.09MiB / 128MiB"
+        }
+      },
+      "probes": [
+        {
+          "url": "https://minefleet.51-75-248-4.sslip.io/",
+          "codes": [
+            200
+          ],
+          "ok": 10,
+          "n": 10,
+          "errors": [],
+          "latency_s": {
+            "n": 10,
+            "min": 0.022,
+            "p50": 0.636,
+            "p95": 0.885,
+            "max": 0.947,
+            "mean": 0.584
+          }
+        },
+        {
+          "url": "http://127.0.0.1:8200/api/v1/health",
+          "codes": [
+            200
+          ],
+          "ok": 10,
+          "n": 10,
+          "errors": [],
+          "latency_s": {
+            "n": 10,
+            "min": 0.005,
+            "p50": 0.007,
+            "p95": 0.023,
+            "max": 0.029,
+            "mean": 0.01
+          }
+        }
+      ]
+    },
+    "coderoute-guinee": {
+      "containers": {
+        "coderoute-prod-backend-1": {
+          "state": "running",
+          "health": "healthy",
+          "restarts": 0,
+          "cpu_pct": 0.58,
+          "mem": "285.1MiB / 768MiB"
+        },
+        "coderoute-prod-frontend-1": {
+          "state": "running",
+          "health": "healthy",
+          "restarts": 0,
+          "cpu_pct": 2.9,
+          "mem": "9.82MiB / 128MiB"
+        },
+        "coderoute-prod-db-backup-1": {
+          "state": "running",
+          "health": "healthy",
+          "restarts": 0,
+          "cpu_pct": 0.0,
+          "mem": "7.672MiB / 128MiB"
+        },
+        "coderoute-prod-postgres-1": {
+          "state": "running",
+          "health": "healthy",
+          "restarts": 0,
+          "cpu_pct": 0.0,
+          "mem": "34.47MiB / 768MiB"
+        }
+      },
+      "probes": [
+        {
+          "url": "https://coderoute.51-75-248-4.sslip.io/",
+          "codes": [
+            200
+          ],
+          "ok": 10,
+          "n": 10,
+          "errors": [],
+          "latency_s": {
+            "n": 10,
+            "min": 0.014,
+            "p50": 0.022,
+            "p95": 0.764,
+            "max": 0.827,
+            "mean": 0.187
+          }
+        },
+        {
+          "url": "https://coderoute.51-75-248-4.sslip.io/health",
+          "codes": [
+            200
+          ],
+          "ok": 10,
+          "n": 10,
+          "errors": [],
+          "latency_s": {
+            "n": 10,
+            "min": 0.026,
+            "p50": 0.063,
+            "p95": 0.784,
+            "max": 0.84,
+            "mean": 0.304
+          }
+        }
+      ]
+    },
+    "geovision": {
+      "containers": {
+        "geovision-web-1": {
+          "state": "running",
+          "health": "healthy",
+          "restarts": 0,
+          "cpu_pct": 0.03,
+          "mem": "42.84MiB / 192MiB"
+        }
+      },
+      "probes": [
+        {
+          "url": "https://geovision-infra.fr/",
+          "codes": [
+            200
+          ],
+          "ok": 10,
+          "n": 10,
+          "errors": [],
+          "latency_s": {
+            "n": 10,
+            "min": 0.02,
+            "p50": 0.045,
+            "p95": 0.199,
+            "max": 0.319,
+            "mean": 0.067
+          }
+        },
+        {
+          "url": "http://127.0.0.1:8400/",
+          "codes": [
+            200
+          ],
+          "ok": 10,
+          "n": 10,
+          "errors": [],
+          "latency_s": {
+            "n": 10,
+            "min": 0.004,
+            "p50": 0.005,
+            "p95": 0.015,
+            "max": 0.023,
+            "mean": 0.007
+          }
+        }
+      ]
+    },
+    "dsig-consulting": {
+      "containers": {
+        "dsig-public-vitrine-1": {
+          "state": "running",
+          "health": "healthy",
+          "restarts": 0,
+          "cpu_pct": 0.0,
+          "mem": "52.21MiB / 128MiB"
+        },
+        "dsig-rec-dsig-1": {
+          "state": "running",
+          "health": "healthy",
+          "restarts": 0,
+          "cpu_pct": 0.02,
+          "mem": "54.78MiB / 512MiB"
+        },
+        "dsig-prod-candidate-candidate-1": {
+          "state": "running",
+          "health": "healthy",
+          "restarts": 0,
+          "cpu_pct": 0.02,
+          "mem": "73.34MiB / 512MiB"
+        }
+      },
+      "probes": [
+        {
+          "url": "https://dsig-consulting.com/",
+          "codes": [
+            200
+          ],
+          "ok": 10,
+          "n": 10,
+          "errors": [],
+          "latency_s": {
+            "n": 10,
+            "min": 0.016,
+            "p50": 0.036,
+            "p95": 0.149,
+            "max": 0.15,
+            "mean": 0.052
+          }
+        }
+      ]
+    },
+    "proxy-caddy": {
+      "containers": {
+        "vps-proxy-caddy-1": {
+          "state": "running",
+          "health": "none",
+          "restarts": 0,
+          "cpu_pct": 0.0,
+          "mem": "56.77MiB / 128MiB"
+        }
+      },
+      "probes": []
+    }
+  }
+}

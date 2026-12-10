@@ -1,0 +1,8 @@
+{"id": "fr-relance", "must_include_any": ["facture"], "prompt": "Redige en deux phrases un courriel poli de relance pour une facture impayee.", "synthetic": true}
+{"id": "fr-resume", "must_include_any": ["sauvegarde", "chiffr"], "prompt": "Explique en trois phrases simples ce qu'est une sauvegarde chiffree.", "synthetic": true}
+{"id": "fr-conseil", "must_include_any": ["carburant", "consommation"], "prompt": "Donne trois conseils pour reduire la consommation de carburant d'une flotte.", "synthetic": true}
+{"id": "fr-eleve", "must_include_any": ["bulletin"], "prompt": "Ecris un court message aux parents pour annoncer la remise des bulletins.", "synthetic": true}
+{"id": "fr-ao", "must_include_any": ["offre", "attestation", "dossier"], "prompt": "Quels documents faut-il generalement fournir pour repondre a un appel d'offres ?", "synthetic": true}
+{"id": "fr-securite", "must_include_any": ["casque"], "prompt": "Rappelle en une phrase la regle du port du casque sur un chantier.", "synthetic": true}
+{"id": "fr-reformule", "must_include_any": ["camion", "vehicule"], "prompt": "Reformule de facon professionnelle : 'le camion il est en panne depuis hier'.", "synthetic": true}
+{"id": "fr-excuse", "must_include_any": ["retard", "excus"], "prompt": "Redige une phrase d'excuse pour un retard de livraison.", "synthetic": true}
