@@ -25,7 +25,7 @@ Un runner GitHub n'est **pas** l'environnement cible : rien ne dépasse 70.
 | Inférence locale (Qwen3) | 10 | **70** | **sur le VPS** via la passerelle authentifiée : qwen3:1.7b **21/24**, médiane 3,1 s, pic 1 879 / 2 048 Mio, 0 OOM ; exploitant : qwen3:0.6b 10/10 techniques (16 s, 7–8 tokens/s), BGE-M3 opérationnel ; fonctionnel PARTIAL (connaissance sans RAG) | RAG cité sur le VPS + validation métier |
 | V03 PostgreSQL, RLS, migrations | 70 | **70** | 63 tests d'intégration réels ; chaîne 0001→0004 testée (une tête) | restauration sur gabarit cible |
 | V04 File, worker, cache | 70 | **70** | inchangé | coupure Valkey en isolé |
-| V05 Documents / OCR | 60 | **60** | inchangé | corpus réel DSIG |
+| V05/V23 Documents / OCR | 60 | **70** | CI avec Tesseract et trois formats. 42 documents et 138 champs par format. F1 des champs de 0,9928 sur scan, 1,0 sur PDF texte et DOCX, avec le corpus synthétique. [Artefact documentaire](https://github.com/skaba89/dsig-ai-gateway/actions/runs/48362816828) | corpus DSIG indépendant et qualification cible |
 | V06 RAG | 55 | **70** | BGE-M3 et qwen3:1.7b réels sous 2 Gio (run 48231583485) : rappel@3 0,972, MRR@5 0,959 ; réponses 6/6 citées, hors corpus 4/4 refusé ; pic 1 831 Mio, 0 OOM ; corpus **synthétique** annoté (`docs/RAG-EVAL.md`) | même mesure sur le VPS + corpus DSIG réel annoté |
 | V07/V10 ML | 50 | **50** | données synthétiques uniquement | données client + validation métier |
 | V08/V09 Voix, vision | 25 | **25** | contrats seulement | mesures isolées |
@@ -40,13 +40,28 @@ Un runner GitHub n'est **pas** l'environnement cible : rien ne dépasse 70.
 | V17 Observabilité | — | **50** | règles et configuration validées (promtool, amtool), tests unitaires d'alertes ; jamais exécutée contre la passerelle en marche | Prometheus réel sur le VPS, envoi Telegram vérifié |
 | V27 Workflows et gouvernance des approbations | — | **70** | PR #56 (`2d1c4b7`) : audit PostgreSQL durable d'abord, puis Valkey ; annulation durable restaurée après une perte de Valkey ; `TRUNCATE` du journal refusé ; séparation des responsabilités ; 12 tests d'intégration contre PostgreSQL et Valkey réels ; relecture indépendante de chaque SHA (`docs/QUALIFICATION.md`) | consommateur d'événements, planificateur et routes raccordés, puis qualification sur le VPS |
 | V19 Livraison (GHCR, signature, porte) | — | **50** | images, Trivy, SBOM, signature/vérification réelles (registre jetable) ; porte testée ; **aucune publication réelle** | clé DSIG + première version publiée + REC |
+| V31 Contrôles métier déterministes | — | **70** | moteur interne et décisions persistantes testés en CI avec PostgreSQL. [Intégration exacte après #72](https://github.com/skaba89/dsig-ai-gateway/actions/runs/48392989599) | API et SDK relus, intégrations SaaS avec contrôle et décision, puis recette cible |
 
-## Score global : **64 / 100** (1 215 / 19 = 63,9)
+## Score proposé sur la branche d’intégration au 10 décembre 2026
+
+**65 / 100** (1 295 / 20 = 64,75). Base officielle sur `main` au début de la
+vague, **64 / 100** (1 215 / 19 = 63,9). Le recalcul reprend les objectifs, la
+moyenne et les preuves de la grille existante. Il ajoute dix points à
+l’objectif documentaire et compte le moteur interne V31 au niveau 70.
+
+L’admission séquentielle V22, le RAG vectoriel V24, le SDK et la file hors
+ligne V28, le cockpit V29 ainsi que les restaurations V30 ont des preuves de
+non-régression sur runner. Leur couverture complète sur la cible reste à
+qualifier. Les adaptateurs V25–V26 et les pilotes P03–P04 n’établissent pas les
+parcours métier inter-applications complets. La qualification de la file V28
+porte sur le serveur TypeScript. Elle ne couvre pas la synchronisation PWA.
+
+Les mesures et limites sont détaillées dans [le rapport de transfert](handover/CODEX-20261210.md).
 
 Après V27 (#56, 2026-12-09) : V27 a été ajouté à 70. Ce niveau correspond à des tests en CI
 contre des services réels : rien n'a été exécuté sur le VPS. Le score global ne change pas.
-Avant : 64 (1 145 / 18). Les lots V23, V25–V26 et V28, fusionnés dans `integration/v21-v30`,
-ne sont pas encore notés ici. Leurs propriétaires doivent les ajouter avec leurs preuves.
+Avant : 64 (1 145 / 18). Les lots V25–V26 et V28 sont couverts par les objectifs
+d’intégration et de SDK existants. Leur qualification métier reste à compléter.
 Aucune note n'est attribuée sans preuve.
 
 Après la fenêtre E du 2026-12-09 (VPS) : socle 80 → 85, routeur 70 → 80. Avant : 63.
