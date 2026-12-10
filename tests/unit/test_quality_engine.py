@@ -548,3 +548,34 @@ def test_policy_fingerprint_and_digest_are_stable_across_processes():
                            env={**os.environ, "PYTHONHASHSEED": seed, "PYTHONPATH": app_dir}).stdout
             for seed in ("1", "2", "3", "4")}
     assert len(outs) == 1, outs
+
+
+def test_digest_accepts_same_candidate_with_and_without_page():
+    """Relecture V11-V20 de 7c5c640 : tri de listes mêlant page None et page entière."""
+    cands = invoice() + [Candidate("numero", "FAC-2026-118", 90, "rule", None, ""),
+                         Candidate("numero", "FAC-2026-118", 90, "rule", 2, "")]
+    a = ev(KORA, cands, today=TODAY)
+    assert a.digest == ev(KORA, list(reversed(cands)), today=TODAY).digest and "numero" in a.values
+
+
+def test_digest_binds_the_visible_evidence_checked_by_the_reviewer():
+    base = invoice(montant_ttc=None)
+    first = Candidate("montant_ttc", "1 475 000 GNF", 70, "ocr", 2, "Total de la facture")
+    second = Candidate("montant_ttc", "1 475 000 GNF", 70, "ocr", 2, "Sous-total du devis")
+    assessed = ev(KORA, [*base, first], today=TODAY)
+    changed = ev(KORA, [*base, second], today=TODAY)
+    assert assessed.decision == changed.decision == "review"
+    assert assessed.issues != changed.issues
+    assert assessed.digest != changed.digest
+
+
+def test_same_candidate_multiset_produces_the_same_review_report():
+    extra = [
+        Candidate("montant_ttc", "1 500 000 GNF", 95, "ocr", 2, "Total de la facture"),
+        Candidate("montant_ttc", "1 475 000 GNF", 70, "ocr", 1, "Total du tableau"),
+    ]
+    candidates = [*invoice(), *extra]
+    original = ev(KORA, candidates, today=TODAY)
+    reordered = ev(KORA, list(reversed(candidates)), today=TODAY)
+    assert original.digest == reordered.digest
+    assert original == reordered

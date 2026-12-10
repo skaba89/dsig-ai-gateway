@@ -99,16 +99,22 @@ RLS, rôle `dsig_app`), avec `target` = sujet :
   (montants, NIF, téléphones) sont masquées (`[nombre]`), mais un nom saisi par le validateur y resterait —
   consigne : motiver sans données personnelles.
 
-Le `digest` couvre le sujet, le **contenu** de la politique (empreinte canonique, ensembles triés, identique d’un processus à l’autre : seuils,
-contrôles, gravités), la date d'évaluation, tous les candidats et les motifs amont : mêmes entrées ⇒
-même rapport.
+Le condensat `quality-report-v2` lie le contenu de la politique, les candidats et
+les motifs amont au rapport rendu au valideur. Le rapport lie notamment le sujet,
+la date, les valeurs, les contrôles et les extraits visibles. Un extrait est
+borné aux 160 premiers caractères. Les candidats sont évalués dans le même
+ordre canonique que celui utilisé pour le condensat. L’ordre d’arrivée
+des candidats laisse ainsi le rapport et le condensat identiques.
+Les décisions déjà enregistrées conservent leur condensat. Pour une nouvelle
+évaluation d'un sujet qui a déjà reçu une décision, ouvrir une nouvelle version
+explicitement tracée par le service appelant.
 
 ## Preuves (2026-12-09, poste local Windows, Python 3.12)
 
 | Suite | Environnement | Résultat |
 |---|---|---|
-| `tests/unit/test_quality_engine.py` | local | 100 passés, 0 ignoré (dont empreinte stable sous 4 `PYTHONHASHSEED`) |
-| `tests/unit` complet | local | 299 passés, 3 ignorés (préexistants, hors V31) |
+| `tests/unit/test_quality_engine.py` | local | 101 passés, 0 ignoré (dont empreinte stable sous 4 `PYTHONHASHSEED`) |
+| `tests/unit` complet | local | 302 passés, 3 ignorés (préexistants, hors V31) |
 | `tests/integration/test_v31_quality.py` | PostgreSQL réel `pgvector/pgvector:1.0.0-pg17`, rôle `dsig_app` | 8 passés, 0 ignoré : durabilité, RLS, rejeu, décision contraire refusée, rejet non contournable le lendemain, 6 passerelles concurrentes → 1 ligne, isolation REPEATABLE READ refusée, `UPDATE` refusé même au propriétaire, base indisponible |
 | V03 (21) + V27 gouvernance (12) + V31 (8) ensemble | idem + Valkey réel | 41 passés, 0 ignoré |
 | ruff, bandit (`-c pyproject.toml -r app ml`) | local | OK |
