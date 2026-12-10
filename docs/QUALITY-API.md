@@ -79,7 +79,11 @@ Un rapport bloquant ne peut être approuvé. Le journal V31 accepte une seule
 décision par version et permet le rejeu idempotent du premier résultat.
 L’API ferme la prise de décision au bout de 365 jours, en cohérence avec
 le délai minimal de rétention de l’audit. Les métadonnées de dossier restent
-consultables tant que l’exploitation les conserve.
+consultables tant que l’exploitation les conserve. L’effacement tenant via
+`tenant_purge_data` supprime aussi les versions de dossiers en PostgreSQL,
+pour toutes ses applications. Le journal de décision garde les délais de
+rétention d’audit existants. L’effacement ne peut pas être exécuté par une
+clé applicative.
 
 ## SDK et vérification
 

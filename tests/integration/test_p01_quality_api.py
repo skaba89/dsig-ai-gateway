@@ -331,3 +331,37 @@ def test_python_sdk_completes_quality_api_lifecycle(configured):
                                         "DSIG_QUALITY_PRODUCER_KEY": _key("producer"),
                                         "DSIG_QUALITY_REVIEWER_KEY": _key("reviewer")},
             )
+
+
+def test_tenant_erasure_purges_all_its_dossier_versions_and_preserves_audit(api, quality_db):
+    owner, url = quality_db
+    kora = submit(api)
+    tender = submit(api, {**invoice(), "policy_id": "guinea-tender.dao"}, winner="tender")
+    other_tenant = submit(api, winner="other-tenant")
+    target = f"{PATH}/{kora['id']}"
+    decided = api.post(f"{target}/decision", headers=auth("reviewer"),
+                       json={"digest": kora["digest"], "approve": True})
+    assert decided.status_code == 200
+
+    erase = text("SELECT * FROM tenant_purge_data('qual-p01')")
+    application = create_engine(url)
+    try:
+        with pytest.raises(DBAPIError, match="permission denied"), application.begin() as conn:
+            conn.execute(erase)
+    finally:
+        application.dispose()
+
+    with owner.begin() as conn:
+        tid = conn.execute(text("SELECT id FROM tenants WHERE slug = 'qual-p01'")).scalar_one()
+        count = conn.execute(text("SELECT count(*) FROM quality_dossiers WHERE tenant_id=:t"), {"t": tid}).scalar_one()
+        conn.execute(erase)
+        record = conn.execute(text("SELECT detail FROM audit_log WHERE tenant_id=:t AND action='tenant.erase'"),
+                              {"t": tid}).scalar_one()
+        assert record == {"jobs": 0, "documents": 0, "quality_dossiers": count}
+        journal = conn.execute(text("SELECT count(*) FROM audit_log WHERE target=:subject AND action='quality.decision'"),
+                               {"subject": f"quality:kora-finance:{kora['id']}:1"}).scalar_one()
+        assert journal == 1
+    assert count >= 2
+    assert api.get(target, headers=auth("reviewer")).status_code == 404
+    assert api.get(f"{PATH}/{tender['id']}", headers=auth("tender")).status_code == 404
+    assert api.get(f"{PATH}/{other_tenant['id']}", headers=auth("other-tenant")).json() == other_tenant
