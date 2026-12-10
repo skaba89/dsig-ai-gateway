@@ -16,7 +16,7 @@ import hashlib
 import json
 import re
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Literal
@@ -303,16 +303,21 @@ def policy_fingerprint(policy: QualityPolicy) -> str:
     return hashlib.sha256(blob.encode()).hexdigest()
 
 
-def _digest(subject: str, policy: QualityPolicy, cands: Sequence[Candidate], today: date,
-            upstream: Sequence[str]) -> str:
-    # Mêmes entrées ⇒ même condensat ⇒ même rapport : sujet, contenu de la politique,
-    # date d'évaluation (contrôles de période), candidats et motifs amont.
-    body = {"subject": subject, "policy": policy_fingerprint(policy), "today": today.isoformat(),
-            # Tri sur la forme JSON : ``page`` peut être None ou un entier (pas de comparaison mixte).
-            "candidates": sorted(json.dumps([c.field, c.raw, c.origin, c.confidence, c.page],
-                                            ensure_ascii=False) for c in cands),
-            "upstream": list(upstream)}
-    blob = json.dumps(body, ensure_ascii=False, sort_keys=True, default=str)
+def _candidate_key(candidate: Candidate) -> str:
+    # La page est un entier ou null. Le même ordre sert à l’évaluation et au condensat.
+    return json.dumps([candidate.field, candidate.raw, candidate.origin, candidate.confidence,
+                       candidate.page, candidate.evidence[:MAX_EVIDENCE]], ensure_ascii=False)
+
+
+def _digest(policy: QualityPolicy, cands: Sequence[Candidate], upstream: Sequence[str],
+            report: QualityReport) -> str:
+    assessed = asdict(report)
+    del assessed["digest"]
+    assessed["evaluated_on"] = report.evaluated_on.isoformat()
+    body = {"format": "quality-report-v2", "policy": policy_fingerprint(policy),
+            "candidates": [_candidate_key(candidate) for candidate in cands],
+            "upstream": list(upstream), "report": assessed}
+    blob = json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(blob.encode()).hexdigest()
 
 
@@ -327,6 +332,7 @@ def evaluate(policy: QualityPolicy, candidates: Sequence[Candidate], *, subject:
         raise ValueError("sujet invalide")
     if len(candidates) > MAX_CANDIDATES:
         raise ValueError("trop de valeurs candidates")
+    candidates = sorted(candidates, key=_candidate_key)
     upstream_reasons = [r[:200] for r in upstream_reasons]
     state = _State(policy, today)
     by_field: dict[str, list[Candidate]] = {}
@@ -352,12 +358,13 @@ def evaluate(policy: QualityPolicy, candidates: Sequence[Candidate], *, subject:
     passed, skipped = _checks(state)
     decision: Decision = ("blocked" if any(i.severity == "block" for i in state.issues)
                           else "review" if state.issues else "ready")
-    return QualityReport(
+    report = QualityReport(
         subject=subject, policy_id=policy.id, app=policy.app, decision=decision,
         values=_normalized(state, currency),
         issues=tuple(state.issues), checks_passed=tuple(passed), checks_skipped=tuple(skipped),
         ignored_fields=ignored, corrected_fields=tuple(sorted(state.corrected)), evaluated_on=today,
-        digest=_digest(subject, policy, candidates, today, upstream_reasons))
+        digest="")
+    return replace(report, digest=_digest(policy, candidates, upstream_reasons, report))
 
 
 def from_analysis(analysis) -> tuple[list[Candidate], list[str]]:

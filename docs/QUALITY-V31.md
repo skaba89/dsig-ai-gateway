@@ -99,9 +99,15 @@ RLS, rôle `dsig_app`), avec `target` = sujet :
   (montants, NIF, téléphones) sont masquées (`[nombre]`), mais un nom saisi par le validateur y resterait —
   consigne : motiver sans données personnelles.
 
-Le `digest` couvre le sujet, le **contenu** de la politique (empreinte canonique, ensembles triés, identique d’un processus à l’autre : seuils,
-contrôles, gravités), la date d'évaluation, tous les candidats et les motifs amont : mêmes entrées ⇒
-même rapport.
+Le condensat `quality-report-v2` lie le contenu de la politique, les candidats et
+les motifs amont au rapport rendu au valideur. Le rapport lie notamment le sujet,
+la date, les valeurs, les contrôles et les extraits visibles. Un extrait est
+borné aux 160 premiers caractères. Les candidats sont évalués dans le même
+ordre canonique que celui utilisé pour le condensat. L’ordre d’arrivée
+des candidats laisse ainsi le rapport et le condensat identiques.
+Les décisions déjà enregistrées conservent leur condensat. Pour une nouvelle
+évaluation d'un sujet qui a déjà reçu une décision, ouvrir une nouvelle version
+explicitement tracée par le service appelant.
 
 ## Preuves (2026-12-09, poste local Windows, Python 3.12)
 
