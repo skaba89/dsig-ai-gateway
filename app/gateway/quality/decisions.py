@@ -26,7 +26,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from typing import Literal, Protocol
 
-from sqlalchemy import Engine, text
+from sqlalchemy import Connection, Engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from ..workflows.audit import AuditUnavailable, clean_reason, tenant_tx
@@ -195,18 +195,23 @@ class PostgresQualityHistory:
     def record(self, tenant: str, decision: QualityDecision, correlation_id: str | None = None) -> dict:
         try:
             with tenant_tx(self.engine, self._tenant(tenant)) as conn:
-                if conn.execute(_ISOLATION).scalar() != "read committed":
-                    raise AuditUnavailable("transaction isolation must be READ COMMITTED")
-                conn.execute(_LOCK, {"d": decision.subject})
-                row = conn.execute(_FIND, {"d": decision.subject}).first()
-                result = _settle(decision, None if row is None else dict(row[0]))
-                if row is None:
-                    conn.execute(_INSERT, {"actor": decision.reviewer, "d": decision.subject,
-                                           "rid": correlation_id,
-                                           "detail": json.dumps(decision.detail(), ensure_ascii=False,
-                                                                sort_keys=True)})
+                return self.record_scoped(conn, decision, correlation_id)
         except SQLAlchemyError as exc:
             raise AuditUnavailable("audit write failed") from exc
+
+    @staticmethod
+    def record_scoped(conn: Connection, decision: QualityDecision, correlation_id: str | None = None) -> dict:
+        """Insère la décision dans une transaction qui porte déjà le scope du tenant."""
+        if conn.execute(_ISOLATION).scalar() != "read committed":
+            raise AuditUnavailable("transaction isolation must be READ COMMITTED")
+        conn.execute(_LOCK, {"d": decision.subject})
+        row = conn.execute(_FIND, {"d": decision.subject}).first()
+        result = _settle(decision, None if row is None else dict(row[0]))
+        if row is None:
+            conn.execute(_INSERT, {
+                "actor": decision.reviewer, "d": decision.subject, "rid": correlation_id,
+                "detail": json.dumps(decision.detail(), ensure_ascii=False, sort_keys=True),
+            })
         return result
 
     def history(self, tenant: str, subject: str) -> list[dict]:

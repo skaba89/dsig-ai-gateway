@@ -57,7 +57,8 @@ de l’API de qualité.
 
 La soumission reçoit une `reference` opaque, une `version` positive, un
 `policy_id` et les `candidates` structurés. Le producteur transmet la provenance
-`ocr`, `rule` ou `llm` et peut la rattacher à un numéro de page. Le format prend
+`ocr`, `rule` ou `llm` et peut lier la lecture à un numéro de page, une
+méthode et un condensat d’extrait `evidence_sha256`. Le format prend
 en charge `kora-finance.invoice` dans l’application `kora-finance` et
 `guinea-tender.dao` dans `guinea-tender-ia`. Les données métier, les secrets et
 les identifiants personnels restent hors des références et des codes libres.
@@ -73,7 +74,21 @@ le condensat et les métadonnées nécessaires au rapprochement.
 
 Une première soumission répond `201`. Un rejeu identique par le même acteur
 répond `200` et rend le dossier existant. Une version modifiée répond `409`.
-Le producteur dépose une nouvelle version pour présenter un dossier corrigé.
+Les dates et montants issus d’un scan déclenchent un point de validation
+`verify_ocr_original` par champ. Ils restent absents de `validated_fields`
+avant validation. Une divergence entre candidats automatiques bloque le rapport.
+L’application présente la pièce originale et les extraits correspondants au
+validateur, qui confirme chaque point concerné.
+
+Pour une correction humaine, le producteur soumet une nouvelle version avec
+`previous_digest`, le même `document_sha256` que la version précédente et
+`corrections`. Chaque correction lie le champ corrigé, sa valeur, sa page et
+le condensat de la preuve. Le validateur distinct examine explicitement le point
+`human_correction`. Une version supplantée reste consultable dans l’historique
+avec `is_current=false` et toute nouvelle décision reçoit `quality_version_superseded`.
+Un consommateur exige une décision approuvée opportune pour la version et le
+condensat courants avant tout engagement métier.
+
 Le validateur transmet le `digest` affiché, `approve` et, si nécessaire, les
 identifiants de points dans `acknowledged`. Un rejet exige un `reason_code`
 court, par exemple `total_mismatch`.

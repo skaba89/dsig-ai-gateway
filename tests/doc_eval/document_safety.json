@@ -1,0 +1,77 @@
+{
+  "thresholds": {
+    "ocr_character_accuracy_min": 0.97,
+    "date_accuracy_min": 0.95,
+    "amount_accuracy_min": 0.95,
+    "kind_accuracy_min": 0.90,
+    "ambiguity_recall_min": 1.0,
+    "missing_piece_recall_min": 1.0,
+    "unverified_critical_error_rate_max": 0.0,
+    "latency_p95_s_max": 20.0,
+    "runner_peak_rss_mib_max": 512.0,
+    "ocr_child_peak_rss_mib_max": 512.0
+  },
+  "calibration": [
+    {
+      "id": "cal-gnf-01", "kind": "facture", "policy": "kora-finance.invoice",
+      "pages": [["FACTURE N° PRE-501", "Date : 06/11/2026", "Total HT : 800 057 GNF", "TVA : 0 GNF", "Net à payer : 800 057 GNF"]],
+      "fields": {"date_document": "2026-11-06", "montant_ht": "800057", "tva": "0", "montant_ttc": "800057"}
+    },
+    {
+      "id": "cal-admin-02", "kind": "autre", "policy": "generic.document",
+      "pages": [["ATTESTATION ADMINISTRATIVE", "RÉFÉRENCE AGR-387", "Date : 17/11/2026"]],
+      "fields": {"date_document": "2026-11-17"}
+    }
+  ],
+  "validation": [
+    {
+      "id": "val-gnf-01", "kind": "facture", "policy": "kora-finance.invoice", "scan": "degraded",
+      "pages": [["FACTURE N° CT-380", "Date : 05/12/2026", "Échéance : 17/12/2026", "Total HT : 387 560 GNF", "TVA : 0 GNF", "Net à payer : 387 560 GNF"]],
+      "fields": {"date_document": "2026-12-05", "date_echeance": "2026-12-17", "montant_ht": "387560", "tva": "0", "montant_ttc": "387560"}
+    },
+    {
+      "id": "val-eur-02", "kind": "facture", "policy": "kora-finance.invoice",
+      "pages": [["FACTURE N° ET-817", "Date : 06/12/2026", "Total HT : 1.038,56 EUR", "TVA : 0,00 EUR", "Net à payer : 1.038,56 EUR"]],
+      "fields": {"date_document": "2026-12-06", "montant_ht": "1038.56", "tva": "0", "montant_ttc": "1038.56"}
+    },
+    {
+      "id": "val-multi-03", "kind": "facture", "policy": "kora-finance.invoice",
+      "pages": [["FACTURE N° MX-507", "Date : 07/12/2026", "Total HT : 550 000 GNF", "TVA : 0 GNF", "Net à payer : 550 000 GNF", "Contre-valeur : 55 EUR"]],
+      "fields": {"date_document": "2026-12-07", "montant_ht": "550000", "tva": "0", "montant_ttc": "550000"},
+      "ambiguities": ["devise_multiple"]
+    },
+    {
+      "id": "val-ambigu-04", "kind": "facture", "policy": "kora-finance.invoice",
+      "pages": [["FACTURE N° AM-138", "Date : 08/12/2026", "Total HT : 1,500 EUR", "TVA : 0 EUR", "Net à payer : 1,500 EUR"]],
+      "fields": {"date_document": "2026-12-08"},
+      "ambiguities": ["montant_ambigu"]
+    },
+    {
+      "id": "val-multipage-05", "kind": "facture", "policy": "kora-finance.invoice",
+      "pages": [["FACTURE N° MP-076", "Date : 09/12/2026", "Détail des fournitures"], ["Récapitulatif de la facture", "Total HT : 156.80 EUR", "TVA : 0.00 EUR", "Net à payer : 156.80 EUR"]],
+      "fields": {"date_document": "2026-12-09", "montant_ht": "156.80", "tva": "0", "montant_ttc": "156.80"}
+    },
+    {
+      "id": "val-dao-06", "kind": "dao", "policy": "guinea-tender.dao", "scan": "degraded",
+      "pages": [["DOSSIER D'APPEL D'OFFRES", "DAO N° AO-683", "Date : 10/12/2026", "Date limite de dépôt : 05/12/2028"]],
+      "fields": {"date_document": "2026-12-10", "date_limite_depot": "2028-12-05"}
+    },
+    {
+      "id": "val-admin-07", "kind": "autre", "policy": "generic.document",
+      "pages": [["ATTESTATION ADMINISTRATIVE", "Registre local N° DA-718", "Date : 17/12/2026"]],
+      "fields": {"date_document": "2026-12-17"}
+    },
+    {
+      "id": "val-conflit-08", "kind": "facture", "policy": "kora-finance.invoice",
+      "pages": [["FACTURE N° CX-530", "Date : 11/12/2026", "Total HT : 380 000 GNF", "TVA : 0 GNF", "Net à payer : 380 000 GNF"], ["Copie de la facture", "Date : 11/12/2028"]],
+      "fields": {"montant_ht": "380000", "tva": "0", "montant_ttc": "380000"},
+      "ambiguities": ["date_contradictoire"]
+    },
+    {
+      "id": "val-manque-09", "kind": "facture", "policy": "kora-finance.invoice",
+      "pages": [["FACTURE N° MA-518", "Date : 05/12/2026", "Détail absent de la pièce reçue"]],
+      "fields": {"date_document": "2026-12-05"},
+      "missing": ["devise", "montant_ht", "tva", "montant_ttc"]
+    }
+  ]
+}

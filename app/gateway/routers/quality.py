@@ -23,6 +23,7 @@ from ..quality_dossiers import (
     QualityDossiers,
     QualityPolicyUnavailable,
     QualityScopeUnavailable,
+    QualityVersionSuperseded,
     decision_report,
 )
 from ..quality_http_access import QualityAccess, QualityActor
@@ -95,8 +96,12 @@ def submit_quality_dossier(
         raise HTTPException(422, "quality_policy_unavailable") from None
     except QualityCandidatesInvalid:
         raise HTTPException(422, "quality_candidates_invalid") from None
+    except QualityVersionSuperseded:
+        raise HTTPException(409, "quality_version_superseded") from None
     except QualityConflict:
         raise HTTPException(409, "quality_version_conflict") from None
+    except AuditUnavailable:
+        raise HTTPException(503, "quality_audit_unavailable") from None
     except SQLAlchemyError:
         raise HTTPException(503, "quality_database_unavailable") from None
     if not created:
@@ -117,6 +122,8 @@ def decide_quality_dossier(
     dossier = _get(request, principal, dossier_id)
     if body.digest != dossier.digest:
         raise HTTPException(409, "quality_digest_mismatch")
+    if not dossier.is_current:
+        raise HTTPException(409, "quality_version_superseded")
     # The audit owner may purge decisions after 365 days. End the review window
     # before such a purge could allow a second decision on an old dossier.
     if datetime.now(UTC) >= dossier.submitted_at + timedelta(days=365):
@@ -127,11 +134,15 @@ def decide_quality_dossier(
             reviewer_roles=frozenset({APPROVER_ROLE}), approve=body.approve,
             acknowledged=tuple(body.acknowledged), reason=body.reason_code or "",
         )
-        stored = PostgresQualityHistory(request.app.state.db).record(
-            principal.tenant, decision, correlation_id=request.state.request_id,
+        stored = _dossiers(request).record_decision(
+            principal, dossier, decision, correlation_id=request.state.request_id,
         )
     except QualityRefused as exc:
         raise HTTPException(403 if exc.code == "self_validation" else 422, f"quality_{exc.code}") from None
+    except QualityVersionSuperseded:
+        raise HTTPException(409, "quality_version_superseded") from None
+    except QualityScopeUnavailable:
+        raise HTTPException(403, "quality_scope_unprovisioned") from None
     except QualityConflict:
         raise HTTPException(409, "quality_decision_conflict") from None
     except AuditUnavailable:

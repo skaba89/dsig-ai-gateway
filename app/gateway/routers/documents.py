@@ -36,7 +36,9 @@ async def _extract(request: Request, file: UploadFile, principal: Principal) -> 
     async with request.app.state.quotas.guard(principal, "document") as reservation:
         try:
             async with limiter(request).slot(principal.credential_id):
-                result = await run_in_threadpool(extract_isolated, data, file.filename, MAX_BYTES)
+                result = await run_in_threadpool(
+                    extract_isolated, data, file.filename, MAX_BYTES, verify_critical=True,
+                )
         except Busy as exc:
             raise HTTPException(429, "busy", headers={"Retry-After": str(exc.retry_after)}) from None
         except Rejected as exc:

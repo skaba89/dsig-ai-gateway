@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 from gateway.contracts import OcrResult
-from gateway.contracts.documents import OcrPage
+from gateway.contracts.documents import OcrLineCheck, OcrPage
 from gateway.documents.intelligence import analyze
 from gateway.quality import (
     APPROVER_ROLE,
@@ -220,6 +220,43 @@ def test_future_or_very_old_invoice_needs_review():
     assert codes(ev(KORA, invoice(date_document="10/12/2026"), today=TODAY)) == ["date_out_of_window"]
     old = ev(KORA, invoice(date_document="01/01/2020"), today=TODAY)
     assert old.decision == "review" and codes(old) == ["date_out_of_window"]
+
+
+def test_ocr_date_conflict_retains_both_readings_and_requires_human_correction():
+    page = OcrPage(
+        number=1, method="tesseract", confidence=99, text="Facture N° FAC-42\nDate : 05/12/2028",
+        line_checks=[OcrLineCheck(line=2, primary_confidence=96, text="Date : 05/12/2026", confidence=93)],
+    )
+    analysis = analyze(OcrResult(mime_type="image/png", pages=[page]))
+    issued = next(field for field in analysis.fields if field.name == "date_document")
+    assert (issued.value, issued.origin, issued.method, issued.ocr_confidence, issued.evidence) == (
+        "2028-12-05", "ocr", "tesseract", 96, "Date : 05/12/2028",
+    )
+    alternate = issued.alternate_readings[0]
+    assert (alternate.value, alternate.page, alternate.evidence, alternate.method, alternate.ocr_confidence) == (
+        "2026-12-05", 1, "Date : 05/12/2026", "tesseract_line_autocontrast", 93,
+    )
+    assert "divergence_ocr" in issued.review_reasons
+    cands, reasons = from_analysis(analysis)
+    cands += [cand for cand in invoice() if cand.field not in {"numero", "date_document"}]
+    report = ev(KORA, cands, today=TODAY, upstream_reasons=reasons)
+    assert report.decision == "blocked" and "date_document" not in report.values
+    assert "conflicting_values" in codes(report)
+    revised = ev(KORA, cands + [c("date_document", "2026-12-05", origin="human")],
+                 today=TODAY, upstream_reasons=reasons)
+    assert revised.decision == "review" and revised.corrected_fields == ("date_document",)
+    assert "human_correction:date_document" in {issue.id for issue in revised.to_review}
+
+
+def test_matching_high_confidence_ocr_cannot_promote_critical_values_automatically():
+    cands = [c(cand.field, cand.raw, conf=99, origin="ocr") for cand in invoice()]
+    report = ev(KORA, cands, today=TODAY)
+    critical = {"date_document", "montant_ht", "tva", "montant_ttc"}
+    assert not critical.intersection(report.values)
+    assert {issue.field for issue in report.to_review} == critical
+    assert "sum:montant_ttc/montant_ht/tva" in report.checks_passed
+    with pytest.raises(QualityRefused, match="points de relecture"):
+        decide(report, submitted_by="operator", reviewer="reviewer", reviewer_roles=ROLES, approve=True)
 
 
 def test_two_digit_year_blocks():

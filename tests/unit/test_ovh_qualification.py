@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 import measure  # noqa: E402
 import membudget  # noqa: E402
+import qualify  # noqa: E402
 
 GIB = 1024 * 1024  # kB par Gio
 
@@ -112,6 +113,18 @@ def test_inference_summary_pass_and_peaks():
     assert s["verdict"] == "PASS"
     assert s["peak_mem_mib"] == {"dsig-ai-gateway-ollama-1": 1228.8}
     assert s["min_mem_available_mib"] == 4101
+
+
+def test_autonomous_capabilities_preserve_all_qualification_cases():
+    cases = [case[0] for case in qualify.CASES]
+    grouped = [case for group in qualify.CASES_BY_CAPABILITY.values() for case in group]
+    assert sorted(grouped) == sorted(cases)
+    sample = [{"case": case, "ok": case != "capitale"} for case in cases for _ in range(2)]
+    capabilities = qualify.capability_results(sample)
+    assert sum(result["cases"] for result in capabilities.values()) == 16
+    assert sum(result["passed"] for result in capabilities.values()) == 14
+    assert capabilities["connaissance_factuelle_autonome"] == {"cases": 4, "passed": 2, "verdict": "PARTIAL"}
+    assert capabilities["redaction_assistee"] == {"cases": 0, "passed": 0, "verdict": "NOT_MEASURED"}
 
 
 @pytest.mark.parametrize("after,mem,qualify,expected", [
