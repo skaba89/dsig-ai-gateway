@@ -3,14 +3,12 @@ from __future__ import annotations
 import asyncio
 import json
 
-import httpx
 import pytest
-from conftest import LEGACY_KEY, READONLY_KEY, V2_KEY, bearer
+from conftest import LEGACY_KEY, READONLY_KEY, V2_KEY, bearer, create_app_with_fake_ollama
 from fastapi.testclient import TestClient
 from gateway.auth import KeyStore
 from gateway.config import Settings
 from gateway.limiter import InferenceLimiter, Rejected
-from gateway.main import create_app
 
 
 def test_healthz_is_public(client):
@@ -92,7 +90,9 @@ def test_model_failure_is_503(client, fake_ollama):
 def test_legacy_v01_key_file_still_works(tmp_path, fake_ollama):
     p = tmp_path / "keys.json"
     p.write_text(json.dumps({"kora-finance": LEGACY_KEY}))
-    app = create_app(Settings(keys_file=p, min_interval_s=0), httpx.MockTransport(fake_ollama.handler))
+    app = create_app_with_fake_ollama(Settings(keys_file=p, model="qwen3:0.6b",
+                                                allowed_models=("qwen3:0.6b",), min_interval_s=0),
+                                      fake_ollama)
     with TestClient(app) as c:
         assert c.post("/v1/chat", json={"prompt": "x"}, headers=bearer(LEGACY_KEY)).status_code == 200
 
@@ -100,7 +100,7 @@ def test_legacy_v01_key_file_still_works(tmp_path, fake_ollama):
 def test_corrupt_key_file_fails_closed(tmp_path, fake_ollama):
     p = tmp_path / "keys.json"
     p.write_text("{not json")
-    app = create_app(Settings(keys_file=p), httpx.MockTransport(fake_ollama.handler))
+    app = create_app_with_fake_ollama(Settings(keys_file=p), fake_ollama)
     with TestClient(app) as c:
         r = c.post("/v1/chat", json={"prompt": "x"}, headers=bearer(V2_KEY))
         assert r.status_code in (401, 503)
@@ -132,6 +132,25 @@ def test_settings_reject_model_outside_allow_list(monkeypatch):
     monkeypatch.setenv("AI_ALLOWED_MODELS", "qwen3:0.6b")
     with pytest.raises(ValueError):
         Settings.from_env()
+
+
+def test_settings_default_to_primary_without_06_allow_list_opt_in(monkeypatch):
+    monkeypatch.delenv("AI_MODEL", raising=False)
+    monkeypatch.delenv("AI_ALLOWED_MODELS", raising=False)
+    settings = Settings.from_env()
+    assert settings.model == "qwen3:1.7b"
+    assert settings.allowed_models == ("qwen3:1.7b",)
+    assert settings.host_reserve_mib >= 3072
+
+
+def test_compose_defaults_preserve_primary_and_registry_fallback():
+    from pathlib import Path
+
+    compose = Path(__file__).resolve().parents[2] / "compose.yaml"
+    text = compose.read_text(encoding="utf-8")
+    assert "AI_MODEL: ${AI_MODEL:-qwen3:1.7b}" in text
+    assert "AI_ALLOWED_MODELS: ${AI_ALLOWED_MODELS:-qwen3:1.7b}" in text
+    assert "HOST_RESERVE_MIB: ${HOST_RESERVE_MIB:-3072}" in text
 
 
 def test_openapi_hidden_by_default(client):

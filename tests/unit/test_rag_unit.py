@@ -67,6 +67,29 @@ def test_grounding_issues_detects_unsourced_answers():
         ["unsupported_number:48 500 000"]
 
 
+def test_grounding_numbers_require_exact_values_and_normalize_grouping():
+    hits = [Hit("d1", "c1", 1, "Montant TTC : 9 500 GNF.", 0.8)]
+    assert grounding_issues("Le montant est 500 GNF [1].", hits) == ["unsupported_number:500"]
+    assert grounding_issues("Le montant est 9.500 GNF [1].", hits) == []
+    assert grounding_issues("Le montant est 9,500 GNF [1].", hits) == []
+    assert grounding_issues("Le montant est 9'500 GNF [1].", hits) == []
+
+
+def test_grounding_numbers_preserve_decimal_scale_and_currency_units():
+    hits = [Hit("d1", "c1", 1, "Montant TTC : 1.234,50 EUR. TVA : 18 %.", 0.8)]
+    assert grounding_issues("Le montant est EUR 1,234.50 [1].", hits) == []
+    assert grounding_issues("Le montant est 1234,50 USD [1].", hits) == ["unsupported_number:1234,50"]
+    assert grounding_issues("La TVA est de 18% [1].", hits) == []
+    assert grounding_issues("La TVA est de 8% [1].", hits) == ["unsupported_number:8"]
+    assert grounding_issues("Le montant est 18 EUR [1].", hits) == ["unsupported_number:18"]
+
+
+def test_grounding_numbers_preserve_negative_signs():
+    hits = [Hit("d1", "c1", 1, "Avoir : -9 500 GNF.", 0.8)]
+    assert grounding_issues("Avoir de 9 500 GNF [1].", hits) == ["unsupported_number:9 500"]
+    assert grounding_issues("Avoir de -9.500 GNF [1].", hits) == []
+
+
 def test_lexical_query_keeps_only_words():
     assert lexical_query("Quel est le montant TTC ? DROP TABLE' | & !") == \
         "quel | est | montant | ttc | drop | table"

@@ -246,6 +246,13 @@ def test_plain_text():
     assert extract(b"Bonjour Conakry", "a.txt").text == "Bonjour Conakry"
 
 
+def test_whitespace_text_document_remains_valid_without_ocr():
+    result = extract(b"  \n\t", "notes.txt")
+    assert result.mime_type == v.TEXT
+    assert result.pages[0].method == "text_layer"
+    assert result.warnings == ["aucun texte extrait"]
+
+
 def test_isolated_process_returns_same_result():
     r = extract_isolated(docx_bytes(), "c.docx", v.MAX_BYTES, timeout_s=60)
     assert "Contrat de prestation" in r.text
@@ -282,6 +289,19 @@ def test_ocr_scanned_pdf_falls_back_to_tesseract():
     r = extract(scanned_pdf(), "scan.pdf")
     assert r.pages[0].method == "tesseract"
     assert _words_found(r.pages[0].text) >= 0.8, r.pages[0].text
+
+
+def test_scanned_pdf_rejected_when_tesseract_is_unavailable(monkeypatch):
+    monkeypatch.setattr(extraction, "tesseract_available", lambda: False)
+    with pytest.raises(v.Rejected, match="ocr_unavailable"):
+        extract(scanned_pdf(), "scan.pdf")
+
+
+def test_scanned_pdf_rejected_when_ocr_extracts_no_text(monkeypatch):
+    monkeypatch.setattr(extraction, "tesseract_available", lambda: True)
+    monkeypatch.setattr(extraction, "_ocr_image", lambda _image: ("  \n", None))
+    with pytest.raises(v.Rejected, match="ocr_no_text"):
+        extract(scanned_pdf(), "scan.pdf")
 
 
 @pytest.mark.integration

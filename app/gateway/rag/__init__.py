@@ -254,11 +254,89 @@ def cited(answer: str, hits: list[Hit]) -> list[Citation]:
                      excerpt=h.content[:500]) for h in chosen]
 
 
-_NUMBER = re.compile(r"\d[\d\s.,]*\d|\d")
+_NUMBER = re.compile(r"(?<!\w)[+-]?(?:\d[\d\s.,'’]*\d|\d)")
+_CURRENCY = re.compile(r"(?i)(?<![a-z])(?:GNF|FG|EUR|USD|XOF|€|\$)(?![a-z])")
+_SUFFIX_UNIT = re.compile(r"(?i)\s*(GNF|FG|EUR|USD|XOF|€|\$|%|‰)(?![a-z])")
 
 
 def _digits(token: str) -> str:
     return re.sub(r"\D", "", token)
+
+
+def _canonical_number(token: str) -> str | None:
+    """Normalize common French/English thousands and decimal separators exactly.
+
+    Space, NBSP, narrow NBSP, and apostrophes group thousands. When both comma
+    and dot occur, the last punctuation is decimal; repeated 3-digit groups are
+    thousands. A lone separator with exactly three trailing digits is treated as
+    a grouping mark (except a leading zero, such as ``0.500``).
+    """
+    raw = token.strip().replace("−", "-")
+    sign = "-" if raw.startswith("-") else ""
+    if raw[:1] in ("+", "-"):
+        raw = raw[1:]
+    compact = re.sub(r"[\s\u00a0\u202f'’]", "", raw)
+    if not compact or not re.fullmatch(r"\d[\d.,]*", compact):
+        return None
+
+    has_dot, has_comma = "." in compact, "," in compact
+    decimal_part = ""
+    if has_dot and has_comma:
+        decimal_separator = "." if compact.rfind(".") > compact.rfind(",") else ","
+        integer_part, decimal_part = compact.rsplit(decimal_separator, 1)
+        group_separator = "," if decimal_separator == "." else "."
+        groups = integer_part.split(group_separator)
+        if not decimal_part.isdigit() or not (1 <= len(groups[0]) <= 3) \
+                or any(len(group) != 3 or not group.isdigit() for group in groups[1:]):
+            return None
+        integer_part = "".join(groups)
+        if not integer_part.isdigit():
+            return None
+    elif has_dot or has_comma:
+        separator = "." if has_dot else ","
+        groups = compact.split(separator)
+        if len(groups) > 2:
+            if not (1 <= len(groups[0]) <= 3 and all(
+                len(group) == 3 and group.isdigit() for group in groups[1:]
+            )):
+                return None
+            integer_part = "".join(groups)
+        else:
+            left, right = groups
+            if not left.isdigit() or not right.isdigit():
+                return None
+            if len(right) == 3 and 1 <= len(left) <= 3 and left != "0":
+                integer_part = left + right
+            else:
+                integer_part, decimal_part = left, right
+    else:
+        integer_part = compact
+
+    integer_part = integer_part.lstrip("0") or "0"
+    decimal_part = decimal_part.rstrip("0")
+    if integer_part == "0" and not decimal_part:
+        return "0"
+    return sign + integer_part + ("." + decimal_part if decimal_part else "")
+
+
+def _number_unit(text: str, start: int, end: int) -> str | None:
+    """Return a recognized currency/unit adjacent to a numeric token."""
+    prefix = text[max(0, start - 12):start]
+    currency_before = list(_CURRENCY.finditer(prefix))
+    before = None
+    if currency_before:
+        match = currency_before[-1]
+        if not prefix[match.end():].strip(" \t:+-−"):
+            before = match.group().upper()
+
+    suffix = text[end:end + 12]
+    after_match = _SUFFIX_UNIT.match(suffix)
+    after = after_match.group(1).upper() if after_match else None
+    aliases = {"FG": "GNF", "€": "EUR", "$": "USD"}
+    if before and after and aliases.get(before, before) != aliases.get(after, after):
+        return "__conflicting_units__"
+    unit = after or before
+    return aliases.get(unit, unit) if unit else None
 
 
 def grounding_issues(answer: str, hits: list[Hit]) -> list[str]:
@@ -279,10 +357,21 @@ def grounding_issues(answer: str, hits: list[Hit]) -> list[str]:
     if not valid:
         return issues  # rien n'est sourcé : inutile de vérifier les nombres un par un
     sources = " ".join(hits[r - 1].content for r in set(valid))
-    source_digits = {_digits(m) for m in _NUMBER.findall(sources)}
+    source_numbers = {
+        (_canonical_number(match.group()), _number_unit(sources, *match.span()))
+        for match in _NUMBER.finditer(sources)
+    }
     body = re.sub(r"\[\d{1,2}\]", " ", answer)
-    for m in _NUMBER.findall(body):
-        d = _digits(m)
-        if len(d) >= 2 and d not in source_digits and not any(d in s for s in source_digits):
-            issues.append(f"unsupported_number:{m.strip()}")
+    for match in _NUMBER.finditer(body):
+        token = match.group()
+        unit = _number_unit(body, *match.span())
+        if len(_digits(token)) < 2 and unit is None:
+            continue  # preserve the existing rule that ignores isolated one-digit values
+        number = _canonical_number(token)
+        supported = any(
+            source_number == number and (unit is None or source_unit == unit)
+            for source_number, source_unit in source_numbers
+        )
+        if not supported:
+            issues.append(f"unsupported_number:{token.strip()}")
     return issues

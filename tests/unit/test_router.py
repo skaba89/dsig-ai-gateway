@@ -63,20 +63,37 @@ def test_registry_refuses_remote_engines_and_unknown_fallbacks(tmp_path):
 
 
 def test_allowed_models_remain_the_final_whitelist(tmp_path):
-    specs = load_registry(_registry(tmp_path, [_m("a"), _m("b")]), ("a",), "a")
+    specs = load_registry(_registry(tmp_path, [_m("a"), _m("b")]), ("a",), "b")
     assert specs["a"].enabled and not specs["b"].enabled
 
 
 def test_default_registry_is_local_and_licensed():
     specs = load_registry(None, ("qwen3:0.6b",), "qwen3:0.6b")
     from gateway.router import DEFAULT_REGISTRY
-    shipped = load_registry(DEFAULT_REGISTRY, ("qwen3:0.6b", "qwen3:1.7b"), "qwen3:0.6b")
+    shipped = load_registry(DEFAULT_REGISTRY, ("qwen3:1.7b",), "qwen3:1.7b")
     assert set(specs) == {"qwen3:0.6b"}
     assert all(s.engine == "ollama" and s.licence for s in shipped.values())
-    assert shipped["qwen3:1.7b"].fallback == "qwen3:0.6b"
-    # P0 : le modèle qualifié est le défaut ; 0.6B (NO-GO qualité) n'est qu'un repli.
-    router = ModelRouter(None, shipped, "qwen3:0.6b", headroom=lambda: 8000)
+    assert shipped["qwen3:1.7b"].fallback is None
+    assert not shipped["qwen3:0.6b"].enabled
+    # Le modèle par défaut est 1.7B ; le 0.6B n'est pas disponible sans opt-in.
+    router = ModelRouter(None, shipped, "qwen3:1.7b", reserve_mib=3072, headroom=lambda: 8000)
     assert router.default_for("chat") == router.default_for("rag_answer") == "qwen3:1.7b"
+    router._installed = {"qwen3:1.7b", "qwen3:0.6b"}
+    assert router.candidates("chat", None)[0] == ["qwen3:1.7b"]
+    assert router.candidates("rag_answer", None)[0] == ["qwen3:1.7b"]
+    assert router.candidates("chat", "qwen3:0.6b")[1] == {"qwen3:0.6b": "disabled"}
+    for _ in range(3):
+        router.breakers["qwen3:1.7b"].failure()
+    candidates, reasons = router.candidates("chat", None)
+    assert candidates == [] and reasons == {"qwen3:1.7b": "breaker_open"}
+
+    # L'exploitant peut rendre le 0.6B explicitement appelable après qualification.
+    qualified = load_registry(DEFAULT_REGISTRY, ("qwen3:1.7b", "qwen3:0.6b"), "qwen3:1.7b")
+    opt_in = ModelRouter(None, qualified, "qwen3:1.7b", reserve_mib=3072, headroom=lambda: 8000)
+    opt_in._installed = {"qwen3:1.7b", "qwen3:0.6b"}
+    assert opt_in.candidates("chat", None)[0] == ["qwen3:1.7b"]
+    assert opt_in.candidates("rag_answer", None)[0] == ["qwen3:1.7b"]
+    assert opt_in.candidates("chat", "qwen3:0.6b")[0] == ["qwen3:0.6b"]
     only_small = load_registry(DEFAULT_REGISTRY, ("qwen3:0.6b",), "qwen3:0.6b")
     assert ModelRouter(None, only_small, "qwen3:0.6b").default_for("chat") == "qwen3:0.6b"
     assert not shipped["bge-m3"].enabled
@@ -139,7 +156,7 @@ class PerModelOllama:
 @pytest.fixture
 def routed(tmp_path):
     reg = _registry(tmp_path, [
-        _m("qwen3:1.7b", memory_mib=2300, fallback="qwen3:0.6b", default_for=["chat"]),
+        _m("qwen3:1.7b", memory_mib=2300, default_for=["chat"]),
         _m("qwen3:0.6b", memory_mib=1200),
     ])
     keys = tmp_path / "keys.json"
@@ -156,15 +173,19 @@ def routed(tmp_path):
         yield c, fake, app
 
 
-def test_fallback_is_local_and_reported_in_response(routed):
+def test_06_is_not_auto_selected_when_primary_fails(routed):
     c, fake, _ = routed
     fake.down.add("qwen3:1.7b")
     r = c.post("/v1/chat", json={"prompt": "x"}, headers=bearer(V2_KEY))
-    assert r.status_code == 200
-    assert r.json()["model"] == "qwen3:0.6b"  # le modèle réellement utilisé, pas le demandé
-    assert fake.calls == ["qwen3:1.7b", "qwen3:0.6b"]  # deux tentatives au plus, modèles distincts
-    metrics = c.get("/metrics", headers=bearer(ADMIN_KEY)).text
-    assert 'dsig_route_decisions_total{model="qwen3:0.6b",reason="fallback",task="chat"} 1.0' in metrics
+    assert r.status_code == 503
+    assert fake.calls == ["qwen3:1.7b"]
+
+
+def test_06_is_usable_only_when_explicitly_requested_and_allow_listed(routed):
+    c, fake, _ = routed
+    r = c.post("/v1/chat", json={"prompt": "x", "model": "qwen3:0.6b"}, headers=bearer(V2_KEY))
+    assert r.status_code == 200 and r.json()["model"] == "qwen3:0.6b"
+    assert fake.calls == ["qwen3:0.6b"]
 
 
 def test_breaker_opens_and_router_stops_calling_broken_model(routed):
@@ -173,8 +194,8 @@ def test_breaker_opens_and_router_stops_calling_broken_model(routed):
     for _ in range(3):
         c.post("/v1/chat", json={"prompt": "x"}, headers=bearer(V2_KEY))
     fake.calls.clear()
-    assert c.post("/v1/chat", json={"prompt": "x"}, headers=bearer(V2_KEY)).status_code == 200
-    assert fake.calls == ["qwen3:0.6b"]  # disjoncteur ouvert : 1.7b n'est plus sollicité
+    assert c.post("/v1/chat", json={"prompt": "x"}, headers=bearer(V2_KEY)).status_code == 503
+    assert fake.calls == []  # le disjoncteur ouvert ne bascule pas vers le 0.6B
     inv = c.get("/v1/models", headers=bearer(ADMIN_KEY)).json()
     big = next(m for m in inv["models"] if m["name"] == "qwen3:1.7b")
     assert big["breaker"] == "open" and inv["engine_state"] == "up"
@@ -189,7 +210,7 @@ def test_pinned_model_failure_is_503_without_substitution(routed):
 
 def test_no_route_is_503_with_reasons_and_no_inference(routed):
     c, fake, app = routed
-    app.state.router.headroom = lambda: 1500  # 1500 - 1024 < 1200 : aucun modèle ne tient
+    app.state.router.headroom = lambda: 1500  # 1500 < réserve + mémoire du modèle principal
     r = c.post("/v1/chat", json={"prompt": "x"}, headers=bearer(V2_KEY))
     assert r.status_code == 503 and r.json()["error"]["code"] == "no_model_available"
     assert "insufficient_memory" in r.json()["error"]["message"]

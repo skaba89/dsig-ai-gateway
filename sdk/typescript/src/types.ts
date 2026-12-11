@@ -204,6 +204,84 @@ export interface OrganizationView {
   tenant: string;
 }
 
+export interface QualityAssessment {
+  checks_passed: string[];
+  checks_skipped: string[];
+  corrected_fields: string[];
+  decision: string;
+  evaluated_on: string;
+  human_validation_required?: boolean;
+  issues: QualityIssueView[];
+  policy_fingerprint: string;
+  validated_fields: string[];
+}
+
+export interface QualityCandidate {
+  confidence: number;
+  field: string;
+  origin: string;
+  page?: number | null;
+  raw: string;
+}
+
+export interface QualityDecisionCreate {
+  acknowledged?: string[];
+  approve: boolean;
+  digest: string;
+  reason_code?: string | null;
+}
+
+export interface QualityDecisionView {
+  acknowledged: string[];
+  decided_at: string;
+  decision: string;
+  digest: string;
+  dossier_id: string;
+  issue_codes: string[];
+  policy_id: string;
+  reason_code: string;
+  report_decision: string;
+  reviewer: string;
+  submitted_by: string;
+}
+
+export interface QualityDossier {
+  assessment: QualityAssessment;
+  digest: string;
+  id: string;
+  policy_id: string;
+  reference: string;
+  submitted_at: string;
+  submitted_by: string;
+  version: number;
+}
+
+export interface QualityDossierCreate {
+  candidates: QualityCandidate[];
+  policy_id: string;
+  reference: string;
+  upstream_flags?: string[];
+  version: number;
+}
+
+export interface QualityDossierHistory {
+  decisions: QualityDecisionView[];
+  dossier: QualityDossier;
+}
+
+export interface QualityEvidenceRef {
+  origin: string;
+  page: number | null;
+}
+
+export interface QualityIssueView {
+  code: string;
+  field: string | null;
+  id: string;
+  severity: string;
+  sources: QualityEvidenceRef[];
+}
+
 export interface QuotaLimit {
   counter: string;
   limit?: number | null;

@@ -240,7 +240,8 @@ def write(out: Path) -> list[Path]:
     paths = []
     for name, rows in build().items():
         p = out / f"{name}.jsonl"
-        p.write_text("".join(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n" for r in rows))
+        p.write_text("".join(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n" for r in rows),
+                     encoding="utf-8", newline="\n")
         paths.append(p)
     return paths
 

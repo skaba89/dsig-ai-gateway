@@ -17,6 +17,7 @@ import pytest
 from conftest import READONLY_KEY, V2_KEY, bearer
 from fastapi.testclient import TestClient
 from gateway import rag
+from gateway.documents.validate import Rejected
 from gateway.main import create_app
 from gateway.rag.embed import OllamaEmbedder
 
@@ -164,6 +165,26 @@ def _query(app):
                       headers=bearer(READONLY_KEY))
 
 
+def test_scanned_pdf_ocr_rejection_never_persists_a_ready_document(rag_app, monkeypatch):
+    app = rag_app(Engine(), sequential=False)
+    keys_file = app.state.settings.keys_file
+    keys = json.loads(keys_file.read_text())
+    keys["credentials"][0]["scopes"].append("rag:write")
+    keys_file.write_text(json.dumps(keys))
+
+    def reject_scan(*_args, **_kwargs):
+        raise Rejected("ocr_unavailable")
+
+    monkeypatch.setattr("gateway.routers.rag.extract_isolated", reject_scan)
+    monkeypatch.setattr(rag, "ingest", lambda *_args, **_kwargs: pytest.fail("document persisted"))
+    with TestClient(app) as client:
+        response = client.post("/v1/rag/documents", files={"file": ("scan.pdf", b"%PDF-1.7", "application/pdf")},
+                               headers=bearer(V2_KEY))
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "ocr_unavailable"
+
+
 def test_sequential_profile_releases_embedding_before_generation_and_answers(rag_app):
     engine = Engine()
     r = _query(rag_app(engine, sequential=True))
@@ -266,28 +287,28 @@ def test_failed_release_keeps_memory_protection_and_never_generates(rag_app):
     assert engine.chat_models == []
 
 
-def test_no_model_fits_even_the_lighter_one_is_refused(rag_app):
+def test_allowed_06_is_not_auto_selected_when_primary_does_not_fit(rag_app):
     engine = Engine(free_with_embedding=4000)
     r = _query(rag_app(engine, sequential=False, allowed=("qwen3:1.7b", "qwen3:0.6b")))
     assert r.status_code == 503
     assert "qwen3:1.7b=insufficient_memory" in r.json()["error"]["message"]
-    assert "qwen3:0.6b=insufficient_memory" in r.json()["error"]["message"]
+    assert "qwen3:0.6b" not in r.json()["error"]["message"]
     assert engine.chat_models == []
 
 
-def test_disabled_fallback_is_reported_not_activated(rag_app):
+def test_06_is_not_part_of_default_rag_route(rag_app):
     engine = Engine()
     r = _query(rag_app(engine, sequential=False, allowed=("qwen3:1.7b",)))
-    assert "qwen3:0.6b=disabled" in r.json()["error"]["message"]
+    assert "qwen3:0.6b" not in r.json()["error"]["message"]
 
 
-def test_explicitly_allowed_lighter_fallback_is_used_when_memory_is_short(rag_app):
+def test_allowed_06_is_not_rag_fallback_when_primary_memory_is_short(rag_app):
     engine = Engine(free_with_embedding=4800)
     r = _query(rag_app(engine, sequential=False, allowed=("qwen3:1.7b", "qwen3:0.6b")))
-    # 4 800 Mio libres : 1.7B exige 3 072 + 2 300 (refusé), 0.6B exige 3 072 + 1 200 (admis).
-    assert r.status_code == 200, r.text
-    assert r.json()["model"] == "qwen3:0.6b"
-    assert engine.chat_models == ["qwen3:0.6b"]
+    # 0.6B est installé, autorisé et tient dans la mémoire, mais aucun repli auto n'existe.
+    assert r.status_code == 503
+    assert "qwen3:1.7b=insufficient_memory" in r.json()["error"]["message"]
+    assert engine.chat_models == []
 
 
 # --- P1-A : réglages hybrides (le défaut publié reste identique) ----------------------

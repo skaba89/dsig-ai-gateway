@@ -4,12 +4,10 @@ from __future__ import annotations
 import json
 from contextlib import asynccontextmanager
 
-import httpx
-from conftest import V2_KEY, bearer
+from conftest import V2_KEY, bearer, create_app_with_fake_ollama
 from fastapi.testclient import TestClient
 from gateway.auth import digest
 from gateway.config import Settings
-from gateway.main import create_app
 from gateway.quota import QuotaExceeded, Reservation
 
 METRICS_KEY = "metrics-" + "m" * 40
@@ -35,8 +33,9 @@ def _metrics_client(tmp_path, fake_ollama, quotas=None):
         {"id": "prom", "tenant": "dsig-ops", "app": "prometheus", "scopes": ["metrics:read"],
          "sha256": digest(METRICS_KEY)},
     ]}))
-    app = create_app(Settings(keys_file=keys, min_interval_s=0, max_wait_s=1),
-                     httpx.MockTransport(fake_ollama.handler))
+    app = create_app_with_fake_ollama(Settings(keys_file=keys, model="qwen3:0.6b",
+                                                allowed_models=("qwen3:0.6b",),
+                                                min_interval_s=0, max_wait_s=1), fake_ollama)
     if quotas is not None:
         app.state.quotas = quotas
     return TestClient(app)

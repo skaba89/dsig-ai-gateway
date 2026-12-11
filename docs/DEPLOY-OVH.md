@@ -33,6 +33,16 @@ mesuré sur runner avec qwen3:1.7b est de 1 847 Mio). Le verdict dépend de la
 mémoire réellement disponible le jour de l'installation : c'est
 `scripts/20-memory-budget.sh` sur le VPS qui tranche, pas ce tableau.
 
+Le profil standard utilise `qwen3:1.7b` comme modèle principal et n'autorise
+que celui-ci. `qwen3:0.6b` est exclu des appels chat/RAG par défaut et n'est
+jamais sélectionné automatiquement. Après qualification, l'exploitant peut
+l'ajouter explicitement à `AI_ALLOWED_MODELS` et le demander par son nom ; une
+demande explicite non autorisée reste refusée. Le script de modèles ne le
+télécharge qu'avec l'opt-in `QUALIFY_0_6B_FALLBACK=1` et si la mémoire libre
+atteint au moins la réserve hôte (3 Gio minimum) plus les 1 200 Mio estimés.
+Ce seuil ne constitue pas une qualification métier ou une validation sur le
+VPS ; le préflight et les mesures locales de l'exploitant restent requis.
+
 Les seuils peuvent être **relevés** par variables (`DSIG_RESERVE_MIN_MIB`,
 `DSIG_RESERVE_PCT`, `DSIG_OVERHEAD_PER_CONTAINER_MIB`) ; une valeur sous le
 plancher est refusée par `scripts/membudget.py`. Le « GO calculé » ci-dessus
@@ -56,6 +66,13 @@ L'étape 2 enchaîne, avec arrêt au premier échec bloquant : sauvegarde
 (`10-backup.sh`), installation Ultra-Lite (`02`, `03`, `04`), garde-fou en
 simulation, inférence réelle mesurée (`22-inference-measure.sh`), contrôles de
 sécurité HTTP (`05-security.sh`), instantané SaaS « après » et comparaison.
+
+Pour qualifier une image signée et publiée par empreinte, utiliser
+`QUALIFICATION_EXISTING_RELEASE=yes` après son installation sur la cible de
+recette isolée et avec le checkout du commit du manifeste. Ce mode utilise le
+conteneur en service et relève l’empreinte observée avant et après les tests.
+La lecture seule et la répétition GitHub restent des preuves distinctes.
+[Procédure de livraison](DELIVERY.md)
 
 ## Preuves produites (à archiver)
 

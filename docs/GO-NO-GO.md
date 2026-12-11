@@ -2,6 +2,12 @@
 
 La décision précédente (V03–V10) reste consultable dans l'historique git de ce fichier.
 
+La vague P01–P08 du 10 décembre obtient un **GO pour la recette isolée**
+de l’API Business Quality et des pilotes documentaires. La promotion
+commerciale et OVH reste **NO-GO**. La validation métier des deux SaaS, la
+relecture des SHA critiques et la recette cible restent à réaliser.
+[Résultats et preuves de la vague](handover/CODEX-20261210.md)
+
 ## Décision
 
 | Périmètre | Décision | Raison principale |

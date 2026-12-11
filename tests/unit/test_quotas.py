@@ -6,14 +6,12 @@ import json
 from datetime import UTC, datetime
 
 import fakeredis
-import httpx
 import pytest
-from conftest import FakeOllama, bearer
+from conftest import FakeOllama, bearer, create_app_with_fake_ollama
 from fastapi.testclient import TestClient
 from gateway.auth import digest
 from gateway.config import Settings
 from gateway.contracts import Principal
-from gateway.main import create_app
 from gateway.quotas import STREAM, PlanBook, ValkeyQuotas, _period_bounds
 from redis.exceptions import ConnectionError as RedisConnectionError
 
@@ -56,8 +54,11 @@ def api(tmp_path, r):
         {"id": "n1", "tenant": "minefleet-360", "app": "mf", "scopes": ["chat"], "sha256": digest("n" * 48)},
     ]}))
     fake = FakeOllama()
-    app = create_app(Settings(keys_file=keys, min_interval_s=0, max_wait_s=1, quotas_enabled=True,
-                              plans_file=plans), httpx.MockTransport(fake.handler), redis_client=r)
+    app = create_app_with_fake_ollama(
+        Settings(keys_file=keys, model="qwen3:0.6b", allowed_models=("qwen3:0.6b",),
+                 min_interval_s=0, max_wait_s=1, quotas_enabled=True, plans_file=plans),
+        fake, redis_client=r,
+    )
     with TestClient(app) as c:
         yield c, fake, r
 

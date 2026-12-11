@@ -23,5 +23,5 @@ mem_available_kib() { awk '/MemAvailable:/{print $2}' /proc/meminfo; }
 # shellcheck disable=SC1091
 if [[ -f .env ]]; then set -a; . ./.env; set +a; fi
 GATEWAY_PORT="${GATEWAY_PORT:-18080}"
-AI_MODEL="${AI_MODEL:-qwen3:0.6b}"
+AI_MODEL="${AI_MODEL:-qwen3:1.7b}"
 export GATEWAY_PORT AI_MODEL

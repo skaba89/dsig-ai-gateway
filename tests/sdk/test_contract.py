@@ -12,8 +12,8 @@ import sys
 from pathlib import Path
 
 import fakeredis
-import httpx
 import pytest
+from conftest import create_app_with_fake_ollama
 from fastapi.testclient import TestClient
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -29,7 +29,6 @@ from dsig_gateway import (  # noqa: E402
 )
 from gateway.auth import digest  # noqa: E402
 from gateway.config import Settings  # noqa: E402
-from gateway.main import create_app  # noqa: E402
 
 FULL = "full-" + "f" * 44
 VIEWER = "view-" + "v" * 44
@@ -44,6 +43,10 @@ COVERAGE = {
     ("GET", "/v1/admin/organization"): "admin_organization", ("GET", "/v1/admin/security"): "admin_security",
     ("GET", "/v1/admin/config"): "admin_config", ("GET", "/v1/admin/jobs"): "admin_jobs",
     ("GET", "/v1/admin/documents"): "admin_documents", ("GET", "/v1/admin/audit"): "admin_audit",
+    ("POST", "/v1/quality/dossiers"): "quality_submit",
+    ("GET", "/v1/quality/dossiers/{dossier_id}"): "quality_dossier",
+    ("POST", "/v1/quality/dossiers/{dossier_id}/decision"): "quality_decide",
+    ("GET", "/v1/quality/dossiers/{dossier_id}/history"): "quality_history",
 }
 
 
@@ -59,8 +62,12 @@ def gw(tmp_path, fake_ollama):
     base = json.loads((ROOT / "app/gateway/quotas/plans.json").read_text("utf-8"))
     base["plans"]["starter"]["limits"]["requests_per_day"] = 3
     plans.write_text(json.dumps(base))
-    app = create_app(Settings(keys_file=keys, min_interval_s=0, max_wait_s=1, quotas_enabled=True, plans_file=plans),
-                     httpx.MockTransport(fake_ollama.handler), redis_client=fakeredis.FakeRedis())
+    fake_ollama.models = {"qwen3:1.7b"}
+    app = create_app_with_fake_ollama(
+        Settings(keys_file=keys, model="qwen3:1.7b", allowed_models=("qwen3:1.7b",),
+                 min_interval_s=0, max_wait_s=1, quotas_enabled=True, plans_file=plans),
+        fake_ollama, redis_client=fakeredis.FakeRedis(),
+    )
     with TestClient(app) as tc:
         yield app, tc
 
@@ -83,7 +90,7 @@ def test_chat_models_and_usage_round_trip(gw):
     assert set(r) <= set(types.ChatResponse.__annotations__) and r["text"] == "4"
     assert r["request_id"] == "sdk-contract-0001"
     m = c.models()
-    assert m["default_model"] == "qwen3:0.6b" and {"name", "engine", "licence"} <= set(m["models"][0])
+    assert m["default_model"] == "qwen3:1.7b" and {"name", "engine", "licence"} <= set(m["models"][0])
     u = c.usage()
     assert (u["tenant"], u["app"], u["plan"]) == ("kora-finance", "kora-backend", "starter")
     chat_day = next(x for x in u["limits"] if x["counter"] == "requests_per_day")
