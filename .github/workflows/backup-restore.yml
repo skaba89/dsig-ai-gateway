@@ -27,7 +27,11 @@ jobs:
         run: |
           bash scripts/01-bootstrap.sh > /dev/null
           bash scripts/06-database.sh
-          docker compose -p dsig-ai-gateway -f compose.yaml -f compose.enterprise.yaml up -d valkey
+          for attempt in 1 2 3; do
+            docker compose -p dsig-ai-gateway -f compose.yaml -f compose.enterprise.yaml up -d valkey && break
+            [[ "$attempt" -eq 3 ]] && exit 1
+            sleep $((attempt * 8))
+          done
           for i in $(seq 1 20); do docker compose -p dsig-ai-gateway -f compose.yaml -f compose.enterprise.yaml exec -T valkey valkey-cli ping && break; sleep 1; done
       - name: données de test (synthétiques)
         run: |
