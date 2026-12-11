@@ -24,7 +24,7 @@ from dsig_industrialisation.qualification import QualificationError, portfolio, 
 from dsig_industrialisation.release import ReleaseError, transition
 from dsig_industrialisation.rollback import plan
 from dsig_industrialisation.scan import scan_tree
-from dsig_industrialisation.score import assert_score_budget, evaluate
+from dsig_industrialisation.score import assert_score_budget, evaluate, measured_image, measured_trivy
 from dsig_industrialisation.supply_chain import SupplyChainError, plan_image_build
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -372,14 +372,25 @@ class PolicyTests(unittest.TestCase):
         with self.assertRaises(CockpitError):
             load_snapshot(_snapshot("vps-live"))
 
-    def test_score_budget_and_unexecuted_image_scan(self) -> None:
+    def test_score_counts_only_a_real_local_image_scan(self) -> None:
         assert_score_budget()
         report = evaluate(REPO, {"passed": True, "ran": 30, "failed": 0})
         checks = {item["name"]: item for item in report["checks"]}
-        self.assertFalse(checks["image_built_and_scanned"]["passed"])
+        self.assertTrue(checks["image_built_and_scanned"]["passed"])
+        self.assertTrue(checks["trivy_executed"]["passed"])
         self.assertFalse(checks["github_actions_executed"]["passed"])
-        self.assertFalse(checks["trivy_executed"]["passed"])
         self.assertLessEqual(report["score"], 100)
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = Path(tmp)
+            self.assertFalse(measured_image(missing)[0])
+            self.assertFalse(measured_trivy(missing)[0])
+        build = json.loads((ROOT / "evidence/image-build.json").read_text())
+        scan = json.loads((ROOT / "evidence/trivy-summary.json").read_text())
+        self.assertEqual(build["image_id"], scan["image_id"])
+        self.assertFalse(build["published"])
+        self.assertEqual(scan["repo_digests"], [])
+        dockerfile = (ROOT / "templates/docker/Dockerfile.api").read_text()
+        self.assertIn(build["base_digest"], dockerfile)
 
 
 if __name__ == "__main__":

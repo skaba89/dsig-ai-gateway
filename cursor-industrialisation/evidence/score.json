@@ -1,5 +1,5 @@
 {
-  "score": 87,
+  "score": 94,
   "maximum": 100,
   "categories": {
     "architecture": {
@@ -7,7 +7,7 @@
       "maximum": 15
     },
     "docker": {
-      "score": 12,
+      "score": 15,
       "maximum": 15
     },
     "cicd": {
@@ -15,7 +15,7 @@
       "maximum": 20
     },
     "security": {
-      "score": 11,
+      "score": 15,
       "maximum": 15
     },
     "services": {
@@ -102,9 +102,9 @@
     {
       "category": "docker",
       "name": "image_built_and_scanned",
-      "points": 0,
-      "passed": false,
-      "detail": "Docker absent : image non construite ni scannée"
+      "points": 3,
+      "passed": true,
+      "detail": "sha256:59178feddee314cb39b4f03f945b94dd73b28f769ea461da31bc71dd17922342"
     },
     {
       "category": "cicd",
@@ -144,9 +144,9 @@
     {
       "category": "security",
       "name": "trivy_executed",
-      "points": 0,
-      "passed": false,
-      "detail": "Aucun scan d'image exécuté : Docker absent"
+      "points": 4,
+      "passed": true,
+      "detail": "HIGH=56 CRITICAL=0"
     },
     {
       "category": "services",
