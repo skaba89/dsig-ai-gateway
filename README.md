@@ -18,7 +18,7 @@ payant, aucun repli vers une API commerciale, aucun secret externe.**
 ```bash
 bash scripts/00-audit-vps.sh        # lecture seule, à faire en premier
 bash scripts/02-infrastructure.sh   # préflight + bootstrap idempotent + Ollama
-bash scripts/03-models.sh           # QUALIFY_1_7B=1 pour tenter qwen3:1.7b
+bash scripts/03-models.sh           # télécharge qwen3:4b-q4_K_M (Apache-2.0, limite Ollama 4 Gio)
 bash scripts/04-gateway.sh          # exige /readyz (modèle réellement chargeable)
 bash scripts/14-qualification.sh    # sécurité + inférence réelle, rapport JSON
 ```

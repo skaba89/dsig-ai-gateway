@@ -1,6 +1,6 @@
 name: ovh-rehearsal
 # Répétition générale de scripts/24-ovh-qualification.sh sur un runner GitHub
-# (2 vCPU, ~8 Gio, sans GPU) : Ollama 0.40.21, qwen3:0.6b et qwen3:1.7b RÉELS,
+# (2 vCPU, hôte avec au moins 8 Gio disponibles) : Ollama 0.40.21 et qwen3:4b-q4_K_M RÉEL,
 # mesures mémoire réelles, un faux SaaS tiers pour prouver la non-régression.
 # Ce n'est PAS le VPS OVH : ces chiffres ne qualifient pas OVH.
 #
@@ -44,12 +44,12 @@ jobs:
           echo "::add-mask::$key"
           echo "QUALIFICATION_KEY=$key" >> "$GITHUB_ENV"
           rm /tmp/keys.txt
-          printf 'DSIG_UID=%s\nDSIG_GID=%s\nAI_MODEL=qwen3:1.7b\nAI_ALLOWED_MODELS=qwen3:1.7b\nGATEWAY_PORT=18080\nOLLAMA_MEM_LIMIT=2g\n' \
+          printf 'DSIG_UID=%s\nDSIG_GID=%s\nAI_MODEL=qwen3:4b-q4_K_M\nAI_ALLOWED_MODELS=qwen3:4b-q4_K_M\nGATEWAY_PORT=18080\nOLLAMA_MEM_LIMIT=4g\n' \
             "$(id -u)" "$(id -g)" > .env
-      - name: étape 2 — installation Lite + inférence réelle mesurée (1.7B)
+      - name: étape 2 — installation Lite + inférence réelle mesurée (4B)
         # Runner 2 vCPU : dérogation journalisée, propre à la répétition.
         env: { CONFIRM_OVH: "yes", RUNS: "2", PREFLIGHT_MIN_CPUS: "2",
-               QUALIFY_MODELS: "qwen3:1.7b" }
+               QUALIFY_MODELS: "qwen3:4b-q4_K_M" }
         run: bash scripts/24-ovh-qualification.sh || echo "verdict global NO-GO (détail ci-dessous)"
       - name: mécanique conforme (échec du job sinon) + résumé
         run: |
@@ -71,7 +71,7 @@ jobs:
           print("\n".join(lines))
           assert all(v == "PASS" for v in mech.values()), f"mécanique en échec : {mech}"
           assert not non_functional, f"problèmes non fonctionnels : {non_functional}"
-          expected = "qwen3:1.7b"
+          expected = "qwen3:4b-q4_K_M"
           assert expected in inf["functional"], f"modèle requis absent du rapport : {expected}"
           assert inf["functional"][expected]["verdict"] == "PASS", (
               f"qualification fonctionnelle {expected} : {inf['functional'][expected]['verdict']}"
