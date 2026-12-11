@@ -212,7 +212,7 @@ jobs:
             script: d07-kora-http.sh
           - name: D08 scolaire HTTP — périmètre initial
             repo: skaba89/gestion-scolaire-pro
-            sha: 6c8431f1598647ec359ca86e0cc7c1d388ce96d9
+            sha: e5964af0dc90bef0a9a0cb303b9da0424e2e7031
             script: d08-scolaire-http.sh
     steps:
       - uses: actions/checkout@v7.0.1
