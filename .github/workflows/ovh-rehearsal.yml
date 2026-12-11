@@ -44,12 +44,12 @@ jobs:
           echo "::add-mask::$key"
           echo "QUALIFICATION_KEY=$key" >> "$GITHUB_ENV"
           rm /tmp/keys.txt
-          printf 'DSIG_UID=%s\nDSIG_GID=%s\nAI_MODEL=qwen3:0.6b\nAI_ALLOWED_MODELS=qwen3:0.6b,qwen3:1.7b\nGATEWAY_PORT=18080\nOLLAMA_MEM_LIMIT=2g\n' \
+          printf 'DSIG_UID=%s\nDSIG_GID=%s\nAI_MODEL=qwen3:1.7b\nAI_ALLOWED_MODELS=qwen3:1.7b\nGATEWAY_PORT=18080\nOLLAMA_MEM_LIMIT=2g\n' \
             "$(id -u)" "$(id -g)" > .env
-      - name: étape 2 — installation Ultra-Lite + inférence réelle mesurée (0.6B et 1.7B)
+      - name: étape 2 — installation Lite + inférence réelle mesurée (1.7B)
         # Runner 2 vCPU : dérogation journalisée, propre à la répétition.
-        env: { CONFIRM_OVH: "yes", RUNS: "2", PREFLIGHT_MIN_CPUS: "2", QUALIFY_1_7B: "1",
-               QUALIFY_MODELS: "qwen3:0.6b qwen3:1.7b" }
+        env: { CONFIRM_OVH: "yes", RUNS: "2", PREFLIGHT_MIN_CPUS: "2",
+               QUALIFY_MODELS: "qwen3:1.7b" }
         run: bash scripts/24-ovh-qualification.sh || echo "verdict global NO-GO (détail ci-dessous)"
       - name: mécanique conforme (échec du job sinon) + résumé
         run: |
@@ -71,6 +71,11 @@ jobs:
           print("\n".join(lines))
           assert all(v == "PASS" for v in mech.values()), f"mécanique en échec : {mech}"
           assert not non_functional, f"problèmes non fonctionnels : {non_functional}"
+          expected = "qwen3:1.7b"
+          assert expected in inf["functional"], f"modèle requis absent du rapport : {expected}"
+          assert inf["functional"][expected]["verdict"] == "PASS", (
+              f"qualification fonctionnelle {expected} : {inf['functional'][expected]['verdict']}"
+          )
           PY
       - name: le SaaS tiers a survécu, aucun volume supprimé
         if: always()
