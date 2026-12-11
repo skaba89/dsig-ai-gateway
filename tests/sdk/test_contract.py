@@ -63,7 +63,8 @@ def gw(tmp_path, fake_ollama):
     base["plans"]["starter"]["limits"]["requests_per_day"] = 3
     plans.write_text(json.dumps(base))
     app = create_app_with_fake_ollama(
-        Settings(keys_file=keys, min_interval_s=0, max_wait_s=1, quotas_enabled=True, plans_file=plans),
+        Settings(keys_file=keys, model="qwen3:1.7b", allowed_models=("qwen3:1.7b", "qwen3:0.6b"),
+                 min_interval_s=0, max_wait_s=1, quotas_enabled=True, plans_file=plans),
         fake_ollama, redis_client=fakeredis.FakeRedis(),
     )
     with TestClient(app) as tc:
@@ -88,7 +89,7 @@ def test_chat_models_and_usage_round_trip(gw):
     assert set(r) <= set(types.ChatResponse.__annotations__) and r["text"] == "4"
     assert r["request_id"] == "sdk-contract-0001"
     m = c.models()
-    assert m["default_model"] == "qwen3:0.6b" and {"name", "engine", "licence"} <= set(m["models"][0])
+    assert m["default_model"] == "qwen3:1.7b" and {"name", "engine", "licence"} <= set(m["models"][0])
     u = c.usage()
     assert (u["tenant"], u["app"], u["plan"]) == ("kora-finance", "kora-backend", "starter")
     chat_day = next(x for x in u["limits"] if x["counter"] == "requests_per_day")

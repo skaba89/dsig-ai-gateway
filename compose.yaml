@@ -16,8 +16,8 @@ services:
       OLLAMA_MAX_QUEUE: '4'
       OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-10m}
     volumes: [models:/root/.ollama]
-    # qwen3:0.6b ~0,5 Gio de poids ; 3 Gio laisse de la marge sans menacer
-    # les autres applications DSIG (environ 5,6 Gio disponibles sur le VPS).
+    # Qwen3 1.7B principal (pic Ollama mesuré à 1 847 Mio sur runner) ; le
+    # plafond de 3 Gio borne l'inférence. Le repli 0.6B reste optionnel.
     mem_limit: ${OLLAMA_MEM_LIMIT:-3g}
     cpus: ${OLLAMA_CPUS:-2.0}
     networks: [private, download]
