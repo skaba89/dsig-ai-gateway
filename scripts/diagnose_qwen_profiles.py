@@ -10,7 +10,7 @@ from pathlib import Path
 
 from qualify import CASES, judge
 
-MODEL = "qwen3:1.7b"
+MODEL = "qwen3:4b-q4_K_M"
 URL = "http://127.0.0.1:11434/api/chat"
 PROFILES = (
     ("baseline", False, 48, None),
