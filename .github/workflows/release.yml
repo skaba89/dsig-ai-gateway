@@ -73,6 +73,7 @@ jobs:
       - name: Trivy (HIGH/CRITICAL corrigeables) + SBOM CycloneDX
         run: |
           mkdir -p out
+          for attempt in 1 2 3; do docker pull "$TRIVY" && break; [[ "$attempt" -eq 3 ]] && exit 1; sleep $((attempt * 8)); done
           for n in gateway ml; do
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY" image --exit-code 1 \
               --severity HIGH,CRITICAL --ignore-unfixed --no-progress "dsig-ai-$n:$VERSION"
@@ -123,6 +124,7 @@ jobs:
         if: env.PUBLISH != 'true'
         env: { COSIGN_PASSWORD: "" }
         run: |
+          for attempt in 1 2 3; do docker pull registry:3.0.0 && break; [[ "$attempt" -eq 3 ]] && exit 1; sleep $((attempt * 8)); done
           docker run -d --rm --name reg -p 127.0.0.1:5000:5000 registry:3.0.0
           for _ in $(seq 1 20); do curl -fs http://127.0.0.1:5000/v2/ >/dev/null && break; sleep 0.5; done
           keydir=$(mktemp -d)
