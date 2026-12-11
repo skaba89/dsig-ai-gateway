@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -36,9 +37,17 @@ def main() -> None:
                     headers={"Content-Type": "application/json"},
                 )
                 start = time.monotonic()
-                with urllib.request.urlopen(request, timeout=180) as response:  # noqa: S310 - fixed loopback
-                    body = json.load(response)
-                answer = body["message"]["content"]
+                try:
+                    with urllib.request.urlopen(request, timeout=180) as response:  # noqa: S310 - fixed loopback
+                        body = json.load(response)
+                    answer = body["message"]["content"]
+                except (urllib.error.URLError, TimeoutError, ValueError, KeyError) as exc:
+                    detail = exc.read(2048).decode("utf-8", errors="replace") if isinstance(exc, urllib.error.HTTPError) else str(exc)
+                    results.append({"case": case, "run": run + 1, "ok": False, "error": detail,
+                                    "seconds": round(time.monotonic() - start, 3)})
+                    print(name, case, run + 1, "ERROR", detail, flush=True)
+                    continue
+                print(name, case, run + 1, "PASS" if judge(answer, expected, forbidden) else "FAIL", flush=True)
                 results.append({
                     "case": case, "run": run + 1, "text": answer,
                     "ok": judge(answer, expected, forbidden),
@@ -46,6 +55,7 @@ def main() -> None:
                     "completion_tokens": body.get("eval_count"),
                     "done_reason": body.get("done_reason"),
                 })
+                Path("d03-progress.json").write_text(json.dumps({"completed": reports, "profile": name, "results": results}, ensure_ascii=False), encoding="utf-8")
         passed = sum(row["ok"] for row in results)
         reports.append({
             "profile": name, "think": think, "num_predict": budget,
@@ -60,7 +70,8 @@ def main() -> None:
     for report in reports:
         print(report["profile"], report["passed"], "/", report["cases"], report["verdict"])
     # The experiment does not replace the strict Gateway rehearsal.
-    raise SystemExit(0 if any(report["verdict"] == "PASS" for report in reports) else 1)
+    raise SystemExit(0 if any(report["verdict"] == "PASS" for report in reports)
+                     and not any("error" in row for report in reports for row in report["results"]) else 1)
 
 
 if __name__ == "__main__":
