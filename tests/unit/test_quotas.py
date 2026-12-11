@@ -55,7 +55,8 @@ def api(tmp_path, r):
     ]}))
     fake = FakeOllama()
     app = create_app_with_fake_ollama(
-        Settings(keys_file=keys, min_interval_s=0, max_wait_s=1, quotas_enabled=True, plans_file=plans),
+        Settings(keys_file=keys, model="qwen3:0.6b", allowed_models=("qwen3:0.6b",),
+                 min_interval_s=0, max_wait_s=1, quotas_enabled=True, plans_file=plans),
         fake, redis_client=r,
     )
     with TestClient(app) as c:

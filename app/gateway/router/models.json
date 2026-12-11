@@ -1,10 +1,10 @@
 {
- "_doc": "Registre V11. memory_mib = estimation initiale (poids + cache KV 2048 + runtime), à remplacer par le pic mesuré par scripts/22-inference-measure.sh. Un modèle n'est utilisable que s'il figure aussi dans AI_ALLOWED_MODELS. Moteur local uniquement. Défaut : qwen3:1.7b (qualifié sur le VPS, 21/24) ; qwen3:0.6b seulement en repli, et seulement s'il figure dans AI_ALLOWED_MODELS (NO-GO comme modèle de réponse).",
+ "_doc": "Registre V11. memory_mib = estimation initiale (poids + cache KV 2048 + runtime), à remplacer par le pic mesuré par scripts/22-inference-measure.sh. Un modèle n'est utilisable que s'il figure aussi dans AI_ALLOWED_MODELS. Moteur local uniquement. Défaut : qwen3:1.7b. qwen3:0.6b est désactivé par défaut pour chat/RAG et ne peut être rendu explicitement appelable qu'après qualification et ajout opérateur à AI_ALLOWED_MODELS ; il n'est pas un repli automatique.",
  "models": [
   {"name": "qwen3:0.6b", "engine": "ollama", "tasks": ["chat", "rag_answer"], "licence": "Apache-2.0",
    "memory_mib": 1200, "enabled": true, "fallback": null, "default_for": []},
   {"name": "qwen3:1.7b", "engine": "ollama", "tasks": ["chat", "rag_answer"], "licence": "Apache-2.0",
-   "memory_mib": 2300, "enabled": true, "fallback": "qwen3:0.6b", "default_for": ["chat", "rag_answer"]},
+   "memory_mib": 2300, "enabled": true, "fallback": null, "default_for": ["chat", "rag_answer"]},
   {"name": "bge-m3", "engine": "ollama", "tasks": ["embed"], "licence": "MIT",
    "memory_mib": 1300, "enabled": false, "fallback": null, "default_for": []}
  ]

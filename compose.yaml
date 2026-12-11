@@ -16,8 +16,8 @@ services:
       OLLAMA_MAX_QUEUE: '4'
       OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-10m}
     volumes: [models:/root/.ollama]
-    # qwen3:0.6b ~0,5 Gio de poids ; 3 Gio laisse de la marge sans menacer
-    # les autres applications DSIG (environ 5,6 Gio disponibles sur le VPS).
+    # Qwen3 1.7B principal (pic Ollama mesuré à 1 847 Mio sur runner) ; le
+    # plafond de 3 Gio borne l'inférence. Le 0.6B optionnel exige un opt-in opérateur.
     mem_limit: ${OLLAMA_MEM_LIMIT:-3g}
     cpus: ${OLLAMA_CPUS:-2.0}
     networks: [private, download]
@@ -35,8 +35,9 @@ services:
     # dans .env) : la passerelle ne tourne plus en root.
     user: "${DSIG_UID:-1000}:${DSIG_GID:-1000}"
     environment:
-      AI_MODEL: ${AI_MODEL:-qwen3:0.6b}
-      AI_ALLOWED_MODELS: ${AI_ALLOWED_MODELS:-qwen3:0.6b}
+      AI_MODEL: ${AI_MODEL:-qwen3:1.7b}
+      # 0.6B requires qualification and an explicit operator allow-list change.
+      AI_ALLOWED_MODELS: ${AI_ALLOWED_MODELS:-qwen3:1.7b}
       OLLAMA_URL: http://ollama:11434
       HOST_RESERVE_MIB: ${HOST_RESERVE_MIB:-3072}
       INFERENCE_APP_PRIORITIES: ${INFERENCE_APP_PRIORITIES:-}

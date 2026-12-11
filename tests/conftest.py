@@ -24,7 +24,9 @@ class FakeOllama:
     """Test double for Ollama. It proves the gateway's behaviour, never the model's."""
 
     def __init__(self) -> None:
-        self.models = {"qwen3:0.6b"}
+        # Test inventory includes both model families; each Gateway Settings
+        # fixture still controls which model the router is allowed to select.
+        self.models = {"qwen3:0.6b", "qwen3:1.7b"}
         self.fail = False
         self.calls: list[dict] = []
 
@@ -82,7 +84,10 @@ def fake_ollama() -> FakeOllama:
 
 @pytest.fixture
 def settings(keys_file: Path) -> Settings:
-    return Settings(keys_file=keys_file, min_interval_s=0, max_wait_s=1)
+    # Keep tests that exercise the small model explicit instead of inheriting
+    # the production default (1.7B).
+    return Settings(keys_file=keys_file, model="qwen3:0.6b", allowed_models=("qwen3:0.6b",),
+                    min_interval_s=0, max_wait_s=1)
 
 
 @pytest.fixture
