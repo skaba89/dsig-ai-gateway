@@ -72,7 +72,16 @@ renvoie l'extraction complète (`extraction`, tableaux compris) et une
 - `review_reasons` : type non reconnu, champ obligatoire manquant, contrôle échoué,
   montant ambigu ou négatif, confiance OCR < 60, champ à confiance réduite. Liste vide = rien à signaler.
 
-La passerelle propose, l'humain décide : aucune écriture, aucun enregistrement.
+Les routes documentaires relisent jusqu’à douze lignes critiques par document
+scanné. Tesseract examine chaque recadrage avec contraste normalisé, une
+segmentation sur une ligne et, pour les petites lignes, un agrandissement
+borné. Le résultat primaire reste dans `pages[].text`. Les vérifications
+figurent dans `line_checks` et dans les champs analysés avec leur origine, leur
+méthode et leur confiance OCR. Une lecture incompatible ou indisponible
+déclenche un motif de relecture. Le mécanisme conserve les valeurs observées
+et l’original reste conservé par l’application.
+
+La passerelle produit des propositions soumises à validation humaine.
 Pour Kora, `invoice_review` (SDK, V26) reste le parcours de brouillon comptable ;
 `analyze` sert au tri et au pré-remplissage côté serveur pour toutes les
 applications (le SDK expose `analyze` en Python et en TypeScript).
@@ -89,3 +98,19 @@ les scans. Résultats et erreurs : artefact `doc-eval-report` de la CI.
 (1,00 en local) mesure la non-régression, pas la généralisation. La robustesse à
 l'OCR est mesurée par les scans ; la qualité sur documents réels exige un corpus
 DSIG annoté, ce qu'aucun test du dépôt ne remplace.
+
+### Corpus D06
+
+`tests/doc_eval/document_safety.json` contient des références synthétiques
+annotées séparément des gabarits V23. La calibration et la validation ont
+leurs propres documents. Les cas de validation couvrent les chiffres voisins,
+les séparateurs décimaux, le contraste réduit, le bruit, la rotation, les
+factures GNF, EUR et multidevises, les pages et dates contradictoires, les DAO
+et les pièces manquantes. La validation applique les seuils versionnés dans
+le fichier et produit un rapport avec empreintes des scans, du corpus et de la
+police. Les pics RSS du processus de mesure et de ses enfants sont relevés
+séparément sous Linux.
+
+Les scans D06 sont synthétiques. Le cas dont le défaut historique a été
+signalé pour la PR #82 nécessite la conservation du scan original pour être
+rejoué à l’identique.

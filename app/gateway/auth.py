@@ -47,7 +47,7 @@ class _Entry:
         return self.expires_at is None or now < self.expires_at
 
 
-def _parse(data: object) -> list[_Entry]:
+def _read_entries(data: object) -> list[_Entry]:
     if not isinstance(data, dict):
         raise ValueError("keys file must be a JSON object")
     entries: list[_Entry] = []
@@ -79,6 +79,15 @@ def _parse(data: object) -> list[_Entry]:
                 ),
             )
         )
+    return entries
+
+
+def _parse(data: object) -> list[_Entry]:
+    entries = _read_entries(data)
+    if len({entry.sha256 for entry in entries}) != len(entries):
+        raise ValueError("duplicate key digest")
+    if len({entry.principal.credential_id for entry in entries}) != len(entries):
+        raise ValueError("duplicate credential id")
     return entries
 
 

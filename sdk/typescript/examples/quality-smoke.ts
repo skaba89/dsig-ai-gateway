@@ -17,7 +17,11 @@ const submission = {
 const dossier = await producer.qualitySubmit(submission);
 assert.deepEqual(await producer.qualitySubmit(submission), dossier);
 assert.deepEqual(await reviewer.qualityDossier(dossier.id), dossier);
-const decision = await reviewer.qualityDecide(dossier.id, { digest: dossier.digest, approve: true });
+const decision = await reviewer.qualityDecide(dossier.id, {
+  digest: dossier.digest,
+  approve: true,
+  acknowledged: dossier.assessment.issues.map((point) => point.id),
+});
 assert.equal(decision.decision, "approved");
 assert.deepEqual(await reviewer.qualityHistory(dossier.id), { dossier, decisions: [decision] });
 console.log("TypeScript SDK verified the quality lifecycle over HTTP.");

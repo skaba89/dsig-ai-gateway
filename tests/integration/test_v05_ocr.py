@@ -17,6 +17,7 @@ from conftest import V2_KEY, bearer
 from fastapi.testclient import TestClient
 from gateway.auth import digest
 from gateway.config import Settings
+from gateway.contracts.documents import OcrPage
 from gateway.documents import extract as extraction
 from gateway.documents import validate as v
 from gateway.documents.extract import extract
@@ -299,7 +300,7 @@ def test_scanned_pdf_rejected_when_tesseract_is_unavailable(monkeypatch):
 
 def test_scanned_pdf_rejected_when_ocr_extracts_no_text(monkeypatch):
     monkeypatch.setattr(extraction, "tesseract_available", lambda: True)
-    monkeypatch.setattr(extraction, "_ocr_image", lambda _image: ("  \n", None))
+    monkeypatch.setattr(extraction, "_ocr_image", lambda *args: OcrPage(number=1, text=" ", method="tesseract"))
     with pytest.raises(v.Rejected, match="ocr_no_text"):
         extract(scanned_pdf(), "scan.pdf")
 

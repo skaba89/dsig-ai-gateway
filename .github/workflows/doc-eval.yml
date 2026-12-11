@@ -8,12 +8,16 @@ on:
     paths:
       - "app/gateway/documents/**"
       - "app/gateway/contracts/documents.py"
+      - "app/gateway/quality/**"
+      - "scripts/evaluate_document_safety.py"
       - "tests/doc_eval/**"
       - ".github/workflows/doc-eval.yml"
   push:
     branches: [main, "integration/**"]
     paths:
       - "app/gateway/documents/**"
+      - "app/gateway/quality/**"
+      - "scripts/evaluate_document_safety.py"
       - "tests/doc_eval/**"
 permissions:
   contents: read
@@ -47,6 +51,12 @@ jobs:
           print(f"tests={total} skipped={skipped}")
           assert total > 0 and skipped == 0, "des tests d'évaluation ont été ignorés"
           PY
+      - name: calibration OCR D06
+        env: { PYTHONPATH: app }
+        run: python scripts/evaluate_document_safety.py --split calibration --report reports/d06-calibration.json
+      - name: validation indépendante OCR D06
+        env: { PYTHONPATH: app }
+        run: python scripts/evaluate_document_safety.py --split validation --report reports/d06-validation.json
       - name: résumé des mesures
         if: always()
         run: |

@@ -19,7 +19,8 @@ TIMEOUT_S = int(os.getenv("OCR_TIMEOUT_S", "180"))
 MEM_LIMIT_MB = int(os.getenv("OCR_MEM_LIMIT_MB", "1024"))
 
 
-def _child(conn, data: bytes, filename: str | None, max_bytes: int, mem_mb: int, cpu_s: int) -> None:
+def _child(conn, data: bytes, filename: str | None, max_bytes: int, mem_mb: int, cpu_s: int,
+           verify_critical: bool) -> None:
     if sys.platform.startswith("linux"):
         import resource
 
@@ -28,7 +29,7 @@ def _child(conn, data: bytes, filename: str | None, max_bytes: int, mem_mb: int,
     try:
         from .extract import extract
 
-        conn.send(("ok", extract(data, filename, max_bytes).model_dump()))
+        conn.send(("ok", extract(data, filename, max_bytes, verify_critical=verify_critical).model_dump()))
     except Rejected as exc:
         conn.send(("rejected", exc.code))
     except MemoryError:
@@ -44,11 +45,14 @@ class ExtractionFailed(Exception):
 
 
 def extract_isolated(data: bytes, filename: str | None, max_bytes: int,
-                     timeout_s: int = TIMEOUT_S, mem_mb: int = MEM_LIMIT_MB) -> OcrResult:
+                     timeout_s: int = TIMEOUT_S, mem_mb: int = MEM_LIMIT_MB, *,
+                     verify_critical: bool = False) -> OcrResult:
     ctx = mp.get_context("spawn")
     parent, child = ctx.Pipe(duplex=False)
-    proc = ctx.Process(target=_child, args=(child, data, filename, max_bytes, mem_mb, timeout_s),
-                       daemon=True)
+    proc = ctx.Process(
+        target=_child, args=(child, data, filename, max_bytes, mem_mb, timeout_s, verify_critical),
+        daemon=True,
+    )
     proc.start()
     child.close()
     try:

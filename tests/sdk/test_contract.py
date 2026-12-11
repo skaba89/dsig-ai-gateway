@@ -32,6 +32,7 @@ from gateway.config import Settings  # noqa: E402
 
 FULL = "full-" + "f" * 44
 VIEWER = "view-" + "v" * 44
+SCHOOL = "school-" + "s" * 44
 # Chaque opération /v1 de l'OpenAPI doit être couverte par une méthode du SDK.
 COVERAGE = {
     ("POST", "/v1/chat"): "chat", ("GET", "/v1/models"): "models", ("GET", "/v1/usage"): "usage",
@@ -57,6 +58,8 @@ def gw(tmp_path, fake_ollama):
         {"id": "c-full", "tenant": "kora-finance", "app": "kora-backend", "scopes": ["*"], "sha256": digest(FULL)},
         {"id": "c-view", "tenant": "kora-finance", "app": "kora-cockpit", "scopes": ["models:read", "usage:read"],
          "sha256": digest(VIEWER)},
+        {"id": "c-school", "tenant": "gestion-scolaire-pro", "app": "school-backend",
+         "scopes": ["jobs:read", "jobs:write"], "sha256": digest(SCHOOL)},
     ]}))
     plans = tmp_path / "plans.json"
     base = json.loads((ROOT / "app/gateway/quotas/plans.json").read_text("utf-8"))
@@ -74,6 +77,24 @@ def gw(tmp_path, fake_ollama):
 
 def sdk(tc, key=FULL):
     return GatewayClient("http://testserver", key, http_client=tc, max_retries=0)
+
+
+def test_shared_transport_keeps_tenant_and_job_idempotency_separate(gw):
+    _, tc = gw
+    kora = sdk(tc)
+    school = sdk(tc, SCHOOL)
+    body = {"synthetic": True}
+    kora_job = kora.submit_job("ocr", body, idempotency_key="d09-synthetic")
+    school_job = school.submit_job("ocr", body, idempotency_key="d09-synthetic")
+    assert kora_job["tenant"] == "kora-finance"
+    assert school_job["tenant"] == "gestion-scolaire-pro"
+    assert kora_job["id"] != school_job["id"]
+    assert kora.submit_job("ocr", body, idempotency_key="d09-synthetic")["id"] == kora_job["id"]
+    with pytest.raises(InvalidRequestError) as err:
+        school.job(kora_job["id"])
+    assert err.value.status == 404
+    with pytest.raises(PermissionDeniedError):
+        school.admin_organization()
 
 
 def test_every_v1_operation_is_covered_by_the_sdk():
