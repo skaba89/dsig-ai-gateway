@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Diagnostic D03: compare fixed Qwen profiles, never authorize deployment."""
+from __future__ import annotations
+
+import json
+import time
+import urllib.request
+from pathlib import Path
+
+from qualify import CASES, judge
+
+MODEL = "qwen3:1.7b"
+URL = "http://127.0.0.1:11434/api/chat"
+PROFILES = (
+    ("baseline", False, 48, None),
+    ("deterministic", False, 48, 0),
+    ("reasoning", True, 512, 0),
+)
+
+
+def main() -> None:
+    reports = []
+    for name, think, budget, temperature in PROFILES:
+        results = []
+        for run in range(2):
+            for case, prompt, expected, forbidden in CASES:
+                options = {"num_ctx": 2048, "num_predict": budget}
+                if temperature is not None:
+                    options["temperature"] = temperature
+                request = urllib.request.Request(
+                    URL,
+                    data=json.dumps({
+                        "model": MODEL, "messages": [{"role": "user", "content": prompt}],
+                        "stream": False, "think": think, "options": options,
+                    }).encode(),
+                    headers={"Content-Type": "application/json"},
+                )
+                start = time.monotonic()
+                with urllib.request.urlopen(request, timeout=180) as response:  # noqa: S310 - fixed loopback
+                    body = json.load(response)
+                answer = body["message"]["content"]
+                results.append({
+                    "case": case, "run": run + 1, "text": answer,
+                    "ok": judge(answer, expected, forbidden),
+                    "seconds": round(time.monotonic() - start, 3),
+                    "completion_tokens": body.get("eval_count"),
+                    "done_reason": body.get("done_reason"),
+                })
+        passed = sum(row["ok"] for row in results)
+        reports.append({
+            "profile": name, "think": think, "num_predict": budget,
+            "temperature": temperature, "passed": passed, "cases": len(results),
+            "verdict": "PASS" if passed == len(results) else "PARTIAL" if passed else "FAIL",
+            "results": results,
+        })
+    Path("d03-report.json").write_text(json.dumps({
+        "model": MODEL, "execution": "direct_ollama_diagnostic",
+        "production_authorization": False, "profiles": reports,
+    }, ensure_ascii=False, indent=2), encoding="utf-8")
+    for report in reports:
+        print(report["profile"], report["passed"], "/", report["cases"], report["verdict"])
+    # The experiment does not replace the strict Gateway rehearsal.
+    raise SystemExit(0 if any(report["verdict"] == "PASS" for report in reports) else 1)
+
+
+if __name__ == "__main__":
+    main()
