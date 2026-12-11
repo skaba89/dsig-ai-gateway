@@ -60,8 +60,11 @@ Correctif, sans abaisser aucun seuil ni activer aucun modèle :
   Métrique : `dsig_route_decisions_total{reason="embed_released"|"embed_still_resident"}`.
 - Le test `rag-eval` déclare explicitement ce profil (identique au profil VPS) et
   consigne la mémoire hôte disponible avant chaque réponse.
-- Registre embarqué : qwen3:1.7b (qualifié sur le VPS, 21/24) devient le modèle par
-  défaut de `chat` et `rag_answer` ; qwen3:0.6b (NO-GO comme modèle de réponse) n'est
+- Registre embarqué au 2026-12-11 : `qwen3:4b-q4_K_M` (Apache-2.0, `memory_mib` 4 096,
+  donc `MemAvailable ≥ 3 072 + 4 096 = 7 168 Mio`) est le modèle par défaut de
+  `chat` et `rag_answer`. L'admission de `qwen3:1.7b` (2 300 Mio, 14/16) décrite
+  ci-dessus est l'historique du correctif séquentiel. qwen3:0.6b (NO-GO comme
+  modèle de réponse) n'est
   plus qu'un repli, utilisable seulement s'il figure dans `AI_ALLOWED_MODELS`.
   Auparavant, autoriser les deux faisait de 0.6B le défaut.
 
