@@ -67,9 +67,9 @@ def _secret(name: str) -> str | None:
 @dataclass(frozen=True)
 class Settings:
     ollama_url: str = "http://ollama:11434"
-    model: str = "qwen3:1.7b"
+    model: str = "qwen3:4b-q4_K_M"
     # 0.6B is intentionally excluded until an operator qualifies and allow-lists it.
-    allowed_models: tuple[str, ...] = ("qwen3:1.7b",)
+    allowed_models: tuple[str, ...] = ("qwen3:4b-q4_K_M",)
     keys_file: Path = Path("/run/dsig/keys.json")
     num_ctx: int = 2048
     max_tokens_cap: int = 256

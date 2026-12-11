@@ -26,7 +26,7 @@ start_epoch=$(date +%s)
 sampler=$!
 trap 'kill "$sampler" 2>/dev/null || true' EXIT
 
-# Modèles qualifiés : QUALIFY_MODELS (ex. "qwen3:0.6b qwen3:1.7b"), défaut AI_MODEL.
+# Modèles qualifiés : QUALIFY_MODELS (ex. "qwen3:4b-q4_K_M"), défaut AI_MODEL.
 read -r -a models <<< "${QUALIFY_MODELS:-$AI_MODEL}"
 qualify_args=()
 set +e

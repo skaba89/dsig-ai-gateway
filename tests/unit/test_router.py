@@ -70,29 +70,29 @@ def test_allowed_models_remain_the_final_whitelist(tmp_path):
 def test_default_registry_is_local_and_licensed():
     specs = load_registry(None, ("qwen3:0.6b",), "qwen3:0.6b")
     from gateway.router import DEFAULT_REGISTRY
-    shipped = load_registry(DEFAULT_REGISTRY, ("qwen3:1.7b",), "qwen3:1.7b")
+    shipped = load_registry(DEFAULT_REGISTRY, ("qwen3:4b-q4_K_M",), "qwen3:4b-q4_K_M")
     assert set(specs) == {"qwen3:0.6b"}
     assert all(s.engine == "ollama" and s.licence for s in shipped.values())
-    assert shipped["qwen3:1.7b"].fallback is None
+    assert shipped["qwen3:4b-q4_K_M"].fallback is None
     assert not shipped["qwen3:0.6b"].enabled
-    # Le modèle par défaut est 1.7B ; le 0.6B n'est pas disponible sans opt-in.
-    router = ModelRouter(None, shipped, "qwen3:1.7b", reserve_mib=3072, headroom=lambda: 8000)
-    assert router.default_for("chat") == router.default_for("rag_answer") == "qwen3:1.7b"
-    router._installed = {"qwen3:1.7b", "qwen3:0.6b"}
-    assert router.candidates("chat", None)[0] == ["qwen3:1.7b"]
-    assert router.candidates("rag_answer", None)[0] == ["qwen3:1.7b"]
+    # Le modèle par défaut est qwen3:4b-q4_K_M ; le 0.6B n'est pas disponible sans opt-in.
+    router = ModelRouter(None, shipped, "qwen3:4b-q4_K_M", reserve_mib=3072, headroom=lambda: 8000)
+    assert router.default_for("chat") == router.default_for("rag_answer") == "qwen3:4b-q4_K_M"
+    router._installed = {"qwen3:4b-q4_K_M", "qwen3:0.6b"}
+    assert router.candidates("chat", None)[0] == ["qwen3:4b-q4_K_M"]
+    assert router.candidates("rag_answer", None)[0] == ["qwen3:4b-q4_K_M"]
     assert router.candidates("chat", "qwen3:0.6b")[1] == {"qwen3:0.6b": "disabled"}
     for _ in range(3):
-        router.breakers["qwen3:1.7b"].failure()
+        router.breakers["qwen3:4b-q4_K_M"].failure()
     candidates, reasons = router.candidates("chat", None)
-    assert candidates == [] and reasons == {"qwen3:1.7b": "breaker_open"}
+    assert candidates == [] and reasons == {"qwen3:4b-q4_K_M": "breaker_open"}
 
     # L'exploitant peut rendre le 0.6B explicitement appelable après qualification.
-    qualified = load_registry(DEFAULT_REGISTRY, ("qwen3:1.7b", "qwen3:0.6b"), "qwen3:1.7b")
-    opt_in = ModelRouter(None, qualified, "qwen3:1.7b", reserve_mib=3072, headroom=lambda: 8000)
-    opt_in._installed = {"qwen3:1.7b", "qwen3:0.6b"}
-    assert opt_in.candidates("chat", None)[0] == ["qwen3:1.7b"]
-    assert opt_in.candidates("rag_answer", None)[0] == ["qwen3:1.7b"]
+    qualified = load_registry(DEFAULT_REGISTRY, ("qwen3:4b-q4_K_M", "qwen3:0.6b"), "qwen3:4b-q4_K_M")
+    opt_in = ModelRouter(None, qualified, "qwen3:4b-q4_K_M", reserve_mib=3072, headroom=lambda: 8000)
+    opt_in._installed = {"qwen3:4b-q4_K_M", "qwen3:0.6b"}
+    assert opt_in.candidates("chat", None)[0] == ["qwen3:4b-q4_K_M"]
+    assert opt_in.candidates("rag_answer", None)[0] == ["qwen3:4b-q4_K_M"]
     assert opt_in.candidates("chat", "qwen3:0.6b")[0] == ["qwen3:0.6b"]
     only_small = load_registry(DEFAULT_REGISTRY, ("qwen3:0.6b",), "qwen3:0.6b")
     assert ModelRouter(None, only_small, "qwen3:0.6b").default_for("chat") == "qwen3:0.6b"
@@ -156,7 +156,7 @@ class PerModelOllama:
 @pytest.fixture
 def routed(tmp_path):
     reg = _registry(tmp_path, [
-        _m("qwen3:1.7b", memory_mib=2300, default_for=["chat"]),
+        _m("qwen3:4b-q4_K_M", memory_mib=2300, default_for=["chat"]),
         _m("qwen3:0.6b", memory_mib=1200),
     ])
     keys = tmp_path / "keys.json"
@@ -164,8 +164,8 @@ def routed(tmp_path):
         {"id": "c1", "tenant": "kora-finance", "app": "kora", "scopes": ["chat"], "sha256": digest(V2_KEY)},
         {"id": "ops", "tenant": "dsig-ops", "app": "cockpit", "scopes": ["models:read", "metrics:read"],
          "sha256": digest(ADMIN_KEY)}]}))
-    fake = PerModelOllama({"qwen3:1.7b", "qwen3:0.6b"})
-    settings = Settings(keys_file=keys, model="qwen3:0.6b", allowed_models=("qwen3:0.6b", "qwen3:1.7b"),
+    fake = PerModelOllama({"qwen3:4b-q4_K_M", "qwen3:0.6b"})
+    settings = Settings(keys_file=keys, model="qwen3:0.6b", allowed_models=("qwen3:0.6b", "qwen3:4b-q4_K_M"),
                         models_file=reg, min_interval_s=0, max_wait_s=1)
     app = create_app(settings, httpx.MockTransport(fake.handler))
     app.state.headroom = lambda: 8000
@@ -175,10 +175,10 @@ def routed(tmp_path):
 
 def test_06_is_not_auto_selected_when_primary_fails(routed):
     c, fake, _ = routed
-    fake.down.add("qwen3:1.7b")
+    fake.down.add("qwen3:4b-q4_K_M")
     r = c.post("/v1/chat", json={"prompt": "x"}, headers=bearer(V2_KEY))
     assert r.status_code == 503
-    assert fake.calls == ["qwen3:1.7b"]
+    assert fake.calls == ["qwen3:4b-q4_K_M"]
 
 
 def test_06_is_usable_only_when_explicitly_requested_and_allow_listed(routed):
@@ -190,22 +190,22 @@ def test_06_is_usable_only_when_explicitly_requested_and_allow_listed(routed):
 
 def test_breaker_opens_and_router_stops_calling_broken_model(routed):
     c, fake, _ = routed
-    fake.down.add("qwen3:1.7b")
+    fake.down.add("qwen3:4b-q4_K_M")
     for _ in range(3):
         c.post("/v1/chat", json={"prompt": "x"}, headers=bearer(V2_KEY))
     fake.calls.clear()
     assert c.post("/v1/chat", json={"prompt": "x"}, headers=bearer(V2_KEY)).status_code == 503
     assert fake.calls == []  # le disjoncteur ouvert ne bascule pas vers le 0.6B
     inv = c.get("/v1/models", headers=bearer(ADMIN_KEY)).json()
-    big = next(m for m in inv["models"] if m["name"] == "qwen3:1.7b")
+    big = next(m for m in inv["models"] if m["name"] == "qwen3:4b-q4_K_M")
     assert big["breaker"] == "open" and inv["engine_state"] == "up"
 
 
 def test_pinned_model_failure_is_503_without_substitution(routed):
     c, fake, _ = routed
-    fake.down.add("qwen3:1.7b")
-    r = c.post("/v1/chat", json={"prompt": "x", "model": "qwen3:1.7b"}, headers=bearer(V2_KEY))
-    assert r.status_code == 503 and fake.calls == ["qwen3:1.7b"]
+    fake.down.add("qwen3:4b-q4_K_M")
+    r = c.post("/v1/chat", json={"prompt": "x", "model": "qwen3:4b-q4_K_M"}, headers=bearer(V2_KEY))
+    assert r.status_code == 503 and fake.calls == ["qwen3:4b-q4_K_M"]
 
 
 def test_no_route_is_503_with_reasons_and_no_inference(routed):
@@ -222,7 +222,7 @@ def test_models_endpoint_requires_scope(routed):
     assert c.get("/v1/models").status_code == 401
     assert c.get("/v1/models", headers=bearer(V2_KEY)).status_code == 403
     names = [m["name"] for m in c.get("/v1/models", headers=bearer(ADMIN_KEY)).json()["models"]]
-    assert names == ["qwen3:1.7b", "qwen3:0.6b"]
+    assert names == ["qwen3:4b-q4_K_M", "qwen3:0.6b"]
 
 
 def test_rag_prompt_is_versioned():

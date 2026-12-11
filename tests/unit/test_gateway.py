@@ -128,7 +128,7 @@ def test_short_legacy_key_refused(tmp_path):
 
 
 def test_settings_reject_model_outside_allow_list(monkeypatch):
-    monkeypatch.setenv("AI_MODEL", "qwen3:1.7b")
+    monkeypatch.setenv("AI_MODEL", "qwen3:4b-q4_K_M")
     monkeypatch.setenv("AI_ALLOWED_MODELS", "qwen3:0.6b")
     with pytest.raises(ValueError):
         Settings.from_env()
@@ -138,8 +138,8 @@ def test_settings_default_to_primary_without_06_allow_list_opt_in(monkeypatch):
     monkeypatch.delenv("AI_MODEL", raising=False)
     monkeypatch.delenv("AI_ALLOWED_MODELS", raising=False)
     settings = Settings.from_env()
-    assert settings.model == "qwen3:1.7b"
-    assert settings.allowed_models == ("qwen3:1.7b",)
+    assert settings.model == "qwen3:4b-q4_K_M"
+    assert settings.allowed_models == ("qwen3:4b-q4_K_M",)
     assert settings.host_reserve_mib >= 3072
 
 
@@ -148,8 +148,8 @@ def test_compose_defaults_preserve_primary_and_registry_fallback():
 
     compose = Path(__file__).resolve().parents[2] / "compose.yaml"
     text = compose.read_text(encoding="utf-8")
-    assert "AI_MODEL: ${AI_MODEL:-qwen3:1.7b}" in text
-    assert "AI_ALLOWED_MODELS: ${AI_ALLOWED_MODELS:-qwen3:1.7b}" in text
+    assert "AI_MODEL: ${AI_MODEL:-qwen3:4b-q4_K_M}" in text
+    assert "AI_ALLOWED_MODELS: ${AI_ALLOWED_MODELS:-qwen3:4b-q4_K_M}" in text
     assert "HOST_RESERVE_MIB: ${HOST_RESERVE_MIB:-3072}" in text
 
 
