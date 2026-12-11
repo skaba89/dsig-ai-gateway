@@ -19,6 +19,7 @@ jobs:
         run: |
           set -euo pipefail
           awk '/^MemAvailable:/ {found=1; if ($2 < 5*1024*1024) exit 1} END {if (!found) exit 1}' /proc/meminfo
+          for attempt in 1 2 3; do docker pull ollama/ollama:0.40.21 && break; [[ "$attempt" -eq 3 ]] && exit 1; sleep $((attempt * 8)); done
           docker run -d --name d03-qwen --memory 4g --memory-swap 4g --cpus 2 \
             -p 127.0.0.1:11434:11434 -e OLLAMA_NO_CLOUD=1 \
             -e OLLAMA_MAX_LOADED_MODELS=1 -e OLLAMA_NUM_PARALLEL=1 \
