@@ -1,6 +1,8 @@
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app
+# Fix CVE-2025-47273 (setuptools < 78.1.1) inherited from the base image.
+RUN python -m pip install --no-cache-dir "setuptools==78.1.1"
 # Tesseract (Apache-2.0) + langues fra/eng pour l'OCR V05. Version figee par la
 # distribution de l'image de base ; consignee dans le rapport de qualification.
 # apt-get upgrade : correctifs de securite Debian (exige par le scan Trivy en CI).
