@@ -176,8 +176,10 @@ export DATABASE_URL_SYNC="$DATABASE_URL" DATABASE_URL_ASYNC="$DATABASE_URL"
 unset DATABASE_URL_MIGRATIONS
 export AI_PROVIDER_MODE=dsig_only DSIG_AI_SYNTHETIC_DATA=1
 export DSIG_AI_GATEWAY_KEY="$D08_GATEWAY_CHAT_ONLY_KEY" DSIG_AI_TIMEOUT_SECONDS=120
-export GROQ_API_KEY=sentinel-d08-groq OPENROUTER_API_KEY=sentinel-d08-openrouter
-export GEMINI_API_KEY=sentinel-d08-gemini GLM_API_KEY=sentinel-d08-glm
+# Non-credential marker for the local egress probe. It is generated per run.
+probe_marker=$(openssl rand -hex 16)
+export GROQ_API_KEY="$probe_marker" OPENROUTER_API_KEY="$probe_marker"
+export GEMINI_API_KEY="$probe_marker" GLM_API_KEY="$probe_marker"
 export D08_SCHOOL_URL=http://127.0.0.1:18381 D08_SCHOOL_OFFLINE_URL=http://127.0.0.1:18382
 export HTTP_PROXY=http://127.0.0.1:18383 HTTPS_PROXY=http://127.0.0.1:18383 NO_PROXY=127.0.0.1
 mkdir "$state/empty"

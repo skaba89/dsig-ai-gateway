@@ -78,6 +78,37 @@ def test_tva_illisible_ne_reprend_pas_le_total_qui_suit():
     assert set(tva.review_reasons) >= {"montant_lu_en_seconde_lecture", "verification_original_ocr"}
 
 
+@pytest.mark.parametrize(("line", "location"), [
+    ("TVA : O GNF", ("tva", 2)),
+    ("Total HT : l EUR", ("montant_ht", 3)),
+    ("Total TTC : 0 EUR", None),
+    ("TVA : N/A GNF", None),
+    ("TVA : O", None),
+    ("TVA : O GNF ou EUR", None),
+])
+def test_recadrage_limite_a_un_glyphe_encadre_par_etiquette_et_devise(line, location):
+    assert intel.unreadable_amount_word(line.split()) == location
+
+
+def test_recadrage_ne_propose_que_la_lecture_numerique_du_moteur():
+    ocr = result("FACTURE N° R-733\nTVA : I EUR\nTotal TTC : 125 EUR", confidence=95)
+    assert "tva" not in fields(intel.analyze(ocr))
+    for text, expected in (("", None), ("I", None), ("7", "7")):
+        ocr.pages[0] = OcrPage.model_validate({**ocr.pages[0].model_dump(), "line_checks": [{
+            "line": 2, "primary_confidence": 81, "text": "TVA : I EUR", "confidence": 81,
+            "amount_word": {"field": "tva", "text": text, "confidence": 87, "box": [40, 30, 55, 60]},
+        }]})
+        analysis = intel.analyze(ocr)
+        tva = next((field for field in analysis.fields if field.name == "tva"), None)
+        if expected is None:
+            assert tva is None
+        else:
+            assert (tva.value, tva.method, tva.ocr_confidence, tva.evidence) == (
+                expected, "tesseract_numeric_word", 87, "TVA : I EUR",
+            )
+            assert "verification_original_ocr" in tva.review_reasons
+
+
 def test_avoir_montants_negatifs_conserves_et_signales():
     a = intel.analyze(result("FACTURE D'AVOIR N° AV-7\nDate : 01/12/2026\nTotal HT -100 000\n"
                              "TVA -18 000\nTotal TTC -118 000 GNF"))

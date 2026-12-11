@@ -16,9 +16,9 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from ..contracts import OcrPage, OcrResult
-from ..contracts.documents import OcrLineCheck, OcrTable
+from ..contracts.documents import OcrAmountWord, OcrLineCheck, OcrTable
 from . import validate as v
-from .intelligence import critical_ocr_lines
+from .intelligence import critical_ocr_lines, unreadable_amount_word
 
 MAX_PAGES = int(os.getenv("OCR_MAX_PAGES", "50"))
 MAX_PIXELS = 40_000_000
@@ -28,6 +28,7 @@ OCR_TIMEOUT_S = int(os.getenv("OCR_PAGE_TIMEOUT_S", "60"))
 OCR_LINE_TIMEOUT_S = 2
 OCR_LINE_LIMIT = 12
 OCR_LINE_MAX_PIXELS = 1_000_000
+OCR_WORD_LIMIT = 4
 LANGS = os.getenv("OCR_LANGS", "fra+eng")
 MAX_TABLE_CELLS = 200_000
 MAX_TABLE_CHARS = 5_000_000
@@ -94,7 +95,36 @@ def _read_ocr_line(img, data: dict, indices: list[int], line: int, confidence: f
     return check
 
 
-def _ocr_image(img, number: int, review: bool, remaining: int) -> OcrPage:
+def _read_ocr_amount_word(img, data: dict, index: int, field: str) -> OcrAmountWord:
+    import pytesseract
+    from PIL import Image, ImageOps
+
+    left, top = data["left"][index], data["top"][index]
+    width, height = data["width"][index], data["height"][index]
+    box = (max(0, left - 2), max(0, top - 2),
+           min(img.width, left + width + 2), min(img.height, top + height + 2))
+    result = OcrAmountWord(field=field, box=list(box), text="")
+    width, height = box[2] - box[0], box[3] - box[1]
+    if width <= 0 or height <= 0 or (3 * width + 20) * (3 * height + 20) > OCR_LINE_MAX_PIXELS:
+        return result
+    crop = ImageOps.autocontrast(img.crop(box).convert("L"))
+    crop = crop.resize((3 * width, 3 * height), Image.Resampling.LANCZOS)
+    crop = ImageOps.expand(crop, border=10, fill=255)
+    try:
+        reading = pytesseract.image_to_data(
+            crop, lang=LANGS, config="--psm 10 -c tessedit_char_whitelist=0123456789",
+            timeout=OCR_LINE_TIMEOUT_S, output_type=pytesseract.Output.DICT,
+        )
+    except RuntimeError:
+        return result
+    words = [(word.strip(), float(conf)) for word, conf in zip(reading["text"], reading["conf"], strict=True)
+             if word.strip() and float(conf) >= 0]
+    if len(words) == 1:
+        result.text, result.confidence = words[0]
+    return result
+
+
+def _ocr_image(img, number: int, review: bool, remaining: int, remaining_words: int) -> OcrPage:
     import pytesseract
 
     if img.mode not in ("L", "RGB"):
@@ -114,11 +144,18 @@ def _ocr_image(img, number: int, review: bool, remaining: int) -> OcrPage:
         lines[-1].append(i)
         confs.append(conf)
     raw_lines = [" ".join(data["text"][i] for i in indices) for indices in lines]
-    checks = [
-        _read_ocr_line(img, data, lines[index], index + 1,
-                       round(sum(float(data["conf"][i]) for i in lines[index]) / len(lines[index]), 1))
-        for index in critical_ocr_lines(raw_lines)[:remaining]
-    ] if review and remaining else []
+    checks = []
+    if review and remaining:
+        for index in critical_ocr_lines(raw_lines)[:remaining]:
+            indices = lines[index]
+            confidence = round(sum(float(data["conf"][i]) for i in indices) / len(indices), 1)
+            check = _read_ocr_line(img, data, indices, index + 1, confidence)
+            target = unreadable_amount_word([data["text"][i] for i in indices]) if remaining_words else None
+            if target:
+                field, word = target
+                check.amount_word = _read_ocr_amount_word(img, data, indices[word], field)
+                remaining_words -= 1
+            checks.append(check)
     return OcrPage(number=number, text="\n".join(raw_lines), method="tesseract",
                    confidence=round(sum(confs) / len(confs), 1) if confs else None,
                    line_checks=checks)
@@ -153,7 +190,7 @@ def _pdf(data: bytes, review: bool) -> list[OcrPage]:
         raise v.Rejected("too_many_pages")
     pages: list[OcrPage] = []
     pdfium_doc = None
-    remaining = OCR_LINE_LIMIT
+    remaining, remaining_words = OCR_LINE_LIMIT, OCR_WORD_LIMIT
     for idx, page in enumerate(reader.pages):
         text = (page.extract_text() or "").strip()
         if len(text) >= MIN_TEXT_CHARS:
@@ -171,11 +208,12 @@ def _pdf(data: bytes, review: bool) -> list[OcrPage]:
         img = bitmap.to_pil()
         if img.width * img.height > MAX_PIXELS:
             raise v.Rejected("image_too_large")
-        ocr = _ocr_image(img, idx + 1, review, remaining)
+        ocr = _ocr_image(img, idx + 1, review, remaining, remaining_words)
         if not ocr.text.strip():
             raise v.Rejected("ocr_no_text")
         pages.append(ocr)
         remaining -= len(ocr.line_checks)
+        remaining_words -= sum(check.amount_word is not None for check in ocr.line_checks)
     if pdfium_doc is not None:
         pdfium_doc.close()
     return pages
@@ -191,12 +229,13 @@ def _image(data: bytes, review: bool) -> list[OcrPage]:
     n = getattr(img, "n_frames", 1)
     if n > MAX_PAGES:
         raise v.Rejected("too_many_pages")
-    remaining = OCR_LINE_LIMIT
+    remaining, remaining_words = OCR_LINE_LIMIT, OCR_WORD_LIMIT
     for frame in range(n):
         img.seek(frame)
-        ocr = _ocr_image(ImageOps.exif_transpose(img), frame + 1, review, remaining)
+        ocr = _ocr_image(ImageOps.exif_transpose(img), frame + 1, review, remaining, remaining_words)
         pages.append(ocr)
         remaining -= len(ocr.line_checks)
+        remaining_words -= sum(check.amount_word is not None for check in ocr.line_checks)
     return pages
 
 

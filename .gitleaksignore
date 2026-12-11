@@ -1,3 +1,9 @@
 # Faux positifs revus. Une ligne par empreinte exacte, avec justification.
 # Jeton volontairement invalide "invalide-invalide-..." du test 401 (retire du code au commit suivant).
 df3b9f961bfd33cc8da705db7252b501897ed84b:scripts/05-security.sh:curl-auth-header:7
+# Identifiant d'idempotence synthétique du test D09 (#86), remplacé par une fixture nommée.
+495d154eeebae6e182dfc2da09888d53f941619c:tests/sdk/test_contract.py:generic-api-key:87
+495d154eeebae6e182dfc2da09888d53f941619c:tests/sdk/test_contract.py:generic-api-key:88
+495d154eeebae6e182dfc2da09888d53f941619c:tests/sdk/test_contract.py:generic-api-key:92
+# Marqueur factice du proxy D08 (#87), remplacé par une valeur éphémère au lancement.
+e2958132ab2057a8209027b1a6e590718ca13928:scripts/pilots/d08-scolaire-http.sh:generic-api-key:179

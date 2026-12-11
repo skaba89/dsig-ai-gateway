@@ -306,6 +306,25 @@ def test_scanned_pdf_rejected_when_ocr_extracts_no_text(monkeypatch):
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("digit", ["0", "7"])
+def test_crop_tesseract_reads_the_digit_from_pixels(digit):
+    from PIL import Image, ImageDraw
+
+    assert shutil.which("tesseract"), "Tesseract est requis pour la relecture recadrée"
+    pixels = Image.new("L", (180, 90), 255)
+    draw = ImageDraw.Draw(pixels)
+    typeface = font(42)
+    draw.text((64, 15), digit, font=typeface, fill=0)
+    left, top, right, bottom = draw.textbbox((64, 15), digit, font=typeface)
+    read = extraction._read_ocr_amount_word(pixels, {
+        "left": [left], "top": [top], "width": [right - left], "height": [bottom - top],
+    }, 0, "tva")
+    assert read.text == digit
+    assert read.confidence is not None
+    assert read.method == "tesseract_numeric_word"
+
+
+@pytest.mark.integration
 @pytest.mark.parametrize(
     "kind,format_,lines",
     [

@@ -24,6 +24,15 @@ class OcrTable(BaseModel):
 
 
 OcrMethod = Literal["text_layer", "tesseract", "paddleocr", "office"]
+ReadingMethod = OcrMethod | Literal["tesseract_line_autocontrast", "tesseract_numeric_word"]
+
+
+class OcrAmountWord(BaseModel):
+    field: Literal["montant_ht", "tva", "montant_ttc"]
+    text: str
+    confidence: float | None = Field(default=None, ge=0, le=100)
+    box: list[int] = Field(min_length=4, max_length=4, description="left, top, right, bottom in page pixels")
+    method: Literal["tesseract_numeric_word"] = "tesseract_numeric_word"
 
 
 class OcrLineCheck(BaseModel):
@@ -32,6 +41,7 @@ class OcrLineCheck(BaseModel):
     text: str
     confidence: float | None = Field(default=None, ge=0, le=100)
     method: Literal["tesseract_line_autocontrast"] = "tesseract_line_autocontrast"
+    amount_word: OcrAmountWord | None = Field(default=None, exclude_if=lambda word: word is None)
 
 
 class OcrPage(BaseModel):
@@ -90,7 +100,7 @@ class ExtractedField(BaseModel):
     # Ligne source (tronquee) pour la verification humaine.
     evidence: str
     origin: Literal["rule", "ocr"] = "rule"
-    method: OcrMethod | None = None
+    method: ReadingMethod | None = None
     ocr_confidence: float | None = Field(default=None, ge=0, le=100)
     review_reasons: list[str] = Field(default_factory=list)
     alternate_readings: list[FieldReading] = Field(

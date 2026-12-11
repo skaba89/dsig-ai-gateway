@@ -256,6 +256,23 @@ def critical_ocr_lines(lines: list[str]) -> list[int]:
     return selected
 
 
+def unreadable_amount_word(words: list[str]) -> tuple[str, int] | None:
+    """Localise un mot illisible entre une étiquette de montant et sa devise."""
+    text = " ".join(fold(word).lower() for word in words)
+    for field, labels in _AMOUNT_LABEL_RE.items():
+        for label in labels:
+            match = label.search(text)
+            if match is None:
+                continue
+            tail = re.fullmatch(r"\s*:?\s*([a-z])\s+(\S+)\s*", text[match.end():])
+            if tail is None or not any(pattern.fullmatch(tail[2]) for pattern, _ in _CURRENCY_RE):
+                continue
+            start = match.end() + tail.start(1)
+            if text[start - 1].isspace():
+                return field, len(text[:start].split())
+    return None
+
+
 def _after(rx: re.Pattern[str], line: _Line) -> str | None:
     m = rx.search(line.low)
     return None if m is None else line.norm[m.end():]
@@ -291,7 +308,17 @@ def _labeled_amount(name: str, lines: list[_Line]) -> tuple[ExtractedField | Non
                 verified = _amount_tail(alternate[label.end():]) if label else []
                 if len(verified) == 1 and not verified[0][1]:
                     field = _field(name, format_amount(verified[0][0]), CONF_NEXT_LINE, line)
+                    field.method = line.alternate.method
+                    field.ocr_confidence = line.alternate.confidence
                     field.review_reasons.append("montant_lu_en_seconde_lecture")
+                    return field, False
+                word = line.alternate.amount_word
+                if (word is not None and word.field == name and word.confidence is not None
+                        and re.fullmatch(r"[0-9]", word.text)):
+                    field = _field(name, word.text, CONF_INFERRED, line)
+                    field.method = word.method
+                    field.ocr_confidence = word.confidence
+                    field.review_reasons.append("montant_lu_en_ocr_recadre")
                     return field, False
             if i + 1 < len(lines) and lines[i + 1].page == line.page:
                 next_line = lines[i + 1]

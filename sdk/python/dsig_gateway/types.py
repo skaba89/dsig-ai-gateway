@@ -187,7 +187,16 @@ class ModelList(TypedDict):
     models: list[ModelInfo]
 
 
+class OcrAmountWord(TypedDict):
+    box: list[int]
+    confidence: NotRequired[float | None]
+    field: str
+    method: NotRequired[str]
+    text: str
+
+
 class OcrLineCheck(TypedDict):
+    amount_word: NotRequired[OcrAmountWord | None]
     confidence: NotRequired[float | None]
     line: int
     method: NotRequired[str]

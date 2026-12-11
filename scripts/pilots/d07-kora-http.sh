@@ -115,9 +115,12 @@ printf 'D07 gateway_sha=%s image_id=%s repo_digests=%s kora_sha=%s kernel=%s\n' 
   "$(git -C "$kora_dir" rev-parse HEAD)" "$(uname -sr)"
 
 check_reserve 512
+httpx_requirement=$(sed -n '/^httpx==/p' "$root/app/requirements.txt")
+[[ "$httpx_requirement" =~ ^httpx==[0-9]+\.[0-9]+\.[0-9]+$ ]]
 "${compose[@]}" run --rm --no-deps -T \
   -e D07_GATEWAY_SHA -e D07_GATEWAY_DIGEST -e D07_GATEWAY_PRODUCER_KEY -e D07_GATEWAY_REVIEWER_KEY \
-  -e PYTHONPATH=/repo/apps/api/src:/gateway-sdk \
+  -e PYTHONPATH=/repo/apps/api/src:/gateway-sdk:/tmp/d07-sdk-deps \
   -v "$root/sdk/python:/gateway-sdk:ro" api-tools \
-  pytest -q -rs tests/d07_gateway_qualification.py
+  sh -ec 'uv pip install --target /tmp/d07-sdk-deps "$1"
+    pytest -q -rs --tb=short -o cache_dir=/tmp/dsig-pilot-pytest tests/d07_gateway_qualification.py' sh "$httpx_requirement"
 check_reserve 0
