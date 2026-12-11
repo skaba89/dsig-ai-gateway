@@ -64,6 +64,20 @@ def test_plusieurs_montants_apres_l_etiquette_ambigu_et_signale():
     assert "montant_ambigu:montant_ttc" in a.review_reasons
 
 
+def test_tva_illisible_ne_reprend_pas_le_total_qui_suit():
+    ocr = result("FACTURE N° R-517\nTotal HT : 175 000 GNF\nTVA : O GNF\nTotal TTC : 175 000 GNF",
+                 confidence=90)
+    assert "tva" not in fields(intel.analyze(ocr))
+    ocr.pages[0] = OcrPage.model_validate({**ocr.pages[0].model_dump(), "line_checks": [
+        {"line": 3, "primary_confidence": 71, "text": "TVA : 0 GNF", "confidence": 88},
+    ]})
+    analysis = intel.analyze(ocr)
+    tva = next(field for field in analysis.fields if field.name == "tva")
+    assert tva.value == "0" and tva.evidence == "TVA : O GNF"
+    assert tva.alternate_readings[0].evidence == "TVA : 0 GNF"
+    assert set(tva.review_reasons) >= {"montant_lu_en_seconde_lecture", "verification_original_ocr"}
+
+
 def test_avoir_montants_negatifs_conserves_et_signales():
     a = intel.analyze(result("FACTURE D'AVOIR N° AV-7\nDate : 01/12/2026\nTotal HT -100 000\n"
                              "TVA -18 000\nTotal TTC -118 000 GNF"))

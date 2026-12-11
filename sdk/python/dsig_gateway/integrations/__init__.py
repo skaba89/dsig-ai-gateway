@@ -30,7 +30,14 @@ from typing import Any, Generic, TypeVar
 
 import httpx
 
-from .. import AuthenticationError, GatewayClient, GatewayError, PermissionDeniedError, QuotaExceededError
+from .. import (
+    AuthenticationError,
+    DeadlineExceededError,
+    GatewayClient,
+    GatewayError,
+    PermissionDeniedError,
+    QuotaExceededError,
+)
 
 __all__ = ["CATALOG", "GatewayFeature", "Outcome", "app_status"]
 T = TypeVar("T")
@@ -75,57 +82,65 @@ class GatewayFeature:
         self._client: GatewayClient | None = None
         self._threshold, self._open_s, self._clock = failure_threshold, open_seconds, clock
         self._failures, self._opened_at = 0, None
+        self._generation = 0
+        self._probing = False
         self._lock = threading.Lock()
 
     def _get_client(self) -> GatewayClient:
-        if self._client is None:
-            self._client = self._factory()
-        return self._client
-
-    def _circuit_open(self) -> bool:
         with self._lock:
-            if self._opened_at is None:
-                return False
-            if self._clock() - self._opened_at >= self._open_s:
-                self._opened_at = None  # demi-ouverture : un essai est autorisé
-                self._failures = self._threshold - 1
-                return False
-            return True
+            if self._client is None:
+                self._client = self._factory()
+            return self._client
 
-    def _record(self, success: bool) -> None:
+    def _admit(self) -> int | None:
         with self._lock:
-            if success:
+            if self._opened_at is not None:
+                if self._probing or self._clock() - self._opened_at < self._open_s:
+                    return None
+                self._probing = True
+            return self._generation
+
+    def _record(self, generation: int, success: bool | None) -> None:
+        with self._lock:
+            if generation != self._generation:
+                return  # Un autre appel a déjà ouvert le circuit.
+            was_probe = self._probing
+            self._probing = False
+            if success is True or (was_probe and success is None):
                 self._failures, self._opened_at = 0, None
-            else:
+            elif success is False:
                 self._failures += 1
                 if self._failures >= self._threshold:
                     self._opened_at = self._clock()
+                    self._generation += 1
 
     def run(self, use_case: str, call: Callable[[GatewayClient], T], fallback: T | None = None) -> Outcome[T]:
         status = app_status(self.app)
         if status != "enabled":
             return Outcome(False, fallback, status)
-        if self._circuit_open():
+        generation = self._admit()
+        if generation is None:
             return Outcome(False, fallback, "circuit_open")
+        success: bool | None = False
         try:
             value = call(self._get_client())
         except QuotaExceededError as e:
             # Quota épuisé : décision commerciale, pas une panne ; le circuit reste fermé.
-            log.warning("ia %s/%s : quota épuisé (request_id=%s)", self.app, use_case, e.request_id)
+            success = None
+            log.warning("ia %s/%s : quota épuisé", self.app, use_case)
             return Outcome(False, fallback, "quota_exceeded", e.request_id)
         except (AuthenticationError, PermissionDeniedError) as e:
-            log.error("ia %s/%s : clé refusée (%s) — configuration à corriger", self.app, use_case, e.code)
-            self._record(False)
+            log.error("ia %s/%s : clé refusée (HTTP %s)", self.app, use_case, e.status)
             return Outcome(False, fallback, "misconfigured", e.request_id)
         except GatewayError as e:
-            log.warning("ia %s/%s : %s %s (request_id=%s)", self.app, use_case, e.status, e.code,
-                        e.request_id)
-            self._record(False)
+            log.warning("ia %s/%s : HTTP %s", self.app, use_case, e.status)
             return Outcome(False, fallback, "unavailable" if e.status >= 500 else "error", e.request_id)
-        except (httpx.HTTPError, KeyError, ValueError) as e:
+        except (DeadlineExceededError, httpx.HTTPError, KeyError, ValueError) as e:
             # Passerelle injoignable, clé absente de l'environnement, réponse inattendue.
             log.warning("ia %s/%s : %s", self.app, use_case, type(e).__name__)
-            self._record(False)
             return Outcome(False, fallback, "unavailable")
-        self._record(True)
-        return Outcome(True, value, "enabled")
+        else:
+            success = True
+            return Outcome(True, value, "enabled")
+        finally:
+            self._record(generation, success)

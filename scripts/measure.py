@@ -62,7 +62,7 @@ def summarize_inference(stats_lines: list[str], meminfo_kib: list[int], before: 
         "samples": len(meminfo_kib),
         "latency_s": first.get("latency_s"),
         "functional": {q.get("model") or f"#{i}": {k: q.get(k) for k in
-                       ("cases", "passed", "passed_by_case", "latency_s", "verdict")}
+                       ("cases", "passed", "passed_by_case", "capabilities", "latency_s", "verdict")}
                        for i, q in enumerate(reports)},
         "problems": problems,
         "verdict": "PASS" if not problems else "FAIL",

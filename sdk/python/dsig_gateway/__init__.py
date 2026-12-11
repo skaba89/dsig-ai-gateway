@@ -113,9 +113,11 @@ def _retry_after(value: str | None) -> float | None:
 
 def _error(r: httpx.Response) -> GatewayError:
     try:
-        err = r.json().get("error") or {}
+        payload = r.json()
     except ValueError:
-        err = {}
+        payload = None
+    fields = payload.get("error") if isinstance(payload, dict) else None
+    err = fields if isinstance(fields, dict) else {}
     code = err.get("code", "http_error")
     request_id = err.get("request_id") or r.headers.get("X-Request-ID")
     retry_after = _retry_after(r.headers.get("Retry-After"))
@@ -155,12 +157,13 @@ class GatewayClient:
         _validate_timeout(timeout_s)
         _validate_timeout(connect_timeout_s)
         _validate_timeout(max_retry_wait_s, allow_zero=True)
-        headers = {"Authorization": f"Bearer {api_key}", "User-Agent": f"dsig-gateway-python/{__version__}"}
+        self._headers = {
+            "Authorization": f"Bearer {api_key}", "User-Agent": f"dsig-gateway-python/{__version__}",
+        }
         if http_client is not None:  # client fourni (tests de contrat, proxy d'entreprise)
-            http_client.headers.update(headers)
             self._http = http_client
         else:
-            self._http = httpx.Client(base_url=base_url.rstrip("/"), transport=transport, headers=headers,
+            self._http = httpx.Client(base_url=base_url.rstrip("/"), transport=transport,
                                       timeout=httpx.Timeout(timeout_s, connect=connect_timeout_s))
         self.max_retries = max(0, max_retries)
         self.max_retry_wait_s = max_retry_wait_s
@@ -195,12 +198,15 @@ class GatewayClient:
         request_deadline = time.monotonic() + self._timeout_s
         deadline = request_deadline if deadline is None else min(deadline, request_deadline)
         operation = f"{method} {path}"
-        headers = {"X-Request-ID": request_id} if request_id else None
+        # Le client HTTP fourni peut être partagé entre plusieurs tenants.
+        headers = self._headers.copy()
+        if request_id:
+            headers["X-Request-ID"] = request_id
         for attempt in range(self.max_retries + 1):
             remaining = _remaining(deadline, operation)
             last = attempt == self.max_retries
             try:
-                r = self._http.request(method, path, headers=headers,
+                r = self._http.request(method, path, headers=headers, auth=None, follow_redirects=False,
                                        timeout=self._attempt_timeout(remaining), **kw)
             except httpx.ConnectError:
                 _remaining(deadline, operation)
@@ -217,7 +223,7 @@ class GatewayClient:
             # Une réponse reçue n'est jamais remplacée par DeadlineExceededError :
             # la passerelle a traité (et facturé) la requête ; masquer ce résultat
             # pousserait l'application à rappeler une opération non idempotente.
-            if r.status_code < 400:
+            if r.is_success:
                 return r.json()
             err = _error(r)
             if isinstance(err, (RateLimitedError, UnavailableError)) and not last:

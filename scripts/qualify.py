@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Qualification fonctionnelle d'un modèle local via la passerelle (stdlib).
 
-Jeu de cas en français représentatif des usages DSIG (arithmétique, culture
-locale, extraction, classification, résumé, refus). Chaque cas est répété
+Jeu de cas en français (arithmétique, connaissance factuelle, traduction,
+extraction et classification). Chaque cas est répété
 ``--runs`` fois : la variabilité de l'échantillonnage du modèle est mesurée,
 pas masquée. Verdict : PASS seulement si TOUS les essais réussissent.
 
@@ -39,6 +39,28 @@ CASES: list[tuple[str, str, list[str], list[str]]] = [
      "« Le service était lent et personne ne m'a répondu. »", ["negatif", "négatif"], ["positif"]),
     ("oui_non", "Réponds uniquement par OUI ou NON : Paris est-elle en Guinée ?", ["non"], ["oui"]),
 ]
+
+# Le RAG et le refus hors corpus sont évalués dans rag-eval.
+CASES_BY_CAPABILITY = {
+    "arithmetique": ("arith", "arith2"),
+    "connaissance_factuelle_autonome": ("capitale", "oui_non"),
+    "traduction": ("traduction",),
+    "extraction": ("extraction_date", "extraction_montant"),
+    "classification": ("sentiment",),
+    "redaction_assistee": (),
+}
+
+
+def capability_results(results: list[dict]) -> dict[str, dict[str, int | str]]:
+    by_capability: dict[str, dict[str, int | str]] = {}
+    for capability, case_ids in CASES_BY_CAPABILITY.items():
+        attempts = [result for result in results if result["case"] in case_ids]
+        passed = sum(result["ok"] for result in attempts)
+        verdict = "NOT_MEASURED"
+        if attempts:
+            verdict = "PASS" if passed == len(attempts) else ("PARTIAL" if passed else "FAIL")
+        by_capability[capability] = {"cases": len(attempts), "passed": passed, "verdict": verdict}
+    return by_capability
 
 
 def key() -> str:
@@ -77,6 +99,8 @@ def main() -> None:
     ap.add_argument("--pause", type=float, default=float(os.getenv("QUALIFY_PAUSE_S", "6")),
                     help="pause entre appels (respect de la limite par clé)")
     a = ap.parse_args()
+    if a.runs < 1:
+        ap.error("--runs doit être au moins égal à 1")
     url = f"http://127.0.0.1:{os.getenv('GATEWAY_PORT', '18080')}/v1/chat"
     k = key()
     results, latencies = [], []
@@ -99,14 +123,15 @@ def main() -> None:
     report = {
         "model": next((r["model"] for r in results if r["model"]), a.model),
         "cases": len(results), "passed": passed, "runs": a.runs, "passed_by_case": by_case,
+        "capabilities": capability_results(results),
         "latency_s": {"min": round(min(latencies), 2), "median": round(statistics.median(latencies), 2),
                       "max": round(max(latencies), 2)} if latencies else None,
         "verdict": "PASS" if passed == len(results) else ("PARTIAL" if passed else "FAIL"),
         "results": results,
     }
     Path(a.out).write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(json.dumps({k2: report[k2] for k2 in ("model", "cases", "passed", "passed_by_case", "latency_s",
-                                                  "verdict")}, ensure_ascii=False))
+    print(json.dumps({k2: report[k2] for k2 in ("model", "cases", "passed", "passed_by_case", "capabilities",
+                                                  "latency_s", "verdict")}, ensure_ascii=False))
     raise SystemExit(0 if report["verdict"] == "PASS" else 1)
 
 

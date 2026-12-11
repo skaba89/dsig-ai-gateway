@@ -16,14 +16,18 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from ..contracts import OcrPage, OcrResult
-from ..contracts.documents import OcrTable
+from ..contracts.documents import OcrLineCheck, OcrTable
 from . import validate as v
+from .intelligence import critical_ocr_lines
 
 MAX_PAGES = int(os.getenv("OCR_MAX_PAGES", "50"))
 MAX_PIXELS = 40_000_000
 MIN_TEXT_CHARS = 20  # en dessous : page consideree comme scannee
 OCR_DPI = 200
 OCR_TIMEOUT_S = int(os.getenv("OCR_PAGE_TIMEOUT_S", "60"))
+OCR_LINE_TIMEOUT_S = 2
+OCR_LINE_LIMIT = 12
+OCR_LINE_MAX_PIXELS = 1_000_000
 LANGS = os.getenv("OCR_LANGS", "fra+eng")
 MAX_TABLE_CELLS = 200_000
 MAX_TABLE_CHARS = 5_000_000
@@ -56,29 +60,68 @@ def tesseract_available() -> bool:
     return shutil.which("tesseract") is not None
 
 
-def _ocr_image(img) -> tuple[str, float | None]:
+def _read_ocr_line(img, data: dict, indices: list[int], line: int, confidence: float) -> OcrLineCheck:
+    import pytesseract
+    from PIL import Image, ImageOps
+
+    left = min(data["left"][i] for i in indices)
+    top = min(data["top"][i] for i in indices)
+    right = max(data["left"][i] + data["width"][i] for i in indices)
+    bottom = max(data["top"][i] + data["height"][i] for i in indices)
+    padding = max(3, (bottom - top) // 5)
+    box = (max(0, left - padding), max(0, top - padding),
+           min(img.width, right + padding), min(img.height, bottom + padding))
+    width, height = box[2] - box[0], box[3] - box[1]
+    check = OcrLineCheck(line=line, primary_confidence=confidence, text="")
+    if width <= 0 or height <= 0 or width * height > OCR_LINE_MAX_PIXELS:
+        return check
+    crop = ImageOps.autocontrast(img.crop(box).convert("L"))
+    if height < 75 and width * height * 4 <= OCR_LINE_MAX_PIXELS:
+        crop = crop.resize((width * 2, height * 2), Image.Resampling.LANCZOS)
+    try:
+        second = pytesseract.image_to_data(
+            crop, lang=LANGS, config="--psm 7", timeout=OCR_LINE_TIMEOUT_S,
+            output_type=pytesseract.Output.DICT,
+        )
+    except RuntimeError:
+        # A failed verification pass leaves the primary text and its provenance intact.
+        return check
+    words = [(word, float(conf)) for word, conf in zip(second["text"], second["conf"], strict=True)
+             if word.strip() and float(conf) >= 0]
+    if words:
+        check.text = " ".join(word for word, _ in words)
+        check.confidence = round(sum(conf for _, conf in words) / len(words), 1)
+    return check
+
+
+def _ocr_image(img, number: int, review: bool, remaining: int) -> OcrPage:
     import pytesseract
 
     if img.mode not in ("L", "RGB"):
         img = img.convert("RGB")
     data = pytesseract.image_to_data(img, lang=LANGS, timeout=OCR_TIMEOUT_S,
                                      output_type=pytesseract.Output.DICT)
-    words, confs = [], []
+    confs = []
     line_key, lines = None, []
     for i, word in enumerate(data["text"]):
         conf = float(data["conf"][i])
         if not word.strip() or conf < 0:
             continue
         key = (data["block_num"][i], data["par_num"][i], data["line_num"][i])
-        if key != line_key and words:
-            lines.append(" ".join(words))
-            words = []
-        line_key = key
-        words.append(word)
+        if key != line_key:
+            lines.append([])
+            line_key = key
+        lines[-1].append(i)
         confs.append(conf)
-    if words:
-        lines.append(" ".join(words))
-    return "\n".join(lines), (round(sum(confs) / len(confs), 1) if confs else None)
+    raw_lines = [" ".join(data["text"][i] for i in indices) for indices in lines]
+    checks = [
+        _read_ocr_line(img, data, lines[index], index + 1,
+                       round(sum(float(data["conf"][i]) for i in lines[index]) / len(lines[index]), 1))
+        for index in critical_ocr_lines(raw_lines)[:remaining]
+    ] if review and remaining else []
+    return OcrPage(number=number, text="\n".join(raw_lines), method="tesseract",
+                   confidence=round(sum(confs) / len(confs), 1) if confs else None,
+                   line_checks=checks)
 
 
 def _open_image(data: bytes):
@@ -95,7 +138,7 @@ def _open_image(data: bytes):
     return img
 
 
-def _pdf(data: bytes, warnings: list[str]) -> list[OcrPage]:
+def _pdf(data: bytes, review: bool) -> list[OcrPage]:
     from pypdf import PdfReader
     from pypdf.errors import PdfReadError
 
@@ -110,6 +153,7 @@ def _pdf(data: bytes, warnings: list[str]) -> list[OcrPage]:
         raise v.Rejected("too_many_pages")
     pages: list[OcrPage] = []
     pdfium_doc = None
+    remaining = OCR_LINE_LIMIT
     for idx, page in enumerate(reader.pages):
         text = (page.extract_text() or "").strip()
         if len(text) >= MIN_TEXT_CHARS:
@@ -127,16 +171,19 @@ def _pdf(data: bytes, warnings: list[str]) -> list[OcrPage]:
         img = bitmap.to_pil()
         if img.width * img.height > MAX_PIXELS:
             raise v.Rejected("image_too_large")
-        ocr_text, conf = _ocr_image(img)
-        if not ocr_text.strip():
+        ocr = _ocr_image(img, idx + 1, review, remaining)
+        if not ocr.text.strip():
             raise v.Rejected("ocr_no_text")
-        pages.append(OcrPage(number=idx + 1, text=ocr_text, method="tesseract", confidence=conf))
+        pages.append(ocr)
+        remaining -= len(ocr.line_checks)
     if pdfium_doc is not None:
         pdfium_doc.close()
     return pages
 
 
-def _image(data: bytes, warnings: list[str]) -> list[OcrPage]:
+def _image(data: bytes, review: bool) -> list[OcrPage]:
+    from PIL import ImageOps
+
     if not tesseract_available():
         raise v.Rejected("ocr_unavailable")
     img = _open_image(data)
@@ -144,10 +191,12 @@ def _image(data: bytes, warnings: list[str]) -> list[OcrPage]:
     n = getattr(img, "n_frames", 1)
     if n > MAX_PAGES:
         raise v.Rejected("too_many_pages")
+    remaining = OCR_LINE_LIMIT
     for frame in range(n):
         img.seek(frame)
-        text, conf = _ocr_image(img.copy())
-        pages.append(OcrPage(number=frame + 1, text=text, method="tesseract", confidence=conf))
+        ocr = _ocr_image(ImageOps.exif_transpose(img), frame + 1, review, remaining)
+        pages.append(ocr)
+        remaining -= len(ocr.line_checks)
     return pages
 
 
@@ -221,13 +270,14 @@ def _csv(data: bytes) -> list[OcrPage]:
     return [OcrPage(number=1, text=text, method="text_layer", tables=tables)]
 
 
-def extract(data: bytes, filename: str | None = None, max_bytes: int = v.MAX_BYTES) -> OcrResult:
+def extract(data: bytes, filename: str | None = None, max_bytes: int = v.MAX_BYTES, *,
+            verify_critical: bool = False) -> OcrResult:
     checked = v.check(data, filename, max_bytes)
     warnings: list[str] = []
     if checked.mime_type == v.PDF:
-        pages = _pdf(data, warnings)
+        pages = _pdf(data, verify_critical)
     elif checked.mime_type in (v.PNG, v.JPEG, v.TIFF):
-        pages = _image(data, warnings)
+        pages = _image(data, verify_critical)
     elif checked.mime_type == v.DOCX:
         pages = _docx(data)
     elif checked.mime_type == v.XLSX:

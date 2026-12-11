@@ -157,9 +157,9 @@ def test_immutable_version_across_actor_rotation_and_tenants(api):
     dossier = submit(api, request)
     identical = api.post(PATH, headers=auth("rotated"), json=request)
     assert identical.status_code == 200 and identical.json() == dossier
-    assert dossier["assessment"]["decision"] == "ready"
+    assert dossier["assessment"]["decision"] == "review"
     assert dossier["assessment"]["human_validation_required"]
-    assert "montant_ttc" in dossier["assessment"]["validated_fields"]
+    assert not {"montant_ttc", "date_document"} & set(dossier["assessment"]["validated_fields"])
     get_path = f"{PATH}/{dossier['id']}"
     assert api.get(get_path, headers=auth("reviewer")).json() == dossier
     for identity in ("tender", "other-tenant"):
@@ -173,6 +173,10 @@ def test_immutable_version_across_actor_rotation_and_tenants(api):
     second = submit(api, invoice(ref=request["reference"], ttc="1475001", version=2))
     assert (second["id"], second["digest"]) != (dossier["id"], dossier["digest"])
     assert second["assessment"]["decision"] == "blocked"
+    assert api.get(get_path, headers=auth("reviewer")).json()["is_current"] is False
+    assert_error(api.post(f"{get_path}/decision", headers=auth("reviewer"),
+                          json={"digest": dossier["digest"], "approve": True}),
+                 409, "quality_version_superseded")
     other_tenant = submit(api, request, "other-tenant")
     assert other_tenant["id"] != dossier["id"]
 
@@ -212,6 +216,39 @@ def test_exact_digest_and_server_roles_govern_durable_review(api, configured):
                                    "WHERE action = 'quality.decision' AND request_id = 'quality-test-01'")).one()
         assert result.target == f"quality:kora-finance:{dossier['id']}:1"
         assert not any(raw in result[2] for raw in ("1475000", "FAC-SYNTHETIQUE-01"))
+
+
+def test_ocr_correction_is_bound_to_the_original_and_needs_distinct_review(api):
+    source = digest("synthetic-original")
+    request = {**invoice(), "document_sha256": source}
+    issued = next(candidate for candidate in request["candidates"] if candidate["field"] == "date_document")
+    known_date = issued["raw"]
+    future_date = (datetime.now(UTC).date() + timedelta(days=720)).isoformat()
+    evidence = digest(f"Date : {future_date}")
+    issued.update(raw=future_date, method="tesseract", evidence_sha256=evidence)
+    initial = submit(api, request)
+    assert initial["assessment"]["decision"] == "review"
+    assert {point["code"] for point in initial["assessment"]["issues"]} >= {
+        "date_out_of_window", "verify_ocr_original",
+    }
+    corrected = {**request, "version": 2, "previous_digest": initial["digest"], "corrections": [{
+        "field": "date_document", "raw": known_date, "page": 1, "evidence_sha256": evidence,
+    }]}
+    assert_error(api.post(PATH, headers=auth("producer"),
+                          json={**corrected, "document_sha256": digest("another-document")}),
+                 422, "quality_candidates_invalid")
+    current = submit(api, corrected)
+    assert current["assessment"]["corrected_fields"] == ["date_document"]
+    assert current["assessment"]["previous_digest"] == initial["digest"]
+    issue = next(point for point in current["assessment"]["issues"] if point["code"] == "human_correction")
+    assert {origin["origin"] for origin in issue["sources"]} == {"ocr", "human"}
+    assert {origin["evidence_sha256"] for origin in issue["sources"]} == {evidence}
+    payload = {"digest": current["digest"], "approve": True,
+               "acknowledged": [point["id"] for point in current["assessment"]["issues"]]}
+    target = f"{PATH}/{current['id']}/decision"
+    assert_error(api.post(target, headers=auth("rotated"), json=payload), 403, "quality_self_validation")
+    approved = api.post(target, headers=auth("reviewer"), json=payload)
+    assert approved.status_code == 200 and approved.json()["decision"] == "approved"
 
 
 def test_approval_of_blocked_dossier_fails_closed_when_audit_is_unavailable(api, configured):
@@ -321,7 +358,10 @@ def test_python_sdk_completes_quality_api_lifecycle(configured):
     ):
         dossier = producer.quality_submit(invoice(), request_id="p01-sdk-submit")
         assert producer.quality_dossier(dossier["id"]) == dossier
-        decision = reviewer.quality_decide(dossier["id"], {"digest": dossier["digest"], "approve": True})
+        decision = reviewer.quality_decide(dossier["id"], {
+            "digest": dossier["digest"], "approve": True,
+            "acknowledged": [point["id"] for point in dossier["assessment"]["issues"]],
+        })
         assert decision["decision"] == "approved"
         assert reviewer.quality_history(dossier["id"]) == {"dossier": dossier, "decisions": [decision]}
         if os.getenv("DSIG_TEST_TS_QUALITY") == "1":
@@ -340,7 +380,8 @@ def test_tenant_erasure_purges_all_its_dossier_versions_and_preserves_audit(api,
     other_tenant = submit(api, winner="other-tenant")
     target = f"{PATH}/{kora['id']}"
     decided = api.post(f"{target}/decision", headers=auth("reviewer"),
-                       json={"digest": kora["digest"], "approve": True})
+                       json={"digest": kora["digest"], "approve": True,
+                             "acknowledged": [point["id"] for point in kora["assessment"]["issues"]]})
     assert decided.status_code == 200
 
     erase = text("SELECT * FROM tenant_purge_data('qual-p01')")

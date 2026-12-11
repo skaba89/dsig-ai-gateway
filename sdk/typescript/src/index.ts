@@ -189,7 +189,7 @@ export class GatewayClient {
       try {
         const request = async (): Promise<typeof result> => {
           const r = await this.fetchImpl(this.baseUrl + path, {
-            method, headers, body, signal: controller.signal,
+            method, headers, body, signal: controller.signal, redirect: "manual",
           });
           return r.ok ? { ok: true, value: (await r.json()) as T } : { ok: false, error: await toError(r) };
         };

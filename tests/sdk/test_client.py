@@ -15,6 +15,7 @@ from dsig_gateway import (  # noqa: E402
     AuthenticationError,
     DeadlineExceededError,
     GatewayClient,
+    GatewayError,
     InvalidRequestError,
     QuotaExceededError,
     RateLimitedError,
@@ -30,6 +31,40 @@ def err(status, code, headers=None, rid="r9"):
 
 def client(handler, **kw):
     return GatewayClient("http://gw", KEY, transport=httpx.MockTransport(handler), max_retry_wait_s=0, **kw)
+
+
+def test_shared_http_client_keeps_gateway_keys_isolated():
+    seen = []
+
+    def handle(request):
+        seen.append(request.headers["Authorization"])
+        return httpx.Response(200, json={"models": []})
+
+    second_key = "s" * 48
+    with httpx.Client(base_url="http://gw", transport=httpx.MockTransport(handle),
+                      auth=("shared", "default")) as http:
+        first = GatewayClient("http://gw", KEY, http_client=http)
+        second = GatewayClient("http://gw", second_key, http_client=http)
+        first.models()
+        second.models()
+        assert "Authorization" not in http.headers
+
+    assert seen == [f"Bearer {KEY}", f"Bearer {second_key}"]
+
+
+def test_redirect_does_not_send_document_to_another_host():
+    seen = []
+
+    def handle(request):
+        seen.append(request.url.host)
+        return httpx.Response(307, headers={"Location": "https://other.invalid/documents"}, json=[])
+
+    with httpx.Client(base_url="http://gw", transport=httpx.MockTransport(handle), follow_redirects=True) as http:
+        gateway = GatewayClient("http://gw", KEY, http_client=http)
+        with pytest.raises(GatewayError) as err:
+            gateway.extract("synthese.pdf", b"fixture synthetique")
+    assert err.value.status == 307
+    assert seen == ["gw"]
 
 
 def test_chat_sends_bearer_user_agent_request_id_and_parses():
