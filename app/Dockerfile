@@ -4,7 +4,7 @@ WORKDIR /app
 # Patch base-image build tooling and its vendored packages (CVE-2025-47273,
 # CVE-2026-23949, CVE-2026-24049).
 RUN python -m pip install --no-cache-dir \
-    "setuptools==84.2.0" "jaraco.context==6.1.0" "wheel==0.46.2"
+    "pip==26.3.1" "setuptools==84.2.0" "jaraco.context==6.1.0" "wheel==0.46.2"
 # Tesseract (Apache-2.0) + langues fra/eng pour l'OCR V05. Version figee par la
 # distribution de l'image de base ; consignee dans le rapport de qualification.
 # apt-get upgrade : correctifs de securite Debian (exige par le scan Trivy en CI).
