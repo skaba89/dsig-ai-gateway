@@ -82,7 +82,10 @@ def fake_ollama() -> FakeOllama:
 
 @pytest.fixture
 def settings(keys_file: Path) -> Settings:
-    return Settings(keys_file=keys_file, min_interval_s=0, max_wait_s=1)
+    # This fixture uses FakeOllama, which exposes only 0.6B. Keep tests explicit
+    # about the simulated inventory instead of inheriting production defaults.
+    return Settings(keys_file=keys_file, model="qwen3:0.6b", allowed_models=("qwen3:0.6b",),
+                    min_interval_s=0, max_wait_s=1)
 
 
 @pytest.fixture

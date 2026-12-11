@@ -67,8 +67,10 @@ def _secret(name: str) -> str | None:
 @dataclass(frozen=True)
 class Settings:
     ollama_url: str = "http://ollama:11434"
-    model: str = "qwen3:0.6b"
-    allowed_models: tuple[str, ...] = ("qwen3:0.6b",)
+    model: str = "qwen3:1.7b"
+    # 0.6B stays allow-listed only as the registry's local fallback; routing
+    # still requires enough measured host and engine memory before selecting it.
+    allowed_models: tuple[str, ...] = ("qwen3:1.7b", "qwen3:0.6b")
     keys_file: Path = Path("/run/dsig/keys.json")
     num_ctx: int = 2048
     max_tokens_cap: int = 256
@@ -104,9 +106,9 @@ class Settings:
     @classmethod
     def from_env(cls) -> Settings:
         model = os.getenv("AI_MODEL", cls.model)
-        allowed = tuple(
-            m.strip() for m in os.getenv("AI_ALLOWED_MODELS", model).split(",") if m.strip()
-        )
+        allowed = tuple(m.strip() for m in os.getenv(
+            "AI_ALLOWED_MODELS", "qwen3:1.7b,qwen3:0.6b"
+        ).split(",") if m.strip())
         if model not in allowed:
             raise ValueError(f"AI_MODEL {model!r} is not in AI_ALLOWED_MODELS")
         host_reserve = _int("HOST_RESERVE_MIB", cls.host_reserve_mib)

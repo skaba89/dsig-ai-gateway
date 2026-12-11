@@ -132,6 +132,25 @@ def test_settings_reject_model_outside_allow_list(monkeypatch):
         Settings.from_env()
 
 
+def test_settings_default_to_qualified_primary_and_memory_gated_fallback(monkeypatch):
+    monkeypatch.delenv("AI_MODEL", raising=False)
+    monkeypatch.delenv("AI_ALLOWED_MODELS", raising=False)
+    settings = Settings.from_env()
+    assert settings.model == "qwen3:1.7b"
+    assert settings.allowed_models == ("qwen3:1.7b", "qwen3:0.6b")
+    assert settings.host_reserve_mib >= 3072
+
+
+def test_compose_defaults_preserve_primary_and_registry_fallback():
+    from pathlib import Path
+
+    compose = Path(__file__).resolve().parents[2] / "compose.yaml"
+    text = compose.read_text(encoding="utf-8")
+    assert "AI_MODEL: ${AI_MODEL:-qwen3:1.7b}" in text
+    assert "AI_ALLOWED_MODELS: ${AI_ALLOWED_MODELS:-qwen3:1.7b,qwen3:0.6b}" in text
+    assert "HOST_RESERVE_MIB: ${HOST_RESERVE_MIB:-3072}" in text
+
+
 def test_openapi_hidden_by_default(client):
     assert client.get("/v1/openapi.json").status_code == 404
 

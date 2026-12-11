@@ -35,8 +35,9 @@ services:
     # dans .env) : la passerelle ne tourne plus en root.
     user: "${DSIG_UID:-1000}:${DSIG_GID:-1000}"
     environment:
-      AI_MODEL: ${AI_MODEL:-qwen3:0.6b}
-      AI_ALLOWED_MODELS: ${AI_ALLOWED_MODELS:-qwen3:0.6b}
+      AI_MODEL: ${AI_MODEL:-qwen3:1.7b}
+      # 0.6B is eligible only as the registry fallback when live memory checks pass.
+      AI_ALLOWED_MODELS: ${AI_ALLOWED_MODELS:-qwen3:1.7b,qwen3:0.6b}
       OLLAMA_URL: http://ollama:11434
       HOST_RESERVE_MIB: ${HOST_RESERVE_MIB:-3072}
       INFERENCE_APP_PRIORITIES: ${INFERENCE_APP_PRIORITIES:-}
