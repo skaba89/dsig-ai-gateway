@@ -268,8 +268,8 @@ def _canonical_number(token: str) -> str | None:
 
     Space, NBSP, narrow NBSP, and apostrophes group thousands. When both comma
     and dot occur, the last punctuation is decimal; repeated 3-digit groups are
-    thousands. A lone separator with exactly three trailing digits is treated as
-    a grouping mark (except a leading zero, such as ``0.500``).
+    thousands. A lone comma or dot with exactly three trailing digits and a
+    nonzero integer side is ambiguous and rejected instead of guessed.
     """
     raw = token.strip().replace("−", "-")
     sign = "-" if raw.startswith("-") else ""
@@ -305,10 +305,9 @@ def _canonical_number(token: str) -> str | None:
             left, right = groups
             if not left.isdigit() or not right.isdigit():
                 return None
-            if len(right) == 3 and 1 <= len(left) <= 3 and left != "0":
-                integer_part = left + right
-            else:
-                integer_part, decimal_part = left, right
+            if len(right) == 3 and left.lstrip("0"):
+                return None  # thousands grouping vs decimal precision is ambiguous
+            integer_part, decimal_part = left, right
     else:
         integer_part = compact
 
@@ -368,8 +367,9 @@ def grounding_issues(answer: str, hits: list[Hit]) -> list[str]:
         if len(_digits(token)) < 2 and unit is None:
             continue  # preserve the existing rule that ignores isolated one-digit values
         number = _canonical_number(token)
-        supported = any(
-            source_number == number and (unit is None or source_unit == unit)
+        supported = number is not None and any(
+            source_number is not None and source_number == number
+            and (unit is None or source_unit == unit)
             for source_number, source_unit in source_numbers
         )
         if not supported:
