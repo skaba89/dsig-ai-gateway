@@ -116,9 +116,10 @@ def _pdf(data: bytes, warnings: list[str]) -> list[OcrPage]:
             pages.append(OcrPage(number=idx + 1, text=text, method="text_layer"))
             continue
         if not tesseract_available():
-            warnings.append(f"page {idx + 1}: pas de couche texte et OCR indisponible")
-            pages.append(OcrPage(number=idx + 1, text=text, method="text_layer"))
-            continue
+            # A PDF page without a usable text layer needs OCR. Returning an
+            # empty page here lets callers persist an unsearchable document as
+            # ready, so fail before any document or vector is written.
+            raise v.Rejected("ocr_unavailable")
         import pypdfium2 as pdfium
 
         pdfium_doc = pdfium_doc or pdfium.PdfDocument(data)
@@ -127,6 +128,8 @@ def _pdf(data: bytes, warnings: list[str]) -> list[OcrPage]:
         if img.width * img.height > MAX_PIXELS:
             raise v.Rejected("image_too_large")
         ocr_text, conf = _ocr_image(img)
+        if not ocr_text.strip():
+            raise v.Rejected("ocr_no_text")
         pages.append(OcrPage(number=idx + 1, text=ocr_text, method="tesseract", confidence=conf))
     if pdfium_doc is not None:
         pdfium_doc.close()

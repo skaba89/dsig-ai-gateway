@@ -17,6 +17,7 @@ import pytest
 from conftest import READONLY_KEY, V2_KEY, bearer
 from fastapi.testclient import TestClient
 from gateway import rag
+from gateway.documents.validate import Rejected
 from gateway.main import create_app
 from gateway.rag.embed import OllamaEmbedder
 
@@ -162,6 +163,26 @@ def _query(app):
     with TestClient(app) as c:
         return c.post("/v1/rag/query", json={"question": "Quel est le délai ?", "collection": "eval"},
                       headers=bearer(READONLY_KEY))
+
+
+def test_scanned_pdf_ocr_rejection_never_persists_a_ready_document(rag_app, monkeypatch):
+    app = rag_app(Engine(), sequential=False)
+    keys_file = app.state.settings.keys_file
+    keys = json.loads(keys_file.read_text())
+    keys["credentials"][0]["scopes"].append("rag:write")
+    keys_file.write_text(json.dumps(keys))
+
+    def reject_scan(*_args, **_kwargs):
+        raise Rejected("ocr_unavailable")
+
+    monkeypatch.setattr("gateway.routers.rag.extract_isolated", reject_scan)
+    monkeypatch.setattr(rag, "ingest", lambda *_args, **_kwargs: pytest.fail("document persisted"))
+    with TestClient(app) as client:
+        response = client.post("/v1/rag/documents", files={"file": ("scan.pdf", b"%PDF-1.7", "application/pdf")},
+                               headers=bearer(V2_KEY))
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "ocr_unavailable"
 
 
 def test_sequential_profile_releases_embedding_before_generation_and_answers(rag_app):
