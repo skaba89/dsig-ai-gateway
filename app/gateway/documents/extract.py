@@ -112,7 +112,8 @@ def _read_ocr_amount_word(img, data: dict, index: int, field: str) -> OcrAmountW
     crop = ImageOps.expand(crop, border=10, fill=255)
     try:
         reading = pytesseract.image_to_data(
-            crop, lang=LANGS, config="--psm 10 -c tessedit_char_whitelist=0123456789",
+            # The raw-line mode preserves isolated digits that PSM 10 can discard.
+            crop, lang=LANGS, config="--psm 13 -c tessedit_char_whitelist=0123456789",
             timeout=OCR_LINE_TIMEOUT_S, output_type=pytesseract.Output.DICT,
         )
     except RuntimeError:
