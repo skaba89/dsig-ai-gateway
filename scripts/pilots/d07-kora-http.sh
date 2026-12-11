@@ -72,9 +72,19 @@ PY
 bash "$kora_dir/scripts/init-env.sh"
 "${compose[@]}" build api-tools
 check_reserve 3072
+for attempt in 1 2 3; do
+  "${compose[@]}" pull postgres redis mailpit storage && break
+  [[ "$attempt" -eq 3 ]] && exit 1
+  sleep $((attempt * 8))
+done
 "${compose[@]}" up -d --wait --wait-timeout 90 postgres redis mailpit storage
 "${compose[@]}" run --rm --no-deps storage-init
 
+for attempt in 1 2 3; do
+  docker pull pgvector/pgvector:1.0.0-pg17 && break
+  [[ "$attempt" -eq 3 ]] && exit 1
+  sleep $((attempt * 8))
+done
 docker run -d --rm --name "$pg" --network "$network" --memory 512m \
   --tmpfs /var/lib/postgresql/data -e POSTGRES_PASSWORD -e POSTGRES_DB=gateway \
   pgvector/pgvector:1.0.0-pg17 >/dev/null
