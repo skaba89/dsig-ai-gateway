@@ -97,6 +97,7 @@ def test_grounding_numbers_preserve_negative_signs():
     hits = [Hit("d1", "c1", 1, "Avoir : -9 500 GNF.", 0.8)]
     assert grounding_issues("Avoir de 9 500 GNF [1].", hits) == ["unsupported_number:9 500"]
     assert grounding_issues("Avoir de -9'500 GNF [1].", hits) == []
+    assert grounding_issues("Avoir de -9.500 GNF [1].", hits) == ["unsupported_number:-9.500"]
 
 
 def test_lexical_query_keeps_only_words():
