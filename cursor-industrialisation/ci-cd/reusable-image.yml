@@ -1,0 +1,16 @@
+name: reusable-image
+"on":
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+      - name: plan de build sans publication
+        run: python cursor-industrialisation/scripts/dsig_image_plan.py

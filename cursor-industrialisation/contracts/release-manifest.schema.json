@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dsig.local/schemas/release-manifest.json",
+  "title": "DSIG release manifest",
+  "type": "object",
+  "required": ["application", "version", "commit_sha", "image_digest", "status", "migrations", "rollback_version"],
+  "properties": {
+    "status": {"enum": ["development", "candidate", "qualified", "approved", "deployed", "retired"]},
+    "commit_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "image_digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+  }
+}

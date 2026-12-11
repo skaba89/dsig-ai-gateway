@@ -1,0 +1,30 @@
+openapi: 3.0.3
+info:
+  title: DSIG notification contract
+  version: 1.0.0
+  description: Notifications métier. Les notifications d'infrastructure restent à Codex.
+paths:
+  /notifications:
+    post:
+      operationId: sendNotification
+      responses:
+        "202":
+          description: Acceptée par le transporteur simulé ou réel du produit.
+components:
+  schemas:
+    Notification:
+      type: object
+      required: [idempotency_key, channel, tenant_id, template_id, locale]
+      properties:
+        idempotency_key:
+          type: string
+        channel:
+          type: string
+          enum: [email, sms, whatsapp, internal, webhook]
+        tenant_id:
+          type: string
+        template_id:
+          type: string
+        locale:
+          type: string
+          enum: [fr, en, es, ar, zh]

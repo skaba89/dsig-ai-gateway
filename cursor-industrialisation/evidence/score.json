@@ -1,0 +1,174 @@
+{
+  "score": 87,
+  "maximum": 100,
+  "categories": {
+    "architecture": {
+      "score": 15,
+      "maximum": 15
+    },
+    "docker": {
+      "score": 12,
+      "maximum": 15
+    },
+    "cicd": {
+      "score": 14,
+      "maximum": 20
+    },
+    "security": {
+      "score": 11,
+      "maximum": 15
+    },
+    "services": {
+      "score": 10,
+      "maximum": 10
+    },
+    "interconnection": {
+      "score": 10,
+      "maximum": 10
+    },
+    "tests": {
+      "score": 10,
+      "maximum": 10
+    },
+    "documentation": {
+      "score": 5,
+      "maximum": 5
+    }
+  },
+  "checks": [
+    {
+      "category": "documentation",
+      "name": "required_docs",
+      "points": 3,
+      "passed": true,
+      "detail": "20/20"
+    },
+    {
+      "category": "documentation",
+      "name": "coordination_scopes",
+      "points": 1,
+      "passed": true,
+      "detail": "périmètres"
+    },
+    {
+      "category": "documentation",
+      "name": "workstreams",
+      "points": 1,
+      "passed": true,
+      "detail": "WORKSTREAMS.json"
+    },
+    {
+      "category": "architecture",
+      "name": "reference",
+      "points": 3,
+      "passed": true,
+      "detail": "composants"
+    },
+    {
+      "category": "architecture",
+      "name": "schema_example",
+      "points": 7,
+      "passed": true,
+      "detail": "admission exemple"
+    },
+    {
+      "category": "architecture",
+      "name": "capacity_unverified",
+      "points": 5,
+      "passed": true,
+      "detail": "pas de mesure fictive"
+    },
+    {
+      "category": "docker",
+      "name": "compose_policy",
+      "points": 5,
+      "passed": true,
+      "detail": "template compose"
+    },
+    {
+      "category": "docker",
+      "name": "dockerfile_policy",
+      "points": 4,
+      "passed": true,
+      "detail": "multi-stage non-root"
+    },
+    {
+      "category": "docker",
+      "name": "publish_blocked",
+      "points": 3,
+      "passed": true,
+      "detail": "publication refusée"
+    },
+    {
+      "category": "docker",
+      "name": "image_built_and_scanned",
+      "points": 0,
+      "passed": false,
+      "detail": "Docker absent : image non construite ni scannée"
+    },
+    {
+      "category": "cicd",
+      "name": "reusable_workflow",
+      "points": 8,
+      "passed": true,
+      "detail": "permissions minimales"
+    },
+    {
+      "category": "cicd",
+      "name": "qualified_not_deployed",
+      "points": 6,
+      "passed": true,
+      "detail": "qualified n'autorise pas deployed"
+    },
+    {
+      "category": "cicd",
+      "name": "github_actions_executed",
+      "points": 0,
+      "passed": false,
+      "detail": "Workflows non exécutés sur GitHub pendant cette campagne"
+    },
+    {
+      "category": "security",
+      "name": "secret_scan",
+      "points": 6,
+      "passed": true,
+      "detail": "0 secret(s)"
+    },
+    {
+      "category": "security",
+      "name": "security_templates",
+      "points": 5,
+      "passed": true,
+      "detail": "templates"
+    },
+    {
+      "category": "security",
+      "name": "trivy_executed",
+      "points": 0,
+      "passed": false,
+      "detail": "Aucun scan d'image exécuté : Docker absent"
+    },
+    {
+      "category": "services",
+      "name": "service_contracts",
+      "points": 10,
+      "passed": true,
+      "detail": "contrats identité, notifications, documents"
+    },
+    {
+      "category": "interconnection",
+      "name": "gateway_and_events",
+      "points": 10,
+      "passed": true,
+      "detail": "SDK officiel cité, événements décrits"
+    },
+    {
+      "category": "tests",
+      "name": "unit_suite",
+      "points": 10,
+      "passed": true,
+      "detail": "ran=24 failed=0"
+    }
+  ],
+  "initial_score": 0
+}
