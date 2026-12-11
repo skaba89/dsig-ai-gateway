@@ -33,15 +33,15 @@ mesuré sur runner avec qwen3:1.7b est de 1 847 Mio). Le verdict dépend de la
 mémoire réellement disponible le jour de l'installation : c'est
 `scripts/20-memory-budget.sh` sur le VPS qui tranche, pas ce tableau.
 
-Le profil standard utilise `qwen3:1.7b` comme modèle principal et conserve
-`qwen3:0.6b` dans la liste d'autorisation comme repli local. Le routeur ne peut
-choisir ce repli qu'après vérification de la mémoire hôte et de la capacité du
-conteneur ; si aucune capacité admissible n'est disponible, il refuse l'appel.
-Une demande explicite de modèle n'est jamais remplacée. Le script de modèles
-ne télécharge le repli que si `QUALIFY_0_6B_FALLBACK=1` et si la mémoire libre
+Le profil standard utilise `qwen3:1.7b` comme modèle principal et n'autorise
+que celui-ci. `qwen3:0.6b` est exclu des appels chat/RAG par défaut et n'est
+jamais sélectionné automatiquement. Après qualification, l'exploitant peut
+l'ajouter explicitement à `AI_ALLOWED_MODELS` et le demander par son nom ; une
+demande explicite non autorisée reste refusée. Le script de modèles ne le
+télécharge qu'avec l'opt-in `QUALIFY_0_6B_FALLBACK=1` et si la mémoire libre
 atteint au moins la réserve hôte (3 Gio minimum) plus les 1 200 Mio estimés.
-Ces valeurs n'affirment pas que le modèle est qualifié sur le VPS : le préflight
-et les mesures locales de l'exploitant restent requis.
+Ce seuil ne constitue pas une qualification métier ou une validation sur le
+VPS ; le préflight et les mesures locales de l'exploitant restent requis.
 
 Les seuils peuvent être **relevés** par variables (`DSIG_RESERVE_MIN_MIB`,
 `DSIG_RESERVE_PCT`, `DSIG_OVERHEAD_PER_CONTAINER_MIB`) ; une valeur sous le

@@ -62,8 +62,9 @@ def gw(tmp_path, fake_ollama):
     base = json.loads((ROOT / "app/gateway/quotas/plans.json").read_text("utf-8"))
     base["plans"]["starter"]["limits"]["requests_per_day"] = 3
     plans.write_text(json.dumps(base))
+    fake_ollama.models = {"qwen3:1.7b"}
     app = create_app_with_fake_ollama(
-        Settings(keys_file=keys, model="qwen3:1.7b", allowed_models=("qwen3:1.7b", "qwen3:0.6b"),
+        Settings(keys_file=keys, model="qwen3:1.7b", allowed_models=("qwen3:1.7b",),
                  min_interval_s=0, max_wait_s=1, quotas_enabled=True, plans_file=plans),
         fake_ollama, redis_client=fakeredis.FakeRedis(),
     )

@@ -97,8 +97,6 @@ def load_registry(path: Path | None, allowed: tuple[str, ...], default_model: st
             raise ValueError(f"repli inconnu : {s.name} -> {s.fallback}")
         # AI_ALLOWED_MODELS reste la liste blanche finale.
         s.enabled = s.enabled and s.name in allowed
-    if default_model in specs:
-        specs[default_model].enabled = True
     return specs
 
 

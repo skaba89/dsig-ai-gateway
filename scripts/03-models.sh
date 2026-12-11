@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Telecharge le modele principal configure (defaut qwen3:1.7b, Apache-2.0).
-# Le repli 0.6B est optionnel et ajoute uniquement si la memoire respecte
-# reserve hote (3 Gio minimum) + estimation du registre (1 200 Mio).
+# Le 0.6B optionnel est telecharge uniquement avec l'opt-in de qualification
+# et si la memoire respecte la reserve hote (3 Gio minimum) + estimation (1 200 Mio).
 . "$(dirname "$0")/lib.sh"
 models=("$AI_MODEL")
 if [[ "$AI_MODEL" == "qwen3:1.7b" && "${QUALIFY_0_6B_FALLBACK:-0}" == 1 ]]; then
@@ -9,7 +9,7 @@ if [[ "$AI_MODEL" == "qwen3:1.7b" && "${QUALIFY_0_6B_FALLBACK:-0}" == 1 ]]; then
   if (( reserve_mib < 3072 )); then reserve_mib=3072; fi
   fallback_min_kib=$(( (reserve_mib + 1200) * 1024 ))
   if (( $(mem_available_kib) >= fallback_min_kib )); then models+=("qwen3:0.6b")
-  else log "qwen3:0.6b repli ignore : capacite inferieure a ${reserve_mib}+1200 Mio"; fi
+  else log "qwen3:0.6b ignore : capacite inferieure a ${reserve_mib}+1200 Mio"; fi
 fi
 : > state/models.lock
 for m in "${models[@]}"; do

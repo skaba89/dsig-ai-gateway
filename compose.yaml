@@ -17,7 +17,7 @@ services:
       OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-10m}
     volumes: [models:/root/.ollama]
     # Qwen3 1.7B principal (pic Ollama mesuré à 1 847 Mio sur runner) ; le
-    # plafond de 3 Gio borne l'inférence. Le repli 0.6B reste optionnel.
+    # plafond de 3 Gio borne l'inférence. Le 0.6B optionnel exige un opt-in opérateur.
     mem_limit: ${OLLAMA_MEM_LIMIT:-3g}
     cpus: ${OLLAMA_CPUS:-2.0}
     networks: [private, download]
@@ -36,8 +36,8 @@ services:
     user: "${DSIG_UID:-1000}:${DSIG_GID:-1000}"
     environment:
       AI_MODEL: ${AI_MODEL:-qwen3:1.7b}
-      # 0.6B is eligible only as the registry fallback when live memory checks pass.
-      AI_ALLOWED_MODELS: ${AI_ALLOWED_MODELS:-qwen3:1.7b,qwen3:0.6b}
+      # 0.6B requires qualification and an explicit operator allow-list change.
+      AI_ALLOWED_MODELS: ${AI_ALLOWED_MODELS:-qwen3:1.7b}
       OLLAMA_URL: http://ollama:11434
       HOST_RESERVE_MIB: ${HOST_RESERVE_MIB:-3072}
       INFERENCE_APP_PRIORITIES: ${INFERENCE_APP_PRIORITIES:-}

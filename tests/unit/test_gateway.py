@@ -90,7 +90,9 @@ def test_model_failure_is_503(client, fake_ollama):
 def test_legacy_v01_key_file_still_works(tmp_path, fake_ollama):
     p = tmp_path / "keys.json"
     p.write_text(json.dumps({"kora-finance": LEGACY_KEY}))
-    app = create_app_with_fake_ollama(Settings(keys_file=p, min_interval_s=0), fake_ollama)
+    app = create_app_with_fake_ollama(Settings(keys_file=p, model="qwen3:0.6b",
+                                                allowed_models=("qwen3:0.6b",), min_interval_s=0),
+                                      fake_ollama)
     with TestClient(app) as c:
         assert c.post("/v1/chat", json={"prompt": "x"}, headers=bearer(LEGACY_KEY)).status_code == 200
 
@@ -132,12 +134,12 @@ def test_settings_reject_model_outside_allow_list(monkeypatch):
         Settings.from_env()
 
 
-def test_settings_default_to_qualified_primary_and_memory_gated_fallback(monkeypatch):
+def test_settings_default_to_primary_without_06_allow_list_opt_in(monkeypatch):
     monkeypatch.delenv("AI_MODEL", raising=False)
     monkeypatch.delenv("AI_ALLOWED_MODELS", raising=False)
     settings = Settings.from_env()
     assert settings.model == "qwen3:1.7b"
-    assert settings.allowed_models == ("qwen3:1.7b", "qwen3:0.6b")
+    assert settings.allowed_models == ("qwen3:1.7b",)
     assert settings.host_reserve_mib >= 3072
 
 
@@ -147,7 +149,7 @@ def test_compose_defaults_preserve_primary_and_registry_fallback():
     compose = Path(__file__).resolve().parents[2] / "compose.yaml"
     text = compose.read_text(encoding="utf-8")
     assert "AI_MODEL: ${AI_MODEL:-qwen3:1.7b}" in text
-    assert "AI_ALLOWED_MODELS: ${AI_ALLOWED_MODELS:-qwen3:1.7b,qwen3:0.6b}" in text
+    assert "AI_ALLOWED_MODELS: ${AI_ALLOWED_MODELS:-qwen3:1.7b}" in text
     assert "HOST_RESERVE_MIB: ${HOST_RESERVE_MIB:-3072}" in text
 
 
