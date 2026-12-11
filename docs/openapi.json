@@ -637,6 +637,13 @@
    },
    "ExtractedField": {
     "properties": {
+     "alternate_readings": {
+      "items": {
+       "$ref": "#/components/schemas/FieldReading"
+      },
+      "title": "Alternate Readings",
+      "type": "array"
+     },
      "confidence": {
       "maximum": 100.0,
       "minimum": 0.0,
@@ -646,6 +653,30 @@
      "evidence": {
       "title": "Evidence",
       "type": "string"
+     },
+     "method": {
+      "anyOf": [
+       {
+        "enum": [
+         "text_layer",
+         "tesseract",
+         "paddleocr",
+         "office"
+        ],
+        "type": "string"
+       },
+       {
+        "enum": [
+         "tesseract_line_autocontrast",
+         "tesseract_numeric_word"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Method"
      },
      "name": {
       "enum": [
@@ -663,10 +694,39 @@
       "title": "Name",
       "type": "string"
      },
+     "ocr_confidence": {
+      "anyOf": [
+       {
+        "maximum": 100.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ocr Confidence"
+     },
+     "origin": {
+      "default": "rule",
+      "enum": [
+       "rule",
+       "ocr"
+      ],
+      "title": "Origin",
+      "type": "string"
+     },
      "page": {
       "minimum": 1.0,
       "title": "Page",
       "type": "integer"
+     },
+     "review_reasons": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Review Reasons",
+      "type": "array"
      },
      "value": {
       "title": "Value",
@@ -681,6 +741,55 @@
      "evidence"
     ],
     "title": "ExtractedField",
+    "type": "object"
+   },
+   "FieldReading": {
+    "properties": {
+     "evidence": {
+      "title": "Evidence",
+      "type": "string"
+     },
+     "method": {
+      "const": "tesseract_line_autocontrast",
+      "default": "tesseract_line_autocontrast",
+      "title": "Method",
+      "type": "string"
+     },
+     "ocr_confidence": {
+      "anyOf": [
+       {
+        "maximum": 100.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ocr Confidence"
+     },
+     "page": {
+      "minimum": 1.0,
+      "title": "Page",
+      "type": "integer"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "required": [
+     "page",
+     "evidence"
+    ],
+    "title": "FieldReading",
     "type": "object"
    },
    "HTTPValidationError": {
@@ -968,6 +1077,114 @@
     "title": "ModelList",
     "type": "object"
    },
+   "OcrAmountWord": {
+    "properties": {
+     "box": {
+      "description": "left, top, right, bottom in page pixels",
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 4,
+      "minItems": 4,
+      "title": "Box",
+      "type": "array"
+     },
+     "confidence": {
+      "anyOf": [
+       {
+        "maximum": 100.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Confidence"
+     },
+     "field": {
+      "enum": [
+       "montant_ht",
+       "tva",
+       "montant_ttc"
+      ],
+      "title": "Field",
+      "type": "string"
+     },
+     "method": {
+      "const": "tesseract_numeric_word",
+      "default": "tesseract_numeric_word",
+      "title": "Method",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "field",
+     "text",
+     "box"
+    ],
+    "title": "OcrAmountWord",
+    "type": "object"
+   },
+   "OcrLineCheck": {
+    "properties": {
+     "amount_word": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OcrAmountWord"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "confidence": {
+      "anyOf": [
+       {
+        "maximum": 100.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Confidence"
+     },
+     "line": {
+      "minimum": 1.0,
+      "title": "Line",
+      "type": "integer"
+     },
+     "method": {
+      "const": "tesseract_line_autocontrast",
+      "default": "tesseract_line_autocontrast",
+      "title": "Method",
+      "type": "string"
+     },
+     "primary_confidence": {
+      "maximum": 100.0,
+      "minimum": 0.0,
+      "title": "Primary Confidence",
+      "type": "number"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "line",
+     "primary_confidence",
+     "text"
+    ],
+    "title": "OcrLineCheck",
+    "type": "object"
+   },
    "OcrPage": {
     "properties": {
      "confidence": {
@@ -982,6 +1199,13 @@
        }
       ],
       "title": "Confidence"
+     },
+     "line_checks": {
+      "items": {
+       "$ref": "#/components/schemas/OcrLineCheck"
+      },
+      "title": "Line Checks",
+      "type": "array"
      },
      "method": {
       "enum": [
@@ -1166,6 +1390,18 @@
       "title": "Decision",
       "type": "string"
      },
+     "document_sha256": {
+      "anyOf": [
+       {
+        "pattern": "^[a-f0-9]{64}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Document Sha256"
+     },
      "evaluated_on": {
       "format": "date",
       "title": "Evaluated On",
@@ -1188,6 +1424,18 @@
       "pattern": "^[a-f0-9]{64}$",
       "title": "Policy Fingerprint",
       "type": "string"
+     },
+     "previous_digest": {
+      "anyOf": [
+       {
+        "pattern": "^[a-f0-9]{64}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Previous Digest"
      },
      "validated_fields": {
       "items": {
@@ -1219,10 +1467,46 @@
       "title": "Confidence",
       "type": "integer"
      },
+     "evidence_sha256": {
+      "anyOf": [
+       {
+        "pattern": "^[a-f0-9]{64}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evidence Sha256"
+     },
      "field": {
       "pattern": "^[a-z][a-z0-9_-]{0,62}$",
       "title": "Field",
       "type": "string"
+     },
+     "method": {
+      "anyOf": [
+       {
+        "enum": [
+         "text_layer",
+         "tesseract",
+         "paddleocr",
+         "office"
+        ],
+        "type": "string"
+       },
+       {
+        "enum": [
+         "tesseract_line_autocontrast",
+         "tesseract_numeric_word"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Method"
      },
      "origin": {
       "enum": [
@@ -1259,6 +1543,40 @@
      "origin"
     ],
     "title": "QualityCandidate",
+    "type": "object"
+   },
+   "QualityCorrection": {
+    "additionalProperties": false,
+    "properties": {
+     "evidence_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Evidence Sha256",
+      "type": "string"
+     },
+     "field": {
+      "pattern": "^[a-z][a-z0-9_-]{0,62}$",
+      "title": "Field",
+      "type": "string"
+     },
+     "page": {
+      "maximum": 10000.0,
+      "minimum": 1.0,
+      "title": "Page",
+      "type": "integer"
+     },
+     "raw": {
+      "maxLength": 512,
+      "title": "Raw",
+      "type": "string"
+     }
+    },
+    "required": [
+     "field",
+     "raw",
+     "page",
+     "evidence_sha256"
+    ],
+    "title": "QualityCorrection",
     "type": "object"
    },
    "QualityDecisionCreate": {
@@ -1399,6 +1717,11 @@
       "title": "Id",
       "type": "string"
      },
+     "is_current": {
+      "default": true,
+      "title": "Is Current",
+      "type": "boolean"
+     },
      "policy_id": {
       "title": "Policy Id",
       "type": "string"
@@ -1445,11 +1768,43 @@
       "title": "Candidates",
       "type": "array"
      },
+     "corrections": {
+      "items": {
+       "$ref": "#/components/schemas/QualityCorrection"
+      },
+      "maxItems": 20,
+      "title": "Corrections",
+      "type": "array"
+     },
+     "document_sha256": {
+      "anyOf": [
+       {
+        "pattern": "^[a-f0-9]{64}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Document Sha256"
+     },
      "policy_id": {
       "maxLength": 80,
       "pattern": "^[a-z0-9-]+\\.[a-z0-9-]+$",
       "title": "Policy Id",
       "type": "string"
+     },
+     "previous_digest": {
+      "anyOf": [
+       {
+        "pattern": "^[a-f0-9]{64}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Previous Digest"
      },
      "reference": {
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$",
@@ -1503,6 +1858,53 @@
    },
    "QualityEvidenceRef": {
     "properties": {
+     "confidence": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Confidence"
+     },
+     "evidence_sha256": {
+      "anyOf": [
+       {
+        "pattern": "^[a-f0-9]{64}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evidence Sha256"
+     },
+     "method": {
+      "anyOf": [
+       {
+        "enum": [
+         "text_layer",
+         "tesseract",
+         "paddleocr",
+         "office"
+        ],
+        "type": "string"
+       },
+       {
+        "enum": [
+         "tesseract_line_autocontrast",
+         "tesseract_numeric_word"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Method"
+     },
      "origin": {
       "enum": [
        "rule",

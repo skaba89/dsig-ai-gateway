@@ -119,11 +119,24 @@ export interface DocumentAnalysis {
 export type EngineState = "up" | "down" | "unknown";
 
 export interface ExtractedField {
+  alternate_readings?: FieldReading[];
   confidence: number;
   evidence: string;
+  method?: string | null;
   name: string;
+  ocr_confidence?: number | null;
+  origin?: string;
   page: number;
+  review_reasons?: string[];
   value: string;
+}
+
+export interface FieldReading {
+  evidence: string;
+  method?: string;
+  ocr_confidence?: number | null;
+  page: number;
+  value?: string | null;
 }
 
 export interface IngestResult {
@@ -177,8 +190,26 @@ export interface ModelList {
   models: ModelInfo[];
 }
 
+export interface OcrAmountWord {
+  box: number[];
+  confidence?: number | null;
+  field: string;
+  method?: string;
+  text: string;
+}
+
+export interface OcrLineCheck {
+  amount_word?: OcrAmountWord | null;
+  confidence?: number | null;
+  line: number;
+  method?: string;
+  primary_confidence: number;
+  text: string;
+}
+
 export interface OcrPage {
   confidence?: number | null;
+  line_checks?: OcrLineCheck[];
   method: string;
   number: number;
   tables?: OcrTable[];
@@ -209,18 +240,29 @@ export interface QualityAssessment {
   checks_skipped: string[];
   corrected_fields: string[];
   decision: string;
+  document_sha256?: string | null;
   evaluated_on: string;
   human_validation_required?: boolean;
   issues: QualityIssueView[];
   policy_fingerprint: string;
+  previous_digest?: string | null;
   validated_fields: string[];
 }
 
 export interface QualityCandidate {
   confidence: number;
+  evidence_sha256?: string | null;
   field: string;
+  method?: string | null;
   origin: string;
   page?: number | null;
+  raw: string;
+}
+
+export interface QualityCorrection {
+  evidence_sha256: string;
+  field: string;
+  page: number;
   raw: string;
 }
 
@@ -249,6 +291,7 @@ export interface QualityDossier {
   assessment: QualityAssessment;
   digest: string;
   id: string;
+  is_current?: boolean;
   policy_id: string;
   reference: string;
   submitted_at: string;
@@ -258,7 +301,10 @@ export interface QualityDossier {
 
 export interface QualityDossierCreate {
   candidates: QualityCandidate[];
+  corrections?: QualityCorrection[];
+  document_sha256?: string | null;
   policy_id: string;
+  previous_digest?: string | null;
   reference: string;
   upstream_flags?: string[];
   version: number;
@@ -270,6 +316,9 @@ export interface QualityDossierHistory {
 }
 
 export interface QualityEvidenceRef {
+  confidence?: number | null;
+  evidence_sha256?: string | null;
+  method?: string | null;
   origin: string;
   page: number | null;
 }

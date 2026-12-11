@@ -17,6 +17,7 @@ from conftest import V2_KEY, bearer
 from fastapi.testclient import TestClient
 from gateway.auth import digest
 from gateway.config import Settings
+from gateway.contracts.documents import OcrPage
 from gateway.documents import extract as extraction
 from gateway.documents import validate as v
 from gateway.documents.extract import extract
@@ -299,9 +300,28 @@ def test_scanned_pdf_rejected_when_tesseract_is_unavailable(monkeypatch):
 
 def test_scanned_pdf_rejected_when_ocr_extracts_no_text(monkeypatch):
     monkeypatch.setattr(extraction, "tesseract_available", lambda: True)
-    monkeypatch.setattr(extraction, "_ocr_image", lambda _image: ("  \n", None))
+    monkeypatch.setattr(extraction, "_ocr_image", lambda *args: OcrPage(number=1, text=" ", method="tesseract"))
     with pytest.raises(v.Rejected, match="ocr_no_text"):
         extract(scanned_pdf(), "scan.pdf")
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("digit", list("0123456789"))
+def test_crop_tesseract_reads_the_digit_from_pixels(digit):
+    from PIL import Image, ImageDraw
+
+    assert shutil.which("tesseract"), "Tesseract est requis pour la relecture recadrée"
+    pixels = Image.new("L", (180, 90), 255)
+    draw = ImageDraw.Draw(pixels)
+    typeface = font(42)
+    draw.text((64, 15), digit, font=typeface, fill=0)
+    left, top, right, bottom = draw.textbbox((64, 15), digit, font=typeface)
+    read = extraction._read_ocr_amount_word(pixels, {
+        "left": [left], "top": [top], "width": [right - left], "height": [bottom - top],
+    }, 0, "tva")
+    assert read.text == digit
+    assert read.confidence is not None
+    assert read.method == "tesseract_numeric_word"
 
 
 @pytest.mark.integration

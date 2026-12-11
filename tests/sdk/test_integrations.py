@@ -9,7 +9,9 @@ from __future__ import annotations
 import json
 import re
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
 
 import fakeredis
 import httpx
@@ -18,7 +20,7 @@ from fastapi.testclient import TestClient
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "sdk" / "python"))
-from dsig_gateway import GatewayClient  # noqa: E402
+from dsig_gateway import DeadlineExceededError, GatewayClient  # noqa: E402
 from dsig_gateway.integrations import CATALOG, GatewayFeature, app_status  # noqa: E402
 from dsig_gateway.integrations.guinea_tender import GuineaTenderAI, collection_for  # noqa: E402
 from dsig_gateway.integrations.kora_finance import KoraFinanceAI  # noqa: E402
@@ -94,6 +96,46 @@ def test_gateway_down_degrades_then_circuit_opens_then_half_opens(monkeypatch):
     now[0] = 61
     assert f.run("x", lambda gw: gw.models()).reason == "unavailable" and t.calls == 4   # un seul essai
     assert f.run("x", lambda gw: gw.models()).reason == "circuit_open" and t.calls == 4  # rouvert aussitôt
+
+
+def test_only_one_circuit_probe_during_concurrent_recovery(monkeypatch):
+    monkeypatch.setenv("DSIG_AI_KORA_FINANCE", "1")
+    now = [0.0]
+    f, transport = feature("kora-finance", down, clock=lambda: now[0], failure_threshold=1, open_seconds=60)
+    assert f.run("x", lambda gw: gw.models()).reason == "unavailable"
+    now[0] = 61
+    started, release = Event(), Event()
+
+    def probe(_gateway):
+        started.set()
+        assert release.wait(5)
+        return {"models": []}
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        result = pool.submit(f.run, "x", probe)
+        try:
+            assert started.wait(5)
+            assert f.run("x", lambda gw: gw.models()).reason == "circuit_open"
+            assert transport.calls == 1
+        finally:
+            release.set()
+        assert result.result(timeout=5).ok
+    assert f.run("x", lambda _gw: {"models": []}).ok
+
+
+def test_deadline_and_sensitive_response_fields_do_not_escape_diagnostics(monkeypatch, caplog):
+    monkeypatch.setenv("DSIG_AI_KORA_FINANCE", "1")
+    canary = "SECRET-RESPONSE-CANARY"
+    payload = {"error": {"code": canary, "request_id": canary, "message": canary}}
+    f, _ = feature("kora-finance", lambda req: httpx.Response(503, json=payload))
+
+    assert f.run("x", lambda gw: gw.models()).reason == "unavailable"
+
+    def expire(_gateway):
+        raise DeadlineExceededError(canary)
+
+    assert f.run("x", expire, fallback={}).value == {}
+    assert canary not in caplog.text
 
 
 def test_quota_exhaustion_is_not_a_failure_and_keeps_circuit_closed(monkeypatch):
@@ -176,17 +218,21 @@ def rag(answer):
 
 def test_tender_answers_without_citations_are_not_usable(monkeypatch):
     monkeypatch.setenv("DSIG_AI_GUINEA_TENDER_IA", "1")
-    cited = {"answer": "Le 15 janvier.", "insufficient_information": False, "citations": [
+    cited = {"answer": "Le 15 janvier.", "insufficient_information": False, "grounded": True, "citations": [
         {"document_id": "d", "chunk_id": "c", "score": 0.8, "excerpt": "date limite : 15 janvier"}]}
     f, _ = feature("guinea-tender-ia", rag(cited))
     assert GuineaTenderAI(f).ask("AO-2026/014", "Date limite ?").ok
     for bad in ({**cited, "citations": []}, {**cited, "insufficient_information": True}):
         f, _ = feature("guinea-tender-ia", rag(bad))
         assert GuineaTenderAI(f).ask("AO-2026/014", "Date limite ?").reason == "insufficient_information"
-    # V24 : citée mais non fondée (nombre absent des sources) : jamais présentée comme vérifiée.
-    f, _ = feature("guinea-tender-ia", rag({**cited, "grounded": False,
-                                            "grounding_issues": ["unsupported_number:16"]}))
-    assert GuineaTenderAI(f).ask("AO-2026/014", "Date limite ?").reason == "unverified_answer"
+    # Un contenu sans preuve positive de grounding ne doit jamais être exploitable.
+    for unverified in (
+        {**cited, "grounded": False, "grounding_issues": ["unsupported_number:16"]},
+        {**cited, "grounded": None},
+        {key: value for key, value in cited.items() if key != "grounded"},
+    ):
+        f, _ = feature("guinea-tender-ia", rag(unverified))
+        assert GuineaTenderAI(f).ask("AO-2026/014", "Date limite ?").reason == "unverified_answer"
 
 
 def test_tender_collection_names_match_gateway_pattern():

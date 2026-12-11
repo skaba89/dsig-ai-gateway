@@ -25,7 +25,7 @@ from ..contracts import (
     ExtractedField,
     OcrResult,
 )
-from ..contracts.documents import FieldName
+from ..contracts.documents import FieldName, FieldReading, OcrLineCheck, OcrPage
 
 MAX_LINES = 20_000
 MAX_EVIDENCE = 160
@@ -43,21 +43,25 @@ def fold(text: str) -> str:
 
 
 class _Line:
-    __slots__ = ("page", "raw", "norm", "low")
+    __slots__ = ("page", "raw", "norm", "low", "method", "confidence", "alternate")
 
-    def __init__(self, page: int, raw: str) -> None:
-        self.page = page
+    def __init__(self, page: OcrPage, raw: str, alternate: OcrLineCheck | None = None) -> None:
+        self.page = page.number
         self.raw = raw.strip()
         self.norm = fold(self.raw)
         self.low = self.norm.lower()
+        self.method = page.method
+        self.confidence = alternate.primary_confidence if alternate else page.confidence
+        self.alternate = alternate
 
 
 def _lines(result: OcrResult) -> list[_Line]:
     out: list[_Line] = []
     for page in result.pages:
-        for raw in page.text.splitlines():
+        checks = {check.line: check for check in page.line_checks}
+        for index, raw in enumerate(page.text.splitlines(), start=1):
             if raw.strip():
-                out.append(_Line(page.number, raw))
+                out.append(_Line(page, raw, checks.get(index)))
                 if len(out) >= MAX_LINES:
                     return out
     return out
@@ -223,6 +227,10 @@ _NIF_RE = re.compile(r"\bNIF\s*(?:n\s?[o°º]\.?)?\s*[:.]?\s*([A-Z0-9][A-Z0-9/-]
 _RCCM_RE = re.compile(r"\bRCCM\s*(?:n\s?[o°º]\.?)?\s*[:.]?\s*([A-Z0-9][A-Z0-9./-]{4,34}[A-Z0-9])", re.I)
 _AMOUNT_LABEL_RE = {k: [re.compile(p) for p in v] for k, v in AMOUNT_LABELS.items()}
 _DATE_LABEL_RE = {k: [re.compile(p) for p in v] for k, v in DATE_LABELS.items()}
+_CRITICAL_LABEL = re.compile("|".join(
+    pattern for patterns in (*DATE_LABELS.values(), *AMOUNT_LABELS.values()) for pattern in patterns
+))
+_CRITICAL_FIELDS = frozenset({*DATE_LABELS, *AMOUNT_LABELS})
 KIND_NUMBER_WORDS = {
     "facture": r"factur", "devis": r"devis|forma", "bon_de_commande": r"commande",
     "dao": r"dao|appel|offres?", "contrat": r"contrat", "releve_bancaire": r"releve",
@@ -230,12 +238,50 @@ KIND_NUMBER_WORDS = {
 
 
 def _field(name: str, value: str, conf: int, line: _Line) -> ExtractedField:
-    return ExtractedField(name=name, value=value, confidence=conf, page=line.page, evidence=_evidence(line))
+    origin = "ocr" if line.method in {"tesseract", "paddleocr"} else "rule"
+    return ExtractedField(name=name, value=value, confidence=conf, page=line.page, evidence=_evidence(line),
+                          origin=origin, method=line.method, ocr_confidence=line.confidence)
+
+
+def critical_ocr_lines(lines: list[str]) -> list[int]:
+    """Repère les lignes à relire et les valeurs placées sous une étiquette seule."""
+    selected: list[int] = []
+    after_label = False
+    for index, raw in enumerate(lines):
+        norm = fold(raw).lower()
+        label = _CRITICAL_LABEL.search(norm)
+        if label or (after_label and any(char.isdigit() for char in norm)):
+            selected.append(index)
+        after_label = label is not None and not any(char.isdigit() for char in norm[label.end():])
+    return selected
+
+
+def unreadable_amount_word(words: list[str]) -> tuple[str, int] | None:
+    """Localise un mot illisible entre une étiquette de montant et sa devise."""
+    text = " ".join(fold(word).lower() for word in words)
+    for field, labels in _AMOUNT_LABEL_RE.items():
+        for label in labels:
+            match = label.search(text)
+            if match is None:
+                continue
+            tail = re.fullmatch(r"\s*:?\s*([a-z])\s+(\S+)\s*", text[match.end():])
+            if tail is None or not any(pattern.fullmatch(tail[2]) for pattern, _ in _CURRENCY_RE):
+                continue
+            start = match.end() + tail.start(1)
+            if text[start - 1].isspace():
+                return field, len(text[:start].split())
+    return None
 
 
 def _after(rx: re.Pattern[str], line: _Line) -> str | None:
     m = rx.search(line.low)
     return None if m is None else line.norm[m.end():]
+
+
+def _amount_tail(tail: str) -> list[tuple[Decimal, bool]]:
+    tail = _ASIDE.sub(" ", tail)
+    stop = _TAIL_STOP.search(tail.lower())
+    return _amounts(tail[:stop.start()] if stop else tail)
 
 
 def _labeled_amount(name: str, lines: list[_Line]) -> tuple[ExtractedField | None, bool]:
@@ -250,19 +296,37 @@ def _labeled_amount(name: str, lines: list[_Line]) -> tuple[ExtractedField | Non
             tail = _after(rx, line)
             if tail is None:
                 continue
-            # « (2 articles) », « (voir annexe 3) » : apartes retires avant lecture.
-            tail = _ASIDE.sub(" ", tail)
-            stop = _TAIL_STOP.search(tail.lower())
-            found = _amounts(tail[:stop.start()] if stop else tail)
+            found = _amount_tail(tail)
             if found:
                 value, doubtful = found[0]
                 ambiguous = len(found) > 1 or doubtful
                 conf = CONF_NEXT_LINE if ambiguous else CONF_SAME_LINE
                 return _field(name, format_amount(value), conf, line), ambiguous
-            if i + 1 < len(lines):
-                nxt = _amounts(lines[i + 1].norm)
+            if line.alternate is not None:
+                alternate = fold(line.alternate.text)
+                label = rx.search(alternate.lower())
+                verified = _amount_tail(alternate[label.end():]) if label else []
+                if len(verified) == 1 and not verified[0][1]:
+                    field = _field(name, format_amount(verified[0][0]), CONF_NEXT_LINE, line)
+                    field.method = line.alternate.method
+                    field.ocr_confidence = line.alternate.confidence
+                    field.review_reasons.append("montant_lu_en_seconde_lecture")
+                    return field, False
+                word = line.alternate.amount_word
+                if (word is not None and word.field == name and word.confidence is not None
+                        and re.fullmatch(r"[0-9]", word.text)):
+                    field = _field(name, word.text, CONF_INFERRED, line)
+                    field.method = word.method
+                    field.ocr_confidence = word.confidence
+                    field.review_reasons.append("montant_lu_en_ocr_recadre")
+                    return field, False
+            if i + 1 < len(lines) and lines[i + 1].page == line.page:
+                next_line = lines[i + 1]
+                if _CRITICAL_LABEL.search(next_line.low):
+                    continue
+                nxt = _amounts(next_line.norm)
                 if len(nxt) == 1:
-                    return _field(name, format_amount(nxt[0][0]), CONF_NEXT_LINE, lines[i + 1]), nxt[0][1]
+                    return _field(name, format_amount(nxt[0][0]), CONF_NEXT_LINE, next_line), nxt[0][1]
     return None, False
 
 
@@ -281,9 +345,24 @@ def _labeled_date(name: str, lines: list[_Line]) -> ExtractedField | None:
             found = _dates(tail)
             if found:
                 return _field(name, found[0].isoformat(), CONF_SAME_LINE, line)
-            if i + 1 < len(lines) and len(_dates(lines[i + 1].norm)) == 1:
-                return _field(name, _dates(lines[i + 1].norm)[0].isoformat(), CONF_NEXT_LINE, lines[i + 1])
+            if i + 1 < len(lines):
+                next_line = lines[i + 1]
+                if next_line.page == line.page and not _OTHER_DATE_LABELS.search(next_line.low):
+                    dates = _dates(next_line.norm)
+                    if len(dates) == 1:
+                        return _field(name, dates[0].isoformat(), CONF_NEXT_LINE, next_line)
     return None
+
+
+def _conflicting_labeled_date(name: str, lines: list[_Line], expected: str) -> bool:
+    labels = _DATE_LABEL_RE[name]
+    if name == "date_document":
+        labels = labels[:3]  # Écarte les mentions génériques dans le corps du document.
+    for line in lines:
+        reading = _labeled_date(name, [line])
+        if reading and reading.value != expected and any(label.search(line.low) for label in labels):
+            return True
+    return False
 
 
 def _number(kind: str, lines: list[_Line]) -> ExtractedField | None:
@@ -361,6 +440,53 @@ def _checks(fields: dict[str, ExtractedField]) -> list[AnalysisCheck]:
     return checks
 
 
+def _alternate_value(name: str, check: OcrLineCheck, source: _Line) -> str | None:
+    page = OcrPage(number=source.page, text=check.text, method="tesseract")
+    line = _Line(page, check.text)
+    if name in DATE_LABELS:
+        reading = _labeled_date(name, [line])
+        values = _dates(line.norm)
+        return reading.value if reading else values[0].isoformat() if len(values) == 1 else None
+    reading, ambiguous = _labeled_amount(name, [line])
+    if reading:
+        return None if ambiguous else reading.value
+    amounts = _amounts(line.norm)
+    return format_amount(amounts[0][0]) if len(amounts) == 1 and not amounts[0][1] else None
+
+
+def _field_verification(fields: dict[str, ExtractedField], lines: list[_Line],
+                        amounts: dict[str, tuple[ExtractedField | None, bool]]) -> list[str]:
+    sources: dict[tuple[int, str], _Line] = {}
+    for line in lines:
+        sources.setdefault((line.page, _evidence(line)), line)
+    reasons: list[str] = []
+    for name, field in fields.items():
+        if name in amounts and amounts[name][1]:
+            field.review_reasons.append("montant_ambigu")
+        if name in DATE_LABELS and _conflicting_labeled_date(name, lines, field.value):
+            field.review_reasons.append("date_contradictoire")
+        if name == "devise" and field.confidence == CONF_INFERRED:
+            field.review_reasons.append("devise_multiple")
+        if field.origin == "ocr" and name in _CRITICAL_FIELDS:
+            field.review_reasons.append("verification_original_ocr")
+            source = sources[(field.page, field.evidence)]
+            check = source.alternate
+            if check is not None:
+                reading = _alternate_value(name, check, source)
+                field.alternate_readings.append(FieldReading(
+                    value=reading, page=source.page, evidence=check.text[:MAX_EVIDENCE],
+                    method=check.method, ocr_confidence=check.confidence,
+                ))
+                if reading is None:
+                    field.review_reasons.append("seconde_lecture_ocr_indeterminee")
+                elif reading != field.value:
+                    field.review_reasons.append("divergence_ocr")
+            else:
+                field.review_reasons.append("seconde_lecture_ocr_indisponible")
+        reasons.extend(f"{reason}:{name}" for reason in field.review_reasons)
+    return reasons
+
+
 # --- point d'entree -------------------------------------------------------------------
 
 def analyze(result: OcrResult) -> DocumentAnalysis:
@@ -387,7 +513,7 @@ def analyze(result: OcrResult) -> DocumentAnalysis:
         reasons.append("type_non_reconnu")
     reasons += [f"champ_manquant:{name}" for name in REQUIRED.get(kind, ()) if name not in fields]
     reasons += [f"controle_echoue:{c.name}" for c in checks if not c.ok]
-    reasons += [f"montant_ambigu:{n}" for n, (f, amb) in amounts.items() if amb and n in fields]
+    reasons += _field_verification(fields, lines, amounts)
     if any(Decimal(fields[n].value) < 0 for n in AMOUNT_LABELS if n in fields):
         reasons.append("montant_negatif")  # avoir ou extourne : a confirmer
     if any(p.confidence is not None and p.confidence < LOW_OCR_CONFIDENCE for p in result.pages):

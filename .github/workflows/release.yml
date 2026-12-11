@@ -37,11 +37,43 @@ jobs:
           echo "VERSION=$v" >> "$GITHUB_ENV"
       - name: construction des images
         run: |
-          docker build -t "dsig-ai-gateway:$VERSION" app
-          docker build -f ml/Dockerfile -t "dsig-ai-ml:$VERSION" .
+          awk '/^MemAvailable:/ { found=1; if ($2 < 3*1024*1024) exit 1 } END { if (!found) exit 1 }' /proc/meminfo
+          mkdir -p out
+          export BUILDX_METADATA_PROVENANCE=max
+          docker buildx build --platform linux/amd64 --load --metadata-file out/build-gateway.json \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "dsig-ai-gateway:$VERSION" app
+          docker buildx build --platform linux/amd64 --load --metadata-file out/build-ml.json \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" -f ml/Dockerfile -t "dsig-ai-ml:$VERSION" .
+          for n in gateway ml; do
+            docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "dsig-ai-$n:$VERSION" \
+              > "out/image-$n.txt"
+          done
+      - name: démarrage HTTP et outils du runtime Gateway
+        run: |
+          docker run --rm --entrypoint python "dsig-ai-gateway:$VERSION" -c \
+            'import importlib.util, shutil, sys, fastapi; assert sys.version_info[:2] == (3, 12); assert fastapi.__version__; assert importlib.util.find_spec("pip") is None; assert not any(shutil.which(x) for x in ("pip", "pip3", "pip3.12"))'
+          docker run --rm --entrypoint tesseract "dsig-ai-gateway:$VERSION" --list-langs > out/ocr-languages.txt
+          grep -qx eng out/ocr-languages.txt
+          grep -qx fra out/ocr-languages.txt
+          keys=$(mktemp -d)
+          python3 - "$keys/keys.json" <<'PY'
+          import hashlib, json, pathlib, sys
+          pathlib.Path(sys.argv[1]).write_text(json.dumps({"version": 2, "credentials": [{
+              "id": "release-smoke", "tenant": "synthetic", "app": "release-smoke", "scopes": ["chat"],
+              "sha256": hashlib.sha256(b"release-smoke-synthetic-key" * 2).hexdigest(),
+          }]}))
+          PY
+          chmod 600 "$keys/keys.json"
+          container=$(docker run -d --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+            --user "$(id -u):$(id -g)" -v "$keys:/run/dsig:ro" -p 127.0.0.1::8000 "dsig-ai-gateway:$VERSION")
+          trap 'status=$?; if [[ $status != 0 ]]; then docker logs "$container" >&2; fi; docker stop "$container" >/dev/null' EXIT
+          endpoint=$(docker port "$container" 8000/tcp)
+          curl --retry 20 --retry-all-errors --retry-delay 1 --max-time 2 -fsS "http://$endpoint/healthz" > out/health.json
+          test "$(curl -s -o /dev/null -w '%{http_code}' "http://$endpoint/readyz")" = 503
       - name: Trivy (HIGH/CRITICAL corrigeables) + SBOM CycloneDX
         run: |
           mkdir -p out
+          for attempt in 1 2 3; do docker pull "$TRIVY" && break; [[ "$attempt" -eq 3 ]] && exit 1; sleep $((attempt * 8)); done
           for n in gateway ml; do
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY" image --exit-code 1 \
               --severity HIGH,CRITICAL --ignore-unfixed --no-progress "dsig-ai-$n:$VERSION"
@@ -92,38 +124,138 @@ jobs:
         if: env.PUBLISH != 'true'
         env: { COSIGN_PASSWORD: "" }
         run: |
+          for attempt in 1 2 3; do docker pull registry:3.0.0 && break; [[ "$attempt" -eq 3 ]] && exit 1; sleep $((attempt * 8)); done
           docker run -d --rm --name reg -p 127.0.0.1:5000:5000 registry:3.0.0
           for _ in $(seq 1 20); do curl -fs http://127.0.0.1:5000/v2/ >/dev/null && break; sleep 0.5; done
-          docker tag "dsig-ai-gateway:$VERSION" "127.0.0.1:5000/dsig-ai-gateway:$VERSION"
-          docker push -q "127.0.0.1:5000/dsig-ai-gateway:$VERSION"
-          ref=$(docker inspect --format '{{index .RepoDigests 0}}' "127.0.0.1:5000/dsig-ai-gateway:$VERSION")
-          cd "$(mktemp -d)" && cosign generate-key-pair >/dev/null
-          cosign sign --yes --key cosign.key --use-signing-config=false --tlog-upload=false \
-            --allow-insecure-registry -a "git_sha=$GITHUB_SHA" "$ref"
-          # Commande identique à scripts/release_gate.py :
-          cosign verify --key cosign.pub --insecure-ignore-tlog=true --allow-insecure-registry \
-            -a "git_sha=$GITHUB_SHA" "$ref" >/dev/null
-          mkdir other && (cd other && cosign generate-key-pair >/dev/null)
-          ! cosign verify --key other/cosign.pub --insecure-ignore-tlog=true --allow-insecure-registry "$ref" 2>/dev/null
+          keydir=$(mktemp -d)
+          (cd "$keydir" && cosign generate-key-pair >/dev/null && mkdir other \
+            && cd other && cosign generate-key-pair >/dev/null)
+          for n in gateway ml; do
+            local_tag="127.0.0.1:5000/dsig-ai-$n:$VERSION"
+            docker tag "dsig-ai-$n:$VERSION" "$local_tag"
+            docker push -q "$local_tag"
+            ref=$(docker inspect --format '{{index .RepoDigests 0}}' "$local_tag")
+            cosign sign --yes --key "$keydir/cosign.key" --use-signing-config=false --tlog-upload=false \
+              --allow-insecure-registry -a "git_sha=$GITHUB_SHA" "$ref"
+            cosign verify --key "$keydir/cosign.pub" --insecure-ignore-tlog=true --allow-insecure-registry \
+              -a "git_sha=$GITHUB_SHA" "$ref" >/dev/null
+            ! cosign verify --key "$keydir/other/cosign.pub" --insecure-ignore-tlog=true --allow-insecure-registry "$ref" 2>/dev/null
+            echo "$n=$ref" >> out/pr-digests.txt
+          done
+          cp "$keydir/cosign.pub" out/pr-cosign.pub
           echo "signature vérifiée ; clé étrangère refusée"
       - name: manifeste de version
         run: |
           python3 - <<'PY'
-          import hashlib, json, os, pathlib
+          import hashlib, json, os, pathlib, subprocess
           out = pathlib.Path("out")
-          digests = dict(l.split("=", 1) for l in (out / "digests.txt").read_text().split()) \
-              if (out / "digests.txt").exists() else {}
+          published = os.environ["PUBLISH"] == "true"
+          references = out / ("digests.txt" if published else "pr-digests.txt")
+          digests = dict(line.split("=", 1) for line in references.read_text().splitlines())
+          event = json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+          pr = event.get("pull_request")
+          checkout = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          assert checkout == os.environ["GITHUB_SHA"], checkout
           images = {}
           for n in ("gateway", "ml"):
               sbom = (out / f"sbom-{n}.cdx.json").read_bytes()
+              build_metadata = (out / f"build-{n}.json").read_bytes()
+              image_id, platform = (out / f"image-{n}.txt").read_text().split()
               assert len(json.loads(sbom).get("components", [])) > 50, n
-              images[n] = {"ref": digests.get(n, f"(non publiée : dsig-ai-{n}:{os.environ['VERSION']})"),
+              assert platform == "linux/amd64", platform
+              metadata = json.loads(build_metadata)
+              assert metadata["containerimage.config.digest"] == image_id, n
+              assert metadata["buildx.build.provenance"], n
+              images[n] = {"ref": digests[n], "image_id": image_id, "platform": platform,
                            "trivy": "PASS", "sbom_sha256": hashlib.sha256(sbom).hexdigest(),
+                           "build_metadata_sha256": hashlib.sha256(build_metadata).hexdigest(),
+                           "ephemeral_signature_verified": not published,
                            "signed": os.environ.get("SIGNED") == "true"}
-          m = {"version": os.environ["VERSION"], "commit": os.environ["GITHUB_SHA"], "images": images}
+          m = {"version": os.environ["VERSION"], "commit": checkout, "images": images,
+               "published": published, "run_id": os.environ["GITHUB_RUN_ID"],
+               "tree": subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], text=True).strip()}
+          if pr:
+              m["pull_request"] = {"number": pr["number"], "base": pr["base"]["sha"], "head": pr["head"]["sha"]}
           (out / f"release-{os.environ['VERSION']}.json").write_text(json.dumps(m, indent=1))
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as s:
               s.write(f"## Version {m['version']}\n\n```json\n{json.dumps(m, indent=1)}\n```\n")
           PY
       - uses: actions/upload-artifact@v7.0.2
         with: { name: "release-${{ env.VERSION }}", path: out/ }
+      - name: transmettre l’image exacte aux pilotes D07 et D08
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'codex/d01-d12-candidat-') && github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        run: |
+          mkdir "${RUNNER_TEMP}/pilot-image"
+          docker save "dsig-ai-gateway:$VERSION" | gzip -1 > "${RUNNER_TEMP}/pilot-image/gateway.tar.gz"
+          cp "out/release-$VERSION.json" "${RUNNER_TEMP}/pilot-image/manifest.json"
+      - uses: actions/upload-artifact@v7.0.2
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'codex/d01-d12-candidat-') && github.event.pull_request.head.repo.full_name == github.repository
+        with:
+          name: pilot-gateway-image
+          path: ${{ runner.temp }}/pilot-image/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+
+  pilots:
+    name: ${{ matrix.pilot.name }}
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'codex/d01-d12-candidat-') && github.event.pull_request.head.repo.full_name == github.repository
+    needs: images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        pilot:
+          - name: D07 Kora HTTP
+            repo: skaba89/kora-finance
+            sha: 18feb8f45b14af071043539a7691bc89e3de5d73
+            script: d07-kora-http.sh
+          - name: D08 scolaire HTTP — périmètre initial
+            repo: skaba89/gestion-scolaire-pro
+            sha: da463773c22ec02d1e03391674750bdf9de35229
+            script: d08-scolaire-http.sh
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with: { persist-credentials: false }
+      - name: récupérer le commit exact de l’application pilote
+        env:
+          PILOT_REPOSITORY: ${{ matrix.pilot.repo }}
+          PILOT_SHA: ${{ matrix.pilot.sha }}
+        run: |
+          git init -q pilot-app
+          git -C pilot-app remote add origin "https://github.com/$PILOT_REPOSITORY.git"
+          git -C pilot-app fetch --depth 1 --no-recurse-submodules origin "$PILOT_SHA"
+          git -C pilot-app checkout --detach "$PILOT_SHA"
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: pilot-gateway-image
+          path: ${{ runner.temp }}/pilot-image
+      - uses: actions/setup-python@v7.1.0
+        with: { python-version: '3.11' }
+      - name: dépendances scolaires
+        if: matrix.pilot.repo == 'skaba89/gestion-scolaire-pro'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libmagic1 libpango-1.0-0 libpangocairo-1.0-0 \
+            libcairo2 libgdk-pixbuf-2.0-0 libffi8 shared-mime-info fonts-liberation fonts-dejavu-core
+          python -m pip install -r pilot-app/backend/requirements.txt
+      - name: parcours HTTP isolé sur l’image signée pendant ce run
+        env:
+          PILOT_SHA: ${{ matrix.pilot.sha }}
+          PILOT_SCRIPT: ${{ matrix.pilot.script }}
+          CANDIDATE_HEAD: ${{ github.event.pull_request.head.sha }}
+          CANDIDATE_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          manifest="${RUNNER_TEMP}/pilot-image/manifest.json"
+          test "$(git rev-parse HEAD)" = "$(jq -er .commit "$manifest")"
+          test "$CANDIDATE_HEAD" = "$(jq -er .pull_request.head "$manifest")"
+          test "$CANDIDATE_BASE" = "$(jq -er .pull_request.base "$manifest")"
+          test "$PILOT_SHA" = "$(git -C pilot-app rev-parse HEAD)"
+          jq -e '.images.gateway.ephemeral_signature_verified and (.published | not)' "$manifest"
+          ref="dsig-ai-gateway:$(jq -er .version "$manifest")"
+          docker load -i "${RUNNER_TEMP}/pilot-image/gateway.tar.gz"
+          test "$(docker image inspect --format '{{.Id}}' "$ref")" = "$(jq -er .images.gateway.image_id "$manifest")"
+          jq -c '{commit,tree,pull_request,gateway:.images.gateway}' "$manifest"
+          bash "scripts/pilots/$PILOT_SCRIPT" "$ref" "$PWD/pilot-app"

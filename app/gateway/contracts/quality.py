@@ -7,6 +7,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from .documents import ReadingMethod
+
 Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 Code = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_-]{0,62}$")]
 Point = Annotated[str, Field(pattern=r"^[a-z0-9_]+:[a-z0-9_]+(#[0-9]+)?$", max_length=128)]
@@ -21,6 +23,23 @@ class QualityCandidate(BaseModel):
     confidence: int = Field(strict=True, ge=0, le=100)
     origin: Literal["rule", "ocr", "llm"]
     page: int | None = Field(default=None, strict=True, ge=1, le=10_000)
+    method: ReadingMethod | None = None
+    evidence_sha256: Digest | None = None
+
+    @field_validator("raw")
+    @classmethod
+    def valid_unicode(cls, value: str) -> str:
+        value.encode("utf-8")
+        return value
+
+
+class QualityCorrection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    field: Code
+    raw: str = Field(max_length=512)
+    page: int = Field(strict=True, ge=1, le=10_000)
+    evidence_sha256: Digest
 
     @field_validator("raw")
     @classmethod
@@ -37,11 +56,17 @@ class QualityDossierCreate(BaseModel):
     policy_id: str = Field(pattern=r"^[a-z0-9-]+\.[a-z0-9-]+$", max_length=80)
     candidates: list[QualityCandidate] = Field(max_length=200)
     upstream_flags: list[Code] = Field(default_factory=list, max_length=20)
+    document_sha256: Digest | None = None
+    previous_digest: Digest | None = None
+    corrections: list[QualityCorrection] = Field(default_factory=list, max_length=20)
 
 
 class QualityEvidenceRef(BaseModel):
     origin: Literal["rule", "ocr", "llm", "human"]
     page: int | None
+    method: ReadingMethod | None = None
+    confidence: int | None = None
+    evidence_sha256: Digest | None = None
 
 
 class QualityIssueView(BaseModel):
@@ -62,6 +87,8 @@ class QualityAssessment(BaseModel):
     checks_passed: list[str]
     checks_skipped: list[str]
     issues: list[QualityIssueView]
+    document_sha256: Digest | None = None
+    previous_digest: Digest | None = None
 
 
 class QualityDossier(BaseModel):
@@ -73,6 +100,7 @@ class QualityDossier(BaseModel):
     submitted_by: str
     submitted_at: datetime
     assessment: QualityAssessment
+    is_current: bool = True
 
 
 class QualityDecisionCreate(BaseModel):

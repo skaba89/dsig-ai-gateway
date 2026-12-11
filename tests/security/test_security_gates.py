@@ -122,6 +122,20 @@ def test_tenant_identity_comes_only_from_the_key(app):
         assert r.status_code == 202 and r.json()["tenant"] == "kora-finance"
 
 
+@pytest.mark.parametrize("duplicate_field", ["sha256", "id"])
+def test_ambiguous_credentials_fail_closed(app, duplicate_field):
+    path = app.state.settings.keys_file
+    data = json.loads(path.read_text(encoding="utf-8"))
+    credentials = data["credentials"]
+    credentials[1]["tenant"] = "another-tenant"
+    credentials[1][duplicate_field] = credentials[0][duplicate_field]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with TestClient(app) as client:
+        response = client.post("/v1/chat", json={"prompt": "synthetic"}, headers=bearer(ALL_SCOPES_KEY))
+        assert response.status_code == 503
+        assert response.json()["error"]["code"] == "key_store_invalid"
+
+
 def test_no_paid_provider_or_external_ai_endpoint_in_code():
     """Phase 4 : aucun fournisseur IA payant ni repli commercial dans le code livre."""
     from pathlib import Path

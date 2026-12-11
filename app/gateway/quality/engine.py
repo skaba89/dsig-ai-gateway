@@ -21,6 +21,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Literal
 
+from ..contracts.documents import DocumentAnalysis
 from .policy import (
     DateOrderCheck,
     DateWindowCheck,
@@ -40,6 +41,7 @@ MAX_TEXT = 200
 BLOCK_BELOW_CONFIDENCE = 50
 MAX_CANDIDATES = 200
 _CERTAIN_KINDS = frozenset({"amount", "date", "currency"})
+_OCR_METHODS = frozenset({"tesseract", "tesseract_line_autocontrast", "tesseract_numeric_word", "paddleocr"})
 
 
 @dataclass(frozen=True)
@@ -50,12 +52,16 @@ class Candidate:
     origin: Origin = "rule"
     page: int | None = None
     evidence: str = ""
+    method: str | None = None
+    evidence_sha256: str | None = None
 
     def __post_init__(self) -> None:
         if not 0 <= self.confidence <= 100:
             raise ValueError("confiance hors de 0..100")
         if self.origin not in ("rule", "ocr", "llm", "human"):
             raise ValueError("origine inconnue")
+        if self.method in _OCR_METHODS and self.origin != "ocr":
+            raise ValueError("une lecture OCR doit garder son origine")
 
 
 @dataclass(frozen=True)
@@ -63,6 +69,9 @@ class Source:
     origin: Origin
     page: int | None
     evidence: str
+    confidence: int | None = None
+    method: str | None = None
+    evidence_sha256: str | None = None
 
 
 @dataclass(frozen=True)
@@ -113,10 +122,12 @@ class _State:
     issues: list[Issue] = field(default_factory=list)
     values: dict[str, object] = field(default_factory=dict)
     corrected: list[str] = field(default_factory=list)
+    unverified: set[str] = field(default_factory=set)
 
     def add(self, code: str, severity: str, rule: FieldRule | None, message: str,
             cands: Iterable[Candidate] = ()) -> None:
-        sources = tuple(Source(c.origin, c.page, c.evidence[:MAX_EVIDENCE]) for c in cands)
+        sources = tuple(Source(c.origin, c.page, c.evidence[:MAX_EVIDENCE], c.confidence, c.method,
+                               c.evidence_sha256) for c in cands)
         name = rule.name if rule else None
         base = f"{code}:{name or 'document'}"
         n = sum(1 for i in self.issues if i.id == base or i.id.startswith(base + "#"))
@@ -209,6 +220,11 @@ def _field(state: _State, rule: FieldRule, cands: list[Candidate], currency: str
     if best < rule.min_confidence and not human:
         state.add("low_confidence", "review", rule,
                   f"« {rule.name} » lu avec une confiance de {best} (seuil {rule.min_confidence}).", cands)
+    ocr = [cand for cand in cands if cand.origin == "ocr"]
+    if ocr and rule.kind in {"date", "amount"}:
+        state.add("verify_ocr_original", "review", rule,
+                  f"« {rule.name} » provient d'un scan et doit être vérifié sur l'original.", ocr)
+        state.unverified.add(rule.name)
     if rule.kind == "currency" and value not in state.policy.allowed_currencies:
         state.add("currency_not_allowed", "block", rule,
                   f"La devise {value} n'est pas acceptée par cette application.", cands)
@@ -284,6 +300,8 @@ def _normalized(state: _State, currency: str | None) -> dict[str, str]:
     for name, value in state.values.items():
         if isinstance(value, Decimal) and currency in MINOR_UNITS:
             value = value.quantize(Decimal(1).scaleb(-MINOR_UNITS[currency]))
+        if name in state.unverified:
+            continue
         out[name] = _canonical(value) if not isinstance(value, Decimal) else format(value, "f")
     return out
 
@@ -306,7 +324,8 @@ def policy_fingerprint(policy: QualityPolicy) -> str:
 def _candidate_key(candidate: Candidate) -> str:
     # La page est un entier ou null. Le même ordre sert à l’évaluation et au condensat.
     return json.dumps([candidate.field, candidate.raw, candidate.origin, candidate.confidence,
-                       candidate.page, candidate.evidence[:MAX_EVIDENCE]], ensure_ascii=False)
+                       candidate.page, candidate.evidence[:MAX_EVIDENCE], candidate.method,
+                       candidate.evidence_sha256], ensure_ascii=False)
 
 
 def _digest(policy: QualityPolicy, cands: Sequence[Candidate], upstream: Sequence[str],
@@ -352,7 +371,16 @@ def evaluate(policy: QualityPolicy, candidates: Sequence[Candidate], *, subject:
                   "Des montants sont présents mais la devise n'est pas établie : ils ne peuvent pas être "
                   "interprétés avec certitude.")
     for reason in upstream_reasons:
-        state.add("upstream_review", "review", None, f"Extraction : {reason}")
+        code, separator, name = reason.partition(":")
+        if separator and name in declared and code in {
+            "montant_ambigu", "divergence_ocr", "date_contradictoire", "devise_multiple",
+        }:
+            field_candidates = by_field.get(name, [])
+            if not any(candidate.origin == "human" for candidate in field_candidates):
+                state.values.pop(name, None)
+                state.add(code, "block", policy.rule(name), f"Extraction : {reason}", field_candidates)
+        else:
+            state.add("upstream_review", "review", None, f"Extraction : {reason}")
     if not candidates:
         state.add("no_values", "block", None, "Aucune valeur proposée : rien ne peut être validé.")
     passed, skipped = _checks(state)
@@ -367,7 +395,24 @@ def evaluate(policy: QualityPolicy, candidates: Sequence[Candidate], *, subject:
     return replace(report, digest=_digest(policy, candidates, upstream_reasons, report))
 
 
-def from_analysis(analysis) -> tuple[list[Candidate], list[str]]:
-    """Convertit une ``DocumentAnalysis`` V23 en candidats (origine ``rule``) et motifs amont."""
-    cands = [Candidate(f.name, f.value, f.confidence, "rule", f.page, f.evidence) for f in analysis.fields]
-    return cands, list(analysis.review_reasons)
+def from_analysis(analysis: DocumentAnalysis) -> tuple[list[Candidate], list[str]]:
+    """Conserve les lectures contradictoires et l'origine du texte qui a alimenté la règle."""
+    pages = {page.number: page for page in analysis.extraction.pages}
+    candidates: list[Candidate] = []
+    for extracted in analysis.fields:
+        page = pages[extracted.page]
+        origin: Origin = "ocr" if page.method in _OCR_METHODS else "rule"
+        ocr_confidence = extracted.ocr_confidence if extracted.ocr_confidence is not None else page.confidence
+        confidence = (min(extracted.confidence, round(ocr_confidence)) if ocr_confidence is not None
+                      else extracted.confidence)
+        candidates.append(Candidate(
+            extracted.name, extracted.value, confidence, origin,
+            extracted.page, extracted.evidence, extracted.method or page.method,
+        ))
+        for alternate in extracted.alternate_readings:
+            if alternate.value is not None:
+                candidates.append(Candidate(
+                    extracted.name, alternate.value, round(alternate.ocr_confidence or 0),
+                    origin, alternate.page, alternate.evidence, alternate.method,
+                ))
+    return candidates, list(analysis.review_reasons)

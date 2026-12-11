@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  AuthenticationError, DeadlineExceededError, GatewayClient, InvalidRequestError, OPERATIONS, PermissionDeniedError,
+  AuthenticationError, DeadlineExceededError, GatewayClient, GatewayError, InvalidRequestError, OPERATIONS, PermissionDeniedError,
   QuotaExceededError, RateLimitedError, TransportError, UnavailableError,
 } from "../src/index.js";
 
@@ -36,6 +36,18 @@ test("429 de débit réessayé puis succès", async () => {
     .chat("x");
   assert.equal(r.text, "ok");
   assert.equal(n, 3);
+});
+
+test("redirection refusée avant transfert du document", async () => {
+  let calls = 0;
+  const c = client((_url, init) => {
+    calls++;
+    assert.equal(init.redirect, "manual");
+    return new Response(null, { status: 307, headers: { Location: "https://other.invalid/documents" } });
+  });
+  await assert.rejects(c.chat("fixture synthétique"), (error: unknown) =>
+    error instanceof GatewayError && error.status === 307);
+  assert.equal(calls, 1);
 });
 
 test("quota_exceeded jamais réessayé, Retry-After exposé", async () => {

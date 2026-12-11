@@ -120,11 +120,24 @@ class DocumentAnalysis(TypedDict):
 
 
 class ExtractedField(TypedDict):
+    alternate_readings: NotRequired[list[FieldReading]]
     confidence: int
     evidence: str
+    method: NotRequired[str | None]
     name: str
+    ocr_confidence: NotRequired[float | None]
+    origin: NotRequired[str]
     page: int
+    review_reasons: NotRequired[list[str]]
     value: str
+
+
+class FieldReading(TypedDict):
+    evidence: str
+    method: NotRequired[str]
+    ocr_confidence: NotRequired[float | None]
+    page: int
+    value: NotRequired[str | None]
 
 
 class IngestResult(TypedDict):
@@ -174,8 +187,26 @@ class ModelList(TypedDict):
     models: list[ModelInfo]
 
 
+class OcrAmountWord(TypedDict):
+    box: list[int]
+    confidence: NotRequired[float | None]
+    field: str
+    method: NotRequired[str]
+    text: str
+
+
+class OcrLineCheck(TypedDict):
+    amount_word: NotRequired[OcrAmountWord | None]
+    confidence: NotRequired[float | None]
+    line: int
+    method: NotRequired[str]
+    primary_confidence: float
+    text: str
+
+
 class OcrPage(TypedDict):
     confidence: NotRequired[float | None]
+    line_checks: NotRequired[list[OcrLineCheck]]
     method: str
     number: int
     tables: NotRequired[list[OcrTable]]
@@ -206,18 +237,29 @@ class QualityAssessment(TypedDict):
     checks_skipped: list[str]
     corrected_fields: list[str]
     decision: str
+    document_sha256: NotRequired[str | None]
     evaluated_on: str
     human_validation_required: NotRequired[bool]
     issues: list[QualityIssueView]
     policy_fingerprint: str
+    previous_digest: NotRequired[str | None]
     validated_fields: list[str]
 
 
 class QualityCandidate(TypedDict):
     confidence: int
+    evidence_sha256: NotRequired[str | None]
     field: str
+    method: NotRequired[str | None]
     origin: str
     page: NotRequired[int | None]
+    raw: str
+
+
+class QualityCorrection(TypedDict):
+    evidence_sha256: str
+    field: str
+    page: int
     raw: str
 
 
@@ -246,6 +288,7 @@ class QualityDossier(TypedDict):
     assessment: QualityAssessment
     digest: str
     id: str
+    is_current: NotRequired[bool]
     policy_id: str
     reference: str
     submitted_at: str
@@ -255,7 +298,10 @@ class QualityDossier(TypedDict):
 
 class QualityDossierCreate(TypedDict):
     candidates: list[QualityCandidate]
+    corrections: NotRequired[list[QualityCorrection]]
+    document_sha256: NotRequired[str | None]
     policy_id: str
+    previous_digest: NotRequired[str | None]
     reference: str
     upstream_flags: NotRequired[list[str]]
     version: int
@@ -267,6 +313,9 @@ class QualityDossierHistory(TypedDict):
 
 
 class QualityEvidenceRef(TypedDict):
+    confidence: NotRequired[int | None]
+    evidence_sha256: NotRequired[str | None]
+    method: NotRequired[str | None]
     origin: str
     page: int | None
 
