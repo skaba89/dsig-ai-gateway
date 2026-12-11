@@ -28,6 +28,7 @@ jobs:
         run: nproc; free -m; grep -m1 -o avx2 /proc/cpuinfo || true
       - name: faux SaaS tiers (autre projet Compose, doit survivre)
         run: |
+          for attempt in 1 2 3; do docker pull python:3.12-slim && break; [[ "$attempt" -eq 3 ]] && exit 1; sleep $((attempt * 8)); done
           docker run -d --name saas-demo --label com.docker.compose.project=saas-demo \
             -p 127.0.0.1:18090:8000 python:3.12-slim python -m http.server 8000
           mkdir -p config && echo "demo http://127.0.0.1:18090/" > config/saas-endpoints.txt
