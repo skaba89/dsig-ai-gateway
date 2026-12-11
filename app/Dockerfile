@@ -10,7 +10,11 @@ RUN python -m pip install --no-cache-dir \
 # apt-get upgrade : correctifs de securite Debian (exige par le scan Trivy en CI).
 RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng  && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt \
+    && pip check \
+    && rm -rf /usr/local/lib/python3.12/site-packages/pip \
+              /usr/local/lib/python3.12/site-packages/pip-*.dist-info \
+              /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.12
 COPY gateway ./gateway
 COPY alembic.ini ./alembic.ini
 COPY migrations ./migrations
