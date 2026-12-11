@@ -2,7 +2,7 @@
 # Q02 + Q06 - Qualification des modeles sous garde-fou, avec non-regression.
 #
 #   bash scripts/qualification/q02-models.sh                    # qwen3:0.6b + bge-m3
-#   MODELS=qwen3:4b ALLOW_4B=1 bash scripts/qualification/q02-models.sh
+#   MODELS=qwen3:4b bash scripts/qualification/q02-models.sh   # si le budget hote passe
 #
 # Etapes : 1) preverifications (Ollama du projet IA en marche, reserve 3 Gio)
 # 2) reference du garde-fou 3) reference des applications (IA au repos)

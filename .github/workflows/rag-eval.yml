@@ -1,6 +1,6 @@
 name: rag-eval
-# Évaluation RAG mesurée : BGE-M3 et qwen3:1.7b réels (Ollama 0.40.21, CPU,
-# limite mémoire 2 Gio comme sur le VPS), pgvector réel, code réel de la passerelle.
+# Évaluation RAG mesurée : BGE-M3 et qwen3:4b-q4_K_M réels (Ollama 0.40.21, CPU,
+# limite mémoire 4 Gio), pgvector réel, code réel de la passerelle.
 # Corpus synthétique annoté. Runner GitHub, jamais le VPS ni des données client.
 on:
   workflow_dispatch:
@@ -35,7 +35,7 @@ jobs:
     env:
       TEST_OWNER_DATABASE_URL: postgresql+psycopg://dsig_owner:ci-only-owner-pw@localhost:5432/dsig_gateway
       RAG_EVAL_OLLAMA_URL: http://127.0.0.1:11434
-      RAG_EVAL_CHAT_MODEL: qwen3:1.7b
+      RAG_EVAL_CHAT_MODEL: qwen3:4b-q4_K_M
       RAG_EVAL_OUT: ${{ github.workspace }}/state/rag-eval.json
     steps:
       - uses: actions/checkout@v7.0.1
@@ -46,11 +46,11 @@ jobs:
         run: nproc; free -m
       - name: Ollama 0.40.21 (2 Gio, un seul modèle chargé, une requête à la fois)
         run: |
-          docker run -d --name eval-ollama --memory 2g --memory-swap 2g -p 127.0.0.1:11434:11434 \
+          docker run -d --name eval-ollama --memory 4g --memory-swap 4g -p 127.0.0.1:11434:11434 \
             -e OLLAMA_MAX_LOADED_MODELS=1 -e OLLAMA_NUM_PARALLEL=1 ollama/ollama:0.40.21
           for _ in $(seq 1 60); do curl -sf http://127.0.0.1:11434/api/version && break; sleep 1; done
           docker exec eval-ollama ollama pull bge-m3
-          docker exec eval-ollama ollama pull qwen3:1.7b
+          docker exec eval-ollama ollama pull qwen3:4b-q4_K_M
           docker exec eval-ollama ollama list
       - name: échantillonnage mémoire du conteneur Ollama
         run: |
@@ -76,7 +76,7 @@ jobs:
                                capture_output=True, text=True).stdout.strip()
           p = pathlib.Path("state/rag-eval.json")
           data = json.loads(p.read_text("utf-8")) if p.exists() else {}
-          data["ollama_memory"] = {"limit_mib": 2048, "peak_mib": round(peak), "oom_killed": oom}
+          data["ollama_memory"] = {"limit_mib": 4096, "peak_mib": round(peak), "oom_killed": oom}
           p.write_text(json.dumps(data, ensure_ascii=False, indent=1), "utf-8")
           print(json.dumps(data["ollama_memory"]))
           assert oom == "false", "Ollama tué par OOM"

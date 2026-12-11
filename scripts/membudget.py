@@ -38,8 +38,8 @@ OVERHEAD_PER_CONTAINER_MIB = 64
 
 # Services IA par profil et limite par défaut si la configuration n'en donne pas.
 PROFILES: dict[str, dict[str, str]] = {
-    "ultra-lite": {"ollama": "3g", "gateway": "512m"},
-    "enterprise": {"ollama": "3g", "gateway": "512m", "postgres": "768m", "valkey": "256m",
+    "ultra-lite": {"ollama": "4g", "gateway": "512m"},
+    "enterprise": {"ollama": "4g", "gateway": "512m", "postgres": "768m", "valkey": "256m",
                    "worker": "1g"},
 }
 

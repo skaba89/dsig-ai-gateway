@@ -25,10 +25,10 @@ def v01(tmp_path, fake_ollama):
     p = tmp_path / "keys.json"
     p.write_text(json.dumps(V01_KEYS))
     app = create_app_with_fake_ollama(
-        Settings(keys_file=p, min_interval_s=0, max_wait_s=1, model="qwen3:1.7b", allowed_models=("qwen3:1.7b",)),
+        Settings(keys_file=p, min_interval_s=0, max_wait_s=1, model="qwen3:4b-q4_K_M", allowed_models=("qwen3:4b-q4_K_M",)),
         fake_ollama,
     )
-    fake_ollama.models = {"qwen3:1.7b"}
+    fake_ollama.models = {"qwen3:4b-q4_K_M"}
     with TestClient(app) as c:
         yield c
 
@@ -44,7 +44,7 @@ def test_every_v01_key_still_works_unchanged(v01, name):
     assert r.status_code == 200, r.text
     body = r.json()
     # Champs lus par les clients V0.1 : présents, même sens.
-    assert body["model"] == "qwen3:1.7b" and body["text"] == "4"
+    assert body["model"] == "qwen3:4b-q4_K_M" and body["text"] == "4"
 
 
 def test_v01_limits_are_preserved(v01):
