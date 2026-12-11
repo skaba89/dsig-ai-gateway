@@ -176,17 +176,21 @@ def rag(answer):
 
 def test_tender_answers_without_citations_are_not_usable(monkeypatch):
     monkeypatch.setenv("DSIG_AI_GUINEA_TENDER_IA", "1")
-    cited = {"answer": "Le 15 janvier.", "insufficient_information": False, "citations": [
+    cited = {"answer": "Le 15 janvier.", "insufficient_information": False, "grounded": True, "citations": [
         {"document_id": "d", "chunk_id": "c", "score": 0.8, "excerpt": "date limite : 15 janvier"}]}
     f, _ = feature("guinea-tender-ia", rag(cited))
     assert GuineaTenderAI(f).ask("AO-2026/014", "Date limite ?").ok
     for bad in ({**cited, "citations": []}, {**cited, "insufficient_information": True}):
         f, _ = feature("guinea-tender-ia", rag(bad))
         assert GuineaTenderAI(f).ask("AO-2026/014", "Date limite ?").reason == "insufficient_information"
-    # V24 : citée mais non fondée (nombre absent des sources) : jamais présentée comme vérifiée.
-    f, _ = feature("guinea-tender-ia", rag({**cited, "grounded": False,
-                                            "grounding_issues": ["unsupported_number:16"]}))
-    assert GuineaTenderAI(f).ask("AO-2026/014", "Date limite ?").reason == "unverified_answer"
+    # Un contenu sans preuve positive de grounding ne doit jamais être exploitable.
+    for unverified in (
+        {**cited, "grounded": False, "grounding_issues": ["unsupported_number:16"]},
+        {**cited, "grounded": None},
+        {key: value for key, value in cited.items() if key != "grounded"},
+    ):
+        f, _ = feature("guinea-tender-ia", rag(unverified))
+        assert GuineaTenderAI(f).ask("AO-2026/014", "Date limite ?").reason == "unverified_answer"
 
 
 def test_tender_collection_names_match_gateway_pattern():
