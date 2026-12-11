@@ -26,8 +26,9 @@ jobs:
           sampler=""
           cleanup() {
             if [[ -n "$sampler" ]]; then kill "$sampler" 2>/dev/null || true; wait "$sampler" 2>/dev/null || true; fi
-            docker inspect --format '{{json .State}}' d03-qwen > d03-container-state.json
-            docker stop d03-qwen >/dev/null || true
+            docker logs d03-qwen > d03-ollama.log 2>&1 || true
+            docker inspect --format '{{json .State}}' d03-qwen > d03-container-state.json || true
+            docker stop d03-qwen >/dev/null 2>&1 || true
           }
           trap cleanup EXIT
           for i in $(seq 1 30); do

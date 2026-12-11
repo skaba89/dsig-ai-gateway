@@ -42,20 +42,43 @@ def main() -> None:
                         body = json.load(response)
                     answer = body["message"]["content"]
                 except (urllib.error.URLError, TimeoutError, ValueError, KeyError) as exc:
-                    detail = exc.read(2048).decode("utf-8", errors="replace") if isinstance(exc, urllib.error.HTTPError) else str(exc)
-                    results.append({"case": case, "run": run + 1, "ok": False, "error": detail,
-                                    "seconds": round(time.monotonic() - start, 3)})
+                    if isinstance(exc, urllib.error.HTTPError):
+                        detail = exc.read(2048).decode("utf-8", errors="replace")
+                    else:
+                        detail = str(exc)
+                    results.append({
+                        "case": case, "run": run + 1, "ok": False, "error": detail,
+                        "seconds": round(time.monotonic() - start, 3),
+                    })
+                    progress = {"completed": reports, "profile": name, "results": results}
+                    Path("d03-progress.json").write_text(
+                        json.dumps(progress, ensure_ascii=False), encoding="utf-8",
+                    )
                     print(name, case, run + 1, "ERROR", detail, flush=True)
                     continue
-                print(name, case, run + 1, "PASS" if judge(answer, expected, forbidden) else "FAIL", flush=True)
-                results.append({
+                ok = judge(answer, expected, forbidden)
+                thinking = body["message"].get("thinking") or ""
+                status = "PASS" if ok else "FAIL"
+                print(
+                    name, case, run + 1, status,
+                    f"eval={body.get('eval_count')} reason={body.get('done_reason')}",
+                    flush=True,
+                )
+                row = {
                     "case": case, "run": run + 1, "text": answer,
-                    "ok": judge(answer, expected, forbidden),
+                    "ok": ok,
                     "seconds": round(time.monotonic() - start, 3),
                     "completion_tokens": body.get("eval_count"),
                     "done_reason": body.get("done_reason"),
-                })
-                Path("d03-progress.json").write_text(json.dumps({"completed": reports, "profile": name, "results": results}, ensure_ascii=False), encoding="utf-8")
+                }
+                if think:
+                    row["thinking_chars"] = len(thinking)
+                    row["thinking_excerpt"] = thinking[:300]
+                results.append(row)
+                progress = {"completed": reports, "profile": name, "results": results}
+                Path("d03-progress.json").write_text(
+                    json.dumps(progress, ensure_ascii=False), encoding="utf-8",
+                )
         passed = sum(row["ok"] for row in results)
         reports.append({
             "profile": name, "think": think, "num_predict": budget,
