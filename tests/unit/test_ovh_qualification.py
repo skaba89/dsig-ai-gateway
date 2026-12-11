@@ -151,6 +151,15 @@ needs_bash = pytest.mark.skipif(os.name == "nt" or shutil.which("bash") is None,
                                 reason="script bash exécuté sous Linux (CI)")
 
 
+def test_runner_rehearsal_installs_and_requires_primary_model():
+    workflow = (ROOT / ".github/workflows/ovh-rehearsal.yml").read_text(encoding="utf-8")
+    assert "AI_MODEL=qwen3:1.7b" in workflow
+    assert "AI_ALLOWED_MODELS=qwen3:1.7b" in workflow
+    assert 'QUALIFY_MODELS: "qwen3:1.7b"' in workflow
+    assert 'expected = "qwen3:1.7b"' in workflow
+    assert 'inf["functional"][expected]["verdict"] == "PASS"' in workflow
+
+
 @pytest.fixture
 def watchdog_env(tmp_path):
     bindir = tmp_path / "bin"
