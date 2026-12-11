@@ -306,7 +306,7 @@ def test_scanned_pdf_rejected_when_ocr_extracts_no_text(monkeypatch):
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("digit", ["0", "7"])
+@pytest.mark.parametrize("digit", list("0123456789"))
 def test_crop_tesseract_reads_the_digit_from_pixels(digit):
     from PIL import Image, ImageDraw
 
