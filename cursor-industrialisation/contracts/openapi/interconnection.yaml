@@ -1,0 +1,34 @@
+openapi: 3.0.3
+info:
+  title: DSIG SaaS interconnection
+  version: 1.0.0
+  description: Contrats d'événements. Aucune intégration de production n'est activée.
+paths:
+  /v1/events:
+    post:
+      operationId: publishEvent
+      responses:
+        "202":
+          description: Événement accepté si le schéma, le tenant et la clé d'idempotence sont valides.
+components:
+  schemas:
+    BusinessEvent:
+      type: object
+      required: [event_id, type, version, tenant_id, producer, idempotency_key, occurred_at, payload]
+      properties:
+        event_id:
+          type: string
+        type:
+          type: string
+        version:
+          type: string
+        tenant_id:
+          type: string
+        producer:
+          type: string
+        idempotency_key:
+          type: string
+        occurred_at:
+          type: string
+        payload:
+          type: object

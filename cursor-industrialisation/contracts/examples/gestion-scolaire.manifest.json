@@ -1,0 +1,48 @@
+{
+  "product_id": "gestion-scolaire-pro",
+  "version": "2026.12.0-candidate",
+  "data_classification": "personal_minors",
+  "domains": ["school.dsig.example"],
+  "services": [
+    {
+      "name": "api",
+      "image": "example.invalid/dsig/gestion-scolaire-api:2026.12.0-candidate",
+      "digest": "sha256:abababababababababababababababababababababababababababababababab",
+      "ports": [{"container": 8000, "host": 18080, "protocol": "tcp"}],
+      "depends_on": ["gestion-scolaire-pro/postgres", "gestion-scolaire-pro/redis"],
+      "environment": ["DATABASE_URL", "REDIS_URL"],
+      "volumes": ["school-uploads"],
+      "healthcheck": {"test": ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live')"], "interval": "10s"},
+      "resources": {"cpus": 0.5, "memory_mib": 512},
+      "user": "10001:10001"
+    },
+    {
+      "name": "postgres",
+      "image": "example.invalid/dsig/postgres-postgis:17",
+      "digest": "sha256:cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "ports": [],
+      "depends_on": [],
+      "environment": ["POSTGRES_DB"],
+      "volumes": ["school-postgres"],
+      "healthcheck": {"test": ["CMD", "pg_isready", "-U", "postgres"], "interval": "10s"},
+      "resources": {"cpus": 1, "memory_mib": 1024},
+      "user": "999:999"
+    },
+    {
+      "name": "redis",
+      "image": "example.invalid/dsig/redis:7",
+      "digest": "sha256:efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef",
+      "ports": [],
+      "depends_on": [],
+      "environment": [],
+      "volumes": ["school-redis"],
+      "healthcheck": {"test": ["CMD", "redis-cli", "ping"], "interval": "10s"},
+      "resources": {"cpus": 0.25, "memory_mib": 256},
+      "user": "999:999"
+    }
+  ],
+  "backup": {"required": true, "method": "logical_dump_and_object_storage", "restore_tested": false},
+  "rollback": {"strategy": "previous_digest", "database": "restore_from_backup"},
+  "migrations": {"required": true, "reversible": false},
+  "storage_budget_mib": 2048
+}

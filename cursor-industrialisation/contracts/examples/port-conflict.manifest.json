@@ -1,0 +1,50 @@
+[
+  {
+    "product_id": "alpha",
+    "version": "0.1.0",
+    "data_classification": "internal",
+    "domains": ["alpha.dsig.example"],
+    "services": [
+      {
+        "name": "api",
+        "image": "example.invalid/dsig/alpha-api:0.1.0",
+        "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "ports": [{"container": 8000, "host": 19080, "protocol": "tcp"}],
+        "depends_on": [],
+        "environment": [],
+        "volumes": ["alpha-data"],
+        "healthcheck": {"test": ["CMD", "true"], "interval": "10s"},
+        "resources": {"cpus": 0.2, "memory_mib": 128},
+        "user": "10001:10001"
+      }
+    ],
+    "backup": {"required": true, "method": "snapshot", "restore_tested": true},
+    "rollback": {"strategy": "previous_digest", "database": "restore_from_backup"},
+    "migrations": {"required": false, "reversible": true},
+    "storage_budget_mib": 100
+  },
+  {
+    "product_id": "beta",
+    "version": "0.1.0",
+    "data_classification": "internal",
+    "domains": ["beta.dsig.example"],
+    "services": [
+      {
+        "name": "api",
+        "image": "example.invalid/dsig/beta-api:0.1.0",
+        "digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+        "ports": [{"container": 8000, "host": 19080, "protocol": "tcp"}],
+        "depends_on": [],
+        "environment": [],
+        "volumes": ["alpha-data"],
+        "healthcheck": {"test": ["CMD", "true"], "interval": "10s"},
+        "resources": {"cpus": 0.2, "memory_mib": 128},
+        "user": "10001:10001"
+      }
+    ],
+    "backup": {"required": true, "method": "snapshot", "restore_tested": true},
+    "rollback": {"strategy": "previous_release", "database": "restore_from_backup"},
+    "migrations": {"required": false, "reversible": true},
+    "storage_budget_mib": 100
+  }
+]

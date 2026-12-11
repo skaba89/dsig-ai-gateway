@@ -1,0 +1,20 @@
+.dsig-table { width: 100%; border-collapse: collapse; }
+.dsig-filter, .dsig-search { display: flex; gap: 0.5rem; }
+.dsig-status, .dsig-alert, .dsig-error, .dsig-validation { padding: 0.75rem 1rem; }
+.dsig-history, .dsig-report, .dsig-metric { display: block; }
+.dsig-nav { display: flex; }
+@media (max-width: 640px) {
+  .dsig-nav, .dsig-filter { flex-direction: column; }
+}
+:root {
+  color-scheme: light;
+  --dsig-bg: #FFFFFF;
+  --dsig-text: #111827;
+  --dsig-primary: #4C1D95;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --dsig-bg: #121212;
+  --dsig-text: #F5F5F7;
+  --dsig-primary: #E9D5FF;
+}

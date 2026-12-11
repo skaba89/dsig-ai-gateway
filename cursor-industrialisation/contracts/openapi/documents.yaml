@@ -1,0 +1,51 @@
+openapi: 3.0.3
+info:
+  title: DSIG document contract
+  version: 1.0.0
+  description: Contrat compatible S3 et MinIO. Aucun bucket réel n'est contacté par cette campagne.
+paths:
+  /documents/{tenant_id}/{key}:
+    put:
+      operationId: putDocument
+      parameters:
+        - name: tenant_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Nouvelle version enregistrée.
+    get:
+      operationId: getDocument
+      parameters:
+        - name: tenant_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Octets de la version demandée.
+components:
+  schemas:
+    StoredObject:
+      type: object
+      required: [key, version, sha256]
+      properties:
+        key:
+          type: string
+        version:
+          type: integer
+        sha256:
+          type: string
