@@ -70,9 +70,18 @@ def test_grounding_issues_detects_unsourced_answers():
 def test_grounding_numbers_require_exact_values_and_normalize_grouping():
     hits = [Hit("d1", "c1", 1, "Montant TTC : 9 500 GNF.", 0.8)]
     assert grounding_issues("Le montant est 500 GNF [1].", hits) == ["unsupported_number:500"]
-    assert grounding_issues("Le montant est 9.500 GNF [1].", hits) == []
-    assert grounding_issues("Le montant est 9,500 GNF [1].", hits) == []
+    assert grounding_issues("Le montant est 9.500 GNF [1].", hits) == ["unsupported_number:9.500"]
+    assert grounding_issues("Le montant est 9,500 GNF [1].", hits) == ["unsupported_number:9,500"]
     assert grounding_issues("Le montant est 9'500 GNF [1].", hits) == []
+    assert grounding_issues("Le montant est 9.500.000 GNF [1].", hits) == ["unsupported_number:9.500.000"]
+
+
+def test_grounding_rejects_malformed_and_ambiguous_values_even_when_source_matches():
+    malformed = [Hit("d1", "c1", 1, "Montant : 1,2,3 EUR.", 0.8)]
+    assert grounding_issues("Montant : 1,2,3 EUR [1].", malformed) == ["unsupported_number:1,2,3"]
+
+    ambiguous = [Hit("d2", "c2", 1, "Montant : 1.234 EUR.", 0.8)]
+    assert grounding_issues("Montant : 1.234 EUR [1].", ambiguous) == ["unsupported_number:1.234"]
 
 
 def test_grounding_numbers_preserve_decimal_scale_and_currency_units():
@@ -87,7 +96,8 @@ def test_grounding_numbers_preserve_decimal_scale_and_currency_units():
 def test_grounding_numbers_preserve_negative_signs():
     hits = [Hit("d1", "c1", 1, "Avoir : -9 500 GNF.", 0.8)]
     assert grounding_issues("Avoir de 9 500 GNF [1].", hits) == ["unsupported_number:9 500"]
-    assert grounding_issues("Avoir de -9.500 GNF [1].", hits) == []
+    assert grounding_issues("Avoir de -9'500 GNF [1].", hits) == []
+    assert grounding_issues("Avoir de -9.500 GNF [1].", hits) == ["unsupported_number:-9.500"]
 
 
 def test_lexical_query_keeps_only_words():

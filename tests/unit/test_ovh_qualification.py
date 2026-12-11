@@ -41,9 +41,9 @@ def test_units():
 
 def test_ultra_lite_default_limits_are_no_go_on_current_vps():
     r = membudget.compute(meminfo(11.4, 5.6), ultra_lite())
-    # 3072 + 512 (limites) + 2 × 64 (surcoût) + max(3072, 10 % de 11673) = 6784 Mio
-    assert (r["ai_budget_mib"], r["overhead_mib"], r["reserve_mib"]) == (3584, 128, 3072)
-    assert r["required_mib"] == 6784 and r["verdict"] == "NO-GO"
+    # 4096 + 512 (limites) + 2 × 64 (surcoût) + max(3072, 10 % de 11673) = 7808 Mio
+    assert (r["ai_budget_mib"], r["overhead_mib"], r["reserve_mib"]) == (4608, 128, 3072)
+    assert r["required_mib"] == 7808 and r["verdict"] == "NO-GO"
 
 
 def test_ultra_lite_with_ollama_2g_needs_5760_available():
@@ -65,11 +65,11 @@ def test_compose_limits_override_defaults():
 
 
 def test_running_ai_services_are_given_back_before_comparison():
-    # Les services IA tournent déjà et consomment 1,5 Gio : un redémarrage n'est
-    # pas refusé à cause de leur propre consommation.
+    # Les services IA tournent déjà et consomment leur limite (4 Gio) : un
+    # redémarrage n'est pas refusé à cause de leur propre consommation.
     tight = meminfo(11.4, 5.0)
     assert membudget.compute(tight, ultra_lite())["verdict"] == "NO-GO"
-    assert membudget.compute(tight, ultra_lite(), running_mib=2048)["verdict"] == "GO"
+    assert membudget.compute(tight, ultra_lite(), running_mib=4096)["verdict"] == "GO"
 
 
 def test_thresholds_can_be_raised_never_lowered(monkeypatch):
@@ -86,7 +86,9 @@ def test_thresholds_can_be_raised_never_lowered(monkeypatch):
 
 def test_cli_exit_codes(tmp_path):
     p = tmp_path / "meminfo"
-    p.write_text(f"MemTotal: {int(11.4 * GIB)} kB\nMemAvailable: {int(7.0 * GIB)} kB\n")
+    # 8 Gio disponibles couvrent l'Ultra-Lite qwen3:4b-q4_K_M (7 808 Mio) et restent
+    # sous le besoin Enterprise.
+    p.write_text(f"MemTotal: {int(11.4 * GIB)} kB\nMemAvailable: {int(8.0 * GIB)} kB\n")
     assert membudget.main(["--meminfo", str(p)]) == 0
     assert membudget.main(["--meminfo", str(p), "--profile", "enterprise"]) == 1
     p.write_text("rien\n")
@@ -153,10 +155,10 @@ needs_bash = pytest.mark.skipif(os.name == "nt" or shutil.which("bash") is None,
 
 def test_runner_rehearsal_installs_and_requires_primary_model():
     workflow = (ROOT / ".github/workflows/ovh-rehearsal.yml").read_text(encoding="utf-8")
-    assert "AI_MODEL=qwen3:1.7b" in workflow
-    assert "AI_ALLOWED_MODELS=qwen3:1.7b" in workflow
-    assert 'QUALIFY_MODELS: "qwen3:1.7b"' in workflow
-    assert 'expected = "qwen3:1.7b"' in workflow
+    assert "AI_MODEL=qwen3:4b-q4_K_M" in workflow
+    assert "AI_ALLOWED_MODELS=qwen3:4b-q4_K_M" in workflow
+    assert 'QUALIFY_MODELS: "qwen3:4b-q4_K_M"' in workflow
+    assert 'expected = "qwen3:4b-q4_K_M"' in workflow
     assert 'inf["functional"][expected]["verdict"] == "PASS"' in workflow
 
 

@@ -24,20 +24,25 @@ L'ancien plancher (1 Gio, soit 1 167 Mio avec 10 %) est abandonné.
 
 | Profil | Services | Limites | Surcoût | Réserve | **Requis** | VPS (5,6 à 5,9 Gio dispo. au repos) |
 |---|---|---|---|---|---|---|
-| Ultra-Lite, défaut | ollama 3 Gio, gateway 512 Mio | 3 584 Mio | 128 Mio | 3 072 Mio | **6 784 Mio** | **NO-GO calculé** |
-| Ultra-Lite, `OLLAMA_MEM_LIMIT=2g` | ollama 2 Gio, gateway 512 Mio | 2 560 Mio | 128 Mio | 3 072 Mio | **5 760 Mio** | limite : GO à 5,9 Gio (marge 281 Mio), NO-GO à 5,6 Gio |
-| Enterprise | + postgres 768 Mio, valkey 256 Mio, worker 1 Gio | 5 632 Mio | 320 Mio | 3 072 Mio | **9 024 Mio** | NO-GO calculé |
+| Ultra-Lite, défaut | ollama 4 Gio, gateway 512 Mio | 4 608 Mio | 128 Mio | 3 072 Mio | **7 808 Mio** | **NO-GO** sur le VPS actuel (5,6 à 5,9 Gio) |
+| Ultra-Lite, `OLLAMA_MEM_LIMIT=2g` | ollama 2 Gio, gateway 512 Mio | 2 560 Mio | 128 Mio | 3 072 Mio | **5 760 Mio** | historique 1.7B seulement ; **incompatible avec qwen3:4b-q4_K_M** |
+| Enterprise | + postgres 768 Mio, valkey 256 Mio, worker 1 Gio | 6 656 Mio | 320 Mio | 3 072 Mio | **10 048 Mio** | NO-GO calculé |
 
-Sur le VPS, utiliser `OLLAMA_MEM_LIMIT=2g` dans `.env` (le pic d'Ollama
-mesuré sur runner avec qwen3:1.7b est de 1 847 Mio). Le verdict dépend de la
-mémoire réellement disponible le jour de l'installation : c'est
-`scripts/20-memory-budget.sh` sur le VPS qui tranche, pas ce tableau.
+Le modèle principal est `qwen3:4b-q4_K_M` (Apache-2.0, quantification Q4, environ
+3,4 Gio résidents). Il exige `OLLAMA_MEM_LIMIT=4g` et au moins **7 808 Mio**
+disponibles avant installation. Le VPS OVH actuel (5,9 Gio disponibles au
+repos) reste **NO-GO** pour ce modèle : aucun déploiement n'est autorisé
+tant que l'hôte ne couvre pas ce budget. `scripts/20-memory-budget.sh` tranche
+sur la machine, pas ce tableau.
 
-Le profil standard utilise `qwen3:1.7b` comme modèle principal et n'autorise
-que celui-ci. `qwen3:0.6b` est exclu des appels chat/RAG par défaut et n'est
-jamais sélectionné automatiquement. Après qualification, l'exploitant peut
-l'ajouter explicitement à `AI_ALLOWED_MODELS` et le demander par son nom ; une
-demande explicite non autorisée reste refusée. Le script de modèles ne le
+Les mesures 2026-12-09 de `qwen3:1.7b` sous 2 Gio (14/16, capitale en échec)
+restent l'historique. Ce modèle n'est plus le défaut ni dans la liste blanche.
+
+Le profil standard n'autorise que `qwen3:4b-q4_K_M`. `qwen3:0.6b` est exclu des
+appels chat/RAG par défaut et n'est jamais sélectionné automatiquement.
+Après qualification, l'exploitant peut l'ajouter explicitement à
+`AI_ALLOWED_MODELS` et le demander par son nom ; une demande explicite non
+autorisée reste refusée. Le script de modèles ne le
 télécharge qu'avec l'opt-in `QUALIFY_0_6B_FALLBACK=1` et si la mémoire libre
 atteint au moins la réserve hôte (3 Gio minimum) plus les 1 200 Mio estimés.
 Ce seuil ne constitue pas une qualification métier ou une validation sur le
