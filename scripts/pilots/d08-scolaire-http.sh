@@ -17,6 +17,18 @@ reserve() {
   awk -v need="$need_kib" '/^MemAvailable:/ {print "Host MemAvailable (KiB):", $2; exit ($2 < need)}' /proc/meminfo
 }
 
+# Exit 125 is a daemon/registry failure (Docker Hub timeouts), not the program inside the container.
+docker_run() {
+  local attempt rc
+  for attempt in 1 2 3; do
+    docker run "$@" && return 0
+    rc=$?
+    [[ "$rc" -eq 125 ]] || return "$rc"
+    sleep $((attempt * 8))
+  done
+  return 125
+}
+
 reserve 4096
 umask 077
 state=$(mktemp -d)
@@ -69,10 +81,10 @@ path.chmod(0o644)
 PY
 
 docker network create "$job" >/dev/null
-docker run -d --rm --name "$pg" --network "$job" --memory 512m \
+docker_run -d --rm --name "$pg" --network "$job" --memory 512m \
   -p 127.0.0.1::5432 --tmpfs /var/lib/postgresql/data -e POSTGRES_PASSWORD \
   -e POSTGRES_DB=schoolflow_e2e pgvector/pgvector:1.0.0-pg17 >/dev/null
-docker run -d --rm --name "$redis" --network "$job" --memory 128m \
+docker_run -d --rm --name "$redis" --network "$job" --memory 128m \
   -p 127.0.0.1::6379 valkey/valkey:8.1.12-alpine valkey-server --save '' --appendonly no >/dev/null
 for _ in {1..30}; do
   docker exec "$pg" pg_isready -h 127.0.0.1 -U postgres -d schoolflow_e2e && break
@@ -81,7 +93,7 @@ done
 docker exec "$pg" pg_isready -h 127.0.0.1 -U postgres -d schoolflow_e2e >/dev/null
 docker exec "$pg" createdb -U postgres gateway
 export MIGRATION_DATABASE_URL="postgresql+psycopg://postgres:$POSTGRES_PASSWORD@$pg/gateway"
-docker run --rm --network "$job" --memory 256m -e MIGRATION_DATABASE_URL \
+docker_run --rm --network "$job" --memory 256m -e MIGRATION_DATABASE_URL \
   "$D08_GATEWAY_DIGEST" alembic upgrade head
 docker exec -i "$pg" psql -U postgres -d gateway -v ON_ERROR_STOP=1 \
   -v app_password="$gateway_password" <<'SQL'
@@ -145,7 +157,7 @@ ALTER ROLE e2e_app PASSWORD :'app_password';
 SQL
 
 reserve 4096
-docker run -d --rm --name "$ollama" --network "$job" --memory 4g --memory-swap 4g \
+docker_run -d --rm --name "$ollama" --network "$job" --memory 4g --memory-swap 4g \
   -e OLLAMA_NO_CLOUD=1 -e OLLAMA_MAX_LOADED_MODELS=1 -e OLLAMA_NUM_PARALLEL=1 \
   -e OLLAMA_CONTEXT_LENGTH=2048 ollama/ollama:0.40.21 >/dev/null
 for _ in {1..30}; do
@@ -157,7 +169,7 @@ docker exec "$ollama" ollama pull qwen3:4b-q4_K_M
 docker exec "$ollama" ollama list
 
 export DATABASE_URL="postgresql+psycopg://dsig_app:$gateway_password@$pg/gateway"
-docker run -d --rm --name "$gateway" --network "$job" --memory 512m -p 127.0.0.1::8000 \
+docker_run -d --rm --name "$gateway" --network "$job" --memory 512m -p 127.0.0.1::8000 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
   --mount "type=bind,src=$state/keys.json,dst=/run/dsig/keys.json,readonly" \
   -e DATABASE_URL -e "OLLAMA_URL=http://$ollama:11434" -e HOST_RESERVE_MIB=3072 \
