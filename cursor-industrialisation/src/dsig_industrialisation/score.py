@@ -18,6 +18,58 @@ from .supply_chain import SupplyChainError, plan_image_build
 Check = Callable[[], tuple[bool, str]]
 
 
+def _sha256(value: object) -> bool:
+    return isinstance(value, str) and len(value) == 71 and value.startswith("sha256:")
+
+
+def measured_image(base: Path) -> tuple[bool, str]:
+    """Vrai si une construction locale a laissé un identifiant et n'a rien publié."""
+    path = base / "evidence" / "image-build.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False, "preuve de build absente"
+    size = data.get("size_bytes")
+    ok = (
+        data.get("engine") == "docker"
+        and data.get("published") is False
+        and data.get("pushed") is False
+        and _sha256(data.get("image_id"))
+        and _sha256(data.get("base_digest"))
+        and isinstance(size, int)
+        and size > 0
+        and isinstance(data.get("built_at"), str)
+    )
+    detail = data.get("image_id") if ok else "preuve de build incomplète"
+    return ok, str(detail)
+
+
+def measured_trivy(base: Path) -> tuple[bool, str]:
+    """Vrai si un rapport Trivy cite la même image et des comptes de sévérité."""
+    path = base / "evidence" / "trivy-summary.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False, "rapport Trivy absent"
+    counts = data.get("counts")
+    required = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
+    ok = (
+        data.get("scanner") == "trivy"
+        and isinstance(data.get("version"), str)
+        and data.get("schema_version") == 2
+        and data.get("artifact_type") == "container_image"
+        and data.get("published") is False
+        and _sha256(data.get("image_id"))
+        and isinstance(counts, dict)
+        and all(isinstance(counts.get(name), int) for name in required)
+    )
+    if not ok:
+        return False, "rapport Trivy incomplet"
+    high = counts["HIGH"]
+    critical = counts["CRITICAL"]
+    return True, f"HIGH={high} CRITICAL={critical}"
+
+
 def _release() -> dict[str, Any]:
     return {
         "application": "example",
@@ -103,7 +155,8 @@ def evaluate(root: Path, test_summary: dict[str, int | bool] | None = None) -> d
     except SupplyChainError:
         publish_blocked = True
     add("docker", "publish_blocked", 3, publish_blocked, "publication refusée")
-    add("docker", "image_built_and_scanned", 3, False, "Docker absent : image non construite ni scannée")
+    image_ok, image_detail = measured_image(base)
+    add("docker", "image_built_and_scanned", 3, image_ok, image_detail)
 
     workflow = base / "ci-cd" / "reusable-python.yml"
     try:
@@ -132,7 +185,20 @@ def evaluate(root: Path, test_summary: dict[str, int | bool] | None = None) -> d
         "SECURITY_STANDARD.md",
     ))
     add("security", "security_templates", 5, security_files, "templates")
-    add("security", "trivy_executed", 4, False, "Aucun scan d'image exécuté : Docker absent")
+    trivy_ok, trivy_detail = measured_trivy(base)
+    build_id = ""
+    image_path = base / "evidence" / "image-build.json"
+    try:
+        build_id = json.loads(image_path.read_text(encoding="utf-8")).get("image_id", "")
+    except (OSError, json.JSONDecodeError):
+        build_id = ""
+    scan_path = base / "evidence" / "trivy-summary.json"
+    try:
+        scan_id = json.loads(scan_path.read_text(encoding="utf-8")).get("image_id", "")
+    except (OSError, json.JSONDecodeError):
+        scan_id = ""
+    same_image = bool(build_id) and build_id == scan_id
+    add("security", "trivy_executed", 4, trivy_ok and same_image, trivy_detail)
 
     services_ok = all((base / name).is_file() for name in (
         "contracts/openapi/identity.yaml",

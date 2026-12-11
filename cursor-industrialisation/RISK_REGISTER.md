@@ -2,8 +2,8 @@
 
 | Id | Risque | État |
 |---|---|---|
-| R1 | Les images de base des Dockerfiles ne sont pas épinglées par digest. | Ouvert. Aucune image n'a été construite. |
-| R2 | Docker est absent ici : pas de build, pas de Trivy, pas de taille mesurée. | Ouvert. Le score ne compte pas ces contrôles. |
+| R1 | La base API est épinglée. Le Dockerfile frontend ne l'est pas, car cette image n'a pas été construite. | Partiellement fermé pour l'API. |
+| R2 | Trivy 0.77.0 a vu 56 vulnérabilités hautes dans Debian 13.8, 0 critique. L'image locale n'est pas publiée et ne tourne pas en production. | Ouvert. Aucun correctif de base n'est appliqué ici. |
 | R3 | Les workflows réutilisables ne sont pas branchés et n'ont pas tourné sur GitHub. | Ouvert. |
 | R4 | La capacité du VPS n'est pas connue de ce paquet. Un manifeste sans mesure Codex reste `unverified`. | Accepté jusqu'à l'intégration. |
 | R5 | Certaines images tierces ne peuvent pas tourner non-root sans adaptation. Le template le déclare, il ne le prouve pas. | Ouvert. |
