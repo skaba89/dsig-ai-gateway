@@ -144,8 +144,8 @@ docker exec -i "$pg" psql -U postgres -d schoolflow_e2e -v ON_ERROR_STOP=1 \
 ALTER ROLE e2e_app PASSWORD :'app_password';
 SQL
 
-reserve 2800
-docker run -d --rm --name "$ollama" --network "$job" --memory 2g --memory-swap 2g \
+reserve 4096
+docker run -d --rm --name "$ollama" --network "$job" --memory 4g --memory-swap 4g \
   -e OLLAMA_NO_CLOUD=1 -e OLLAMA_MAX_LOADED_MODELS=1 -e OLLAMA_NUM_PARALLEL=1 \
   -e OLLAMA_CONTEXT_LENGTH=2048 ollama/ollama:0.40.21 >/dev/null
 for _ in {1..30}; do
@@ -153,7 +153,7 @@ for _ in {1..30}; do
   sleep 1
 done
 docker exec "$ollama" ollama pull bge-m3
-docker exec "$ollama" ollama pull qwen3:1.7b
+docker exec "$ollama" ollama pull qwen3:4b-q4_K_M
 docker exec "$ollama" ollama list
 
 export DATABASE_URL="postgresql+psycopg://dsig_app:$gateway_password@$pg/gateway"

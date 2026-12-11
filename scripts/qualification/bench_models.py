@@ -8,10 +8,11 @@ Mesure, pour chaque modele autorise :
   saturation de la file. Embeddings (bge-m3) : latence, debit, dimension,
   coherence semantique.
 
-Politique VPS actuel :
-  * qwen3:8b    : REFUSE (desactive sur ce VPS) ;
-  * qwen3:4b    : uniquement avec --allow-4b ET si la preverification des
-                  ressources passe (reserve de 3 Gio conservee) ;
+Politique :
+  * qwen3:8b    : REFUSE ;
+  * qwen3:4b    : modele principal, accepte seulement si la preverification
+                  des ressources passe (reserve de 3 Gio conservee, limite
+                  conteneur suffisante) ;
   * le banc s'interrompt, decharge le modele et consigne l'incident si la RAM
     disponible de l'hote passe sous la reserve.
 
@@ -36,7 +37,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import qlib  # noqa: E402
 
 REFUSED = {"qwen3:8b": "desactive sur le VPS actuel (politique Q02)"}
-NEEDS_ALLOW = {"qwen3:4b": "--allow-4b"}
 EMBED_MODELS = {"bge-m3", "bge-m3:latest"}
 OPTIONS = {"temperature": 0, "seed": 42}
 
@@ -379,8 +379,6 @@ def preflight(
     """Renvoie un motif de refus, ou None si le modele peut etre teste."""
     if model in REFUSED:
         return REFUSED[model]
-    if model in NEEDS_ALLOW and not args.allow_4b:
-        return f"necessite {NEEDS_ALLOW[model]} (validation prealable des ressources)"
     if model not in tags:
         return "modele absent de /api/tags"
     need = tags[model]["size"] * 1.2 + 0.5 * qlib.GIB  # poids + contexte 2048 + runtime
