@@ -110,3 +110,19 @@ def test_cpu_spike_is_debounced_but_memory_is_not() -> None:
     assert g.debounce_cpu(g.evaluate(metrics(), T), streak, 3)[1] == 0
     both = g.evaluate(metrics(cpu_busy_pct=99.0, mem_available_mib=3000), T)
     assert g.level(g.debounce_cpu(both, 0, 3)[0]) == 2
+
+
+def test_list_containers_survives_vanished_container(monkeypatch: pytest.MonkeyPatch) -> None:
+    import json
+
+    row = {"Id": "a1", "Name": "/kora-api-1", "Config": {"Labels": None}, "State": {"Status": "running"},
+           "HostConfig": {}}
+
+    def fake(*args: str, check: bool = True, **_: object) -> str:
+        if args[0] == "ps":
+            return "a1\nb2\n"
+        assert check is False  # inspect sort en erreur si b2 a disparu
+        return json.dumps([row])
+
+    monkeypatch.setattr(qlib, "docker", fake)
+    assert [c.name for c in qlib.list_containers()] == ["kora-api-1"]

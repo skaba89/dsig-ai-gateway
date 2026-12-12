@@ -167,7 +167,11 @@ def list_containers(all_: bool = True) -> list[Container]:
     ids = docker("ps", "-q", *(["-a"] if all_ else [])).split()
     if not ids:
         return []
-    raw = json.loads(docker("inspect", *ids))
+    # Un conteneur ephemere d'un autre projet peut disparaitre entre ps et inspect :
+    # docker renvoie alors une erreur, mais decrit bien tous les conteneurs restants.
+    raw = json.loads(docker("inspect", "--type", "container", *ids, check=False) or "[]")
+    if not raw:
+        raise RuntimeError("docker inspect : aucun conteneur lisible")
     out = []
     for c in raw:
         labels = c["Config"].get("Labels") or {}
