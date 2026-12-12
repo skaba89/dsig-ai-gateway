@@ -85,3 +85,28 @@ def test_protect_never_stops_foreign_containers(monkeypatch: pytest.MonkeyPatch)
 def test_cpu_crit_can_be_disabled_for_permanent_timer(monkeypatch: pytest.MonkeyPatch) -> None:
     t = g.Thresholds(cpu_crit_pct=101.0)
     assert g.level(g.evaluate(metrics(cpu_busy_pct=100.0), t)) == 1
+
+
+def test_ignored_containers_are_explicit_only() -> None:
+    rec = {"name": "gsp-rec-api-1", "state": "running", "health": "healthy", "restarts": 0, "is_ai": False}
+    before, after = metrics(), metrics()
+    before.containers.append(rec)
+    after.containers.append({**rec, "state": "exited"})
+    base = asdict(before)
+    assert g.level(g.evaluate(after, g.Thresholds(ignore_containers=""), base)) == 2
+    ign = g.Thresholds(ignore_containers=r"^gsp-(q|rec)-")
+    assert g.level(g.evaluate(after, ign, base)) == 0
+    after.containers[0] = {**after.containers[0], "state": "exited"}  # kora reste surveille
+    assert g.level(g.evaluate(after, ign, base)) == 2
+
+
+def test_cpu_spike_is_debounced_but_memory_is_not() -> None:
+    hot = g.evaluate(metrics(cpu_busy_pct=99.0), T)
+    streak, levels = 0, []
+    for _ in range(3):
+        fs, streak = g.debounce_cpu(hot, streak, 3)
+        levels.append(g.level(fs))
+    assert levels == [1, 1, 2]
+    assert g.debounce_cpu(g.evaluate(metrics(), T), streak, 3)[1] == 0
+    both = g.evaluate(metrics(cpu_busy_pct=99.0, mem_available_mib=3000), T)
+    assert g.level(g.debounce_cpu(both, 0, 3)[0]) == 2

@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import time
 from dataclasses import asdict, dataclass, field
@@ -41,6 +42,9 @@ class Thresholds:
     # CPU CRIT desactivable (QUAL_CPU_CRIT_PCT=101) pour le timer permanent : un pic
     # d'une seconde ne doit pas arreter l'IA ; utile en revanche pendant un banc.
     cpu_crit_pct: float = float(os.environ.get("QUAL_CPU_CRIT_PCT", 98.0))
+    # Expression reguliere (noms de conteneurs) : recettes jetables d'autres sessions,
+    # recreees pendant un banc. Vide par defaut ; la valeur est consignee dans la preuve.
+    ignore_containers: str = os.environ.get("QUAL_IGNORE_CONTAINERS", "")
     disk_min_free_gib: float = 5.0
     disk_max_used_pct: float = 92.0
 
@@ -124,6 +128,8 @@ def evaluate(m: Metrics, t: Thresholds, baseline: dict[str, Any] | None = None) 
             b = before.get(c.get("name", ""))
             if not b or c.get("is_ai"):
                 continue
+            if t.ignore_containers and re.search(t.ignore_containers, c["name"]):
+                continue
             if b["state"] == "running" and c["state"] != "running":
                 f.append(Finding("CRIT", "conteneur", f"{c['name']} : {b['state']} -> {c['state']}"))
             elif b["health"] == "healthy" and c["health"] == "unhealthy":
@@ -135,6 +141,24 @@ def evaluate(m: Metrics, t: Thresholds, baseline: dict[str, Any] | None = None) 
     if not f:
         f.append(Finding("OK", "global", "dans les seuils"))
     return f
+
+
+def debounce_cpu(findings: list[Finding], streak: int, needed: int) -> tuple[list[Finding], int]:
+    """Surveillance continue : le CPU n'est CRIT qu'apres `needed` releves consecutifs.
+
+    Seul le CPU est temporise ; memoire, pression, disque, OOM et conteneurs restent
+    a effet immediat. Un pic isole est consigne en WARN.
+    """
+    hot = any(x.level == "CRIT" and x.check == "cpu" for x in findings)
+    streak = streak + 1 if hot else 0
+    if hot and streak < needed:
+        findings = [
+            Finding("WARN", "cpu", f"{x.detail} ({streak}/{needed})")
+            if x.level == "CRIT" and x.check == "cpu"
+            else x
+            for x in findings
+        ]
+    return findings, streak
 
 
 def level(findings: list[Finding]) -> int:
@@ -203,6 +227,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out")
     ap.add_argument("--interval", type=float, default=2.0)
     ap.add_argument("--until-file", help="watch s'arrete quand ce fichier existe")
+    ap.add_argument("--cpu-samples", type=int, default=5, help="releves CPU CRIT consecutifs (watch)")
     ap.add_argument("--max-seconds", type=float, default=0)
     ap.add_argument("--log", help="journal JSONL des mesures (watch)")
     ap.add_argument("--ollama-url", default=os.environ.get("OLLAMA_URL"))
@@ -232,11 +257,12 @@ def main(argv: list[str] | None = None) -> int:
         base = asdict(m0)
     t0 = time.monotonic()
     worst = 0
+    cpu_streak = 0
     log = open(a.log, "a") if a.log else None  # noqa: SIM115
     try:
         while True:
             m = collect(cpu_interval=min(1.0, a.interval))
-            fs = evaluate(m, t, base)
+            fs, cpu_streak = debounce_cpu(evaluate(m, t, base), cpu_streak, a.cpu_samples)
             lv = level(fs)
             worst = max(worst, lv)
             if log:

@@ -37,6 +37,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import qlib  # noqa: E402
 
 REFUSED = {"qwen3:8b": "desactive sur le VPS actuel (politique Q02)"}
+# Pics reels du conteneur Ollama mesures sur le VPS (docs/QUALIFICATION.md, 2026-12-09,
+# contexte 2048) : ils remplacent l'estimation quand ils existent.
+MEASURED_PEAK_MIB = {"qwen3:1.7b": 1912}
 EMBED_MODELS = {"bge-m3", "bge-m3:latest"}
 OPTIONS = {"temperature": 0, "seed": 42}
 
@@ -382,6 +385,8 @@ def preflight(
     if model not in tags:
         return "modele absent de /api/tags"
     need = tags[model]["size"] * 1.2 + 0.5 * qlib.GIB  # poids + contexte 2048 + runtime
+    if model in MEASURED_PEAK_MIB:
+        need = MEASURED_PEAK_MIB[model] * qlib.MIB
     avail = qlib.meminfo()["MemAvailable"]
     if avail - need < args.reserve_mib * qlib.MIB:
         return (
@@ -786,7 +791,9 @@ def main(argv: list[str] | None = None) -> int:
         sampler.stop_evt.set()
         p = qlib.write_evidence(a.out, "model-benchmark", evidence)
         print(p)
-    return 2 if evidence["incident"] else 0
+    if evidence["incident"]:
+        return 2
+    return 1 if evidence["skipped"] or any("error" in x for x in evidence["results"]) else 0
 
 
 if __name__ == "__main__":
