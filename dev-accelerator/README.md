@@ -7,7 +7,7 @@ Extension facultative du dépôt Gateway. Pour une évaluation locale, réunir l
 | skills | catalogue, adapters, ASSISTANTS, test_skills | aucune |
 | engine | engine, ENGINE, test_engine | gh en lecture Actions pour ci seulement |
 | ops | scripts shell et PowerShell, setup_dev, test_setup, INSTALL | skills avant installation |
-| control | README, MEMORY, JOURNAL, memory, test_memory, owners, lanes, test_lanes, guard, test_guard, benchmark, results | engine pour les mesures, tous les lots pour la qualification |
+| control | README, MEMORY, JOURNAL, memory, test_memory, owners, lanes, test_lanes, guard, test_guard, delivery, test_delivery, benchmark, results | engine pour les mesures, tous les lots pour la qualification |
 
 La [matrice exhaustive](owners.json) complète docs/OWNERSHIP.md. Toute extension de périmètre demande une revue préalable. Les lots sont développables indépendamment, donc needs est vide. Ajouter dans needs les lots dont les commits doivent être ancêtres de la base avant revue, dans un ordre topologique.
 
@@ -53,6 +53,16 @@ bloquant : clé ou jeton, fichier de secrets, action GitHub sans version exacte,
 marqueur de conflit, fichier de plus de 1 Mo, conflit réel avec une branche citée. Les points à justifier (test ignoré
 ou supprimé, échec toléré, règle désactivée, image latest, branche en retard) sont à expliquer dans la PR. Il indique
 aussi les propriétaires concernés selon docs/OWNERSHIP.md. Il complète gitleaks, les tests et la revue, sans les remplacer.
+
+## Tableau de bord de livraison
+
+```sh
+python3 dev-accelerator/delivery.py --since 2026-12-01
+```
+
+Délai médian de fusion et taux de CI verte au premier passage, lus sur GitHub ; tokens lus dans les journaux locaux de
+Claude Code et Codex pour ce dossier. Coûts, quotas des fournisseurs et usage de Cursor restent à null : aucune source
+locale ne les donne.
 
 ## Mémoire
 

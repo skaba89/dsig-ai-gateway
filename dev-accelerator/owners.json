@@ -41,6 +41,8 @@
       "dev-accelerator/test_lanes.py",
       "dev-accelerator/guard.py",
       "dev-accelerator/test_guard.py",
+      "dev-accelerator/delivery.py",
+      "dev-accelerator/test_delivery.py",
       "dev-accelerator/benchmark.py",
       "dev-accelerator/results.json",
       "dev-accelerator/MEMORY.md",
