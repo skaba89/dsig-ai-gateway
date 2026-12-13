@@ -42,19 +42,37 @@ class InstallTest(unittest.TestCase):
         self.invoke("rollback")
         self.assertEqual(skill.read_text(), "V1")
 
-    def test_third_party(self):
+    def test_existing_instructions_are_kept(self):
         path = self.root / "CLAUDE.md"
         path.write_text("original")
+        self.assertEqual(self.invoke("install"), len(ADAPTERS) + 1)
+        self.assertEqual(self.invoke("update"), 0)
+        self.assertEqual(path.read_text(), "original")
+        self.invoke("uninstall")
+        self.assertEqual(path.read_text(), "original")
+        self.assertFalse((self.root / "AGENTS.md").exists())
+
+    def test_third_party(self):
+        skill = self.root / ".claude/skills/dsig-test/SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text("tiers")
         with self.assertRaises(ValueError):
             self.invoke("install")
         self.assertFalse((self.root / ".agents").exists())
-        self.assertEqual(path.read_text(), "original")
-        path.unlink()
+        self.assertEqual(skill.read_text(), "tiers")
+        skill.unlink()
         self.invoke("install")
+        path = self.root / "CLAUDE.md"
         path.write_text("edited")
-        with self.assertRaises(ValueError):
-            self.invoke("uninstall")
+        for action in ("update", "uninstall"):
+            with self.assertRaises(ValueError):
+                self.invoke(action)
         self.assertEqual(path.read_text(), "edited")
+
+    def test_other_repository_gets_skills_only(self):
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(apply(self.root, self.state, "install", False, self.root, adapters=False), 2)
+        self.assertFalse((self.root / "AGENTS.md").exists())
 
     def test_invalid_slug(self):
         self.catalog.write_text('{"dsig-../unsafe":"V1"}')

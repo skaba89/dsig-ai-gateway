@@ -1,6 +1,6 @@
 # Recherche et diagnostic locaux
 
-Depuis la racine d’un clone approuvé, avec Python 3.10+, Git et ripgrep, lancer les commandes suivantes. Le shell illustré est Bash. Sous Windows, employer Python en mode UTF-8 et garder le journal JSONL hors du dépôt.
+Depuis la racine d’un clone approuvé, avec Python 3.10+ et Git, lancer les commandes suivantes. Le shell illustré est Bash. Sous Windows, employer Python en mode UTF-8 et garder le journal JSONL hors du dépôt.
 
 ```sh
 python3 dev-accelerator/engine.py context OllamaClient --budget 4000 2>> "$HOME/dsig.jsonl"
@@ -10,11 +10,11 @@ python3 dev-accelerator/engine.py ci "$RUN_ID"
 python3 dev-accelerator/engine.py test tests/unit/test_router.py
 ```
 
-Le budget porte sur les octets UTF-8 des lignes complètes, références comprises. Recherche littérale, première occurrence de chaque texte après retrait des espaces périphériques. Aucun index persistant. Seuls README.md et certains fichiers texte suivis de 256 Kio maximum sous app, tests, scripts, docs, sdk et cockpit sont admissibles. Les liens, noms sensibles, caches et sorties générées usuelles sont filtrés. Les heuristiques ne détectent pas tous les secrets. Relire toute sortie avant réutilisation et conserver localement. Un résultat vide vaut 1, une erreur technique vaut 2.
+Le budget porte sur les octets UTF-8 des lignes complètes, références comprises. Recherche littérale, première occurrence de chaque texte après retrait des espaces périphériques. Aucun index persistant. ripgrep est utilisé s'il est installé, sinon git grep. Tout fichier texte suivi de 256 Kio maximum est admissible, quelle que soit l'organisation du dépôt. Les liens, dossiers de secrets, dépendances et sorties générées usuelles sont filtrés. Le champ omitted sur stderr compte les lignes écartées (doublon, sensible, budget) : une omission n'est jamais silencieuse. Les heuristiques ne détectent pas tous les secrets. Relire toute sortie avant réutilisation et conserver localement. Un résultat vide vaut 1, une erreur technique vaut 2.
 
 Le tableau agrège par opération le temps écoulé en ms, les sorties de code zéro, les processus externes lancés directement et les octets produits par le moteur. Le journal compact sur stderr exclut requêtes et contenu. Isoler les diagnostics éventuels de pytest avant agrégation. Les tokens, coûts et la qualité fonctionnelle restent inconnus. Le temps porte sur le traitement après analyse des arguments.
 
-Le mode ci nécessite gh authentifié en lecture Actions pour DSIG. Il lit les étapes échouées en mémoire et retourne un échec même après diagnostic. Les catégories sont des pistes à confronter à la première trace complète dans Actions. Le mode logs lit stdin et retourne 1 sur signal. Aucun résumé ne valide une CI. Choisir dans targets un fichier de test revu puis lancer test dans un environnement isolé avec les dépendances du projet. pytest conserve sa sortie et son statut. Rejouer ensuite les contrôles complets obligatoires.
+Le mode ci nécessite gh authentifié en lecture Actions au dépôt courant ou à celui de --repo. Il lit les étapes échouées en mémoire et retourne un échec même après diagnostic. Il passe par l'API des jobs, car gh run view --log-failed peut rendre un texte vide sans erreur. Il rend pour chaque job la cause (reseau, securite, lint, test, seuil, autre), l'action utile et un extrait expurgé de 2 000 caractères. La cause est une piste à confronter à l'extrait. Le mode logs lit stdin et retourne 1 sur signal. Aucun résumé ne valide une CI. Choisir dans targets un fichier de test revu puis lancer test dans un environnement isolé avec les dépendances du projet. pytest conserve sa sortie et son statut. Rejouer ensuite les contrôles complets obligatoires.
 
 ## Choix techniques
 

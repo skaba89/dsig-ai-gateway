@@ -1,8 +1,7 @@
 # DSIG AI Gateway
 
-Lire docs/OWNERSHIP.md et les instructions du dossier cible. Vérifier branche,
-worktree et réservations avant écriture. Si un autre agent possède le fichier,
-suspendre la modification. Sélectionner la skill dsig-* pertinente.
-Pour dev-accelerator/, tester avec python -B -m unittest discover -s dev-accelerator.
-Préserver les contrôles CI. Citer SHA, diff, tests et limites sans données sensibles.
-Aucun déploiement, transfert externe, changement de quotas ou fusion automatique.
+- Ne lire que les fichiers utiles à la tâche.
+- Campagne à plusieurs agents ou fichier partagé : chercher son chemin dans docs/OWNERSHIP.md avant de l'écrire, et s'arrêter s'il appartient à un autre lot.
+- Échec CI : skill dsig-ci avant de lire le journal.
+- Ne jamais affaiblir un test ou un contrôle CI, ni exposer un secret.
+- Sans accord explicite : aucun déploiement, transfert externe, changement de quotas ni fusion.
