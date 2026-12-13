@@ -1,0 +1,80 @@
+{
+ "kind": "business-qualification",
+ "generated_at": "2026-12-12T23:08:28Z",
+ "tool_version": "4885712",
+ "host": {
+  "cpus": 6,
+  "avx2": true,
+  "avx512f": false,
+  "mem_total_gib": 11.4,
+  "swap_total_gib": 4.0
+ },
+ "llm": "qwen3:1.7b",
+ "embed": "bge-m3:latest",
+ "limit": 0,
+ "results": {
+  "invoices": {
+   "error": "OllamaError: HTTP 500: {\"error\":\"an error was encountered while running the model: unexpected EOF\"}"
+  },
+  "tenders": {
+   "error": "RemoteDisconnected: Remote end closed connection without response"
+  },
+  "rag": {
+   "error": "URLError: <urlopen error [Errno 111] Connection refused>"
+  },
+  "expenses": {
+   "error": "URLError: <urlopen error [Errno 111] Connection refused>"
+  },
+  "forecast": {
+   "engine": "naif saisonnier seul (dsig_ml non installe)",
+   "series": [
+    {
+     "id": "serie-0",
+     "naive_mae": 11.818,
+     "naive_mape": 0.075
+    },
+    {
+     "id": "serie-1",
+     "naive_mae": 16.828,
+     "naive_mape": 0.0365
+    },
+    {
+     "id": "serie-2",
+     "naive_mae": 2.207,
+     "naive_mape": 0.0334
+    }
+   ]
+  },
+  "anomalies": {
+   "engine": "z-score robuste (dsig_ml non installe)",
+   "series": [
+    {
+     "id": "camion-0",
+     "expected": 6,
+     "robust_z": {
+      "precision": 1.0,
+      "recall": 0.8333,
+      "f1": 0.9091
+     }
+    },
+    {
+     "id": "camion-1",
+     "expected": 6,
+     "robust_z": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+     }
+    }
+   ]
+  },
+  "french": {
+   "error": "URLError: <urlopen error [Errno 111] Connection refused>"
+  },
+  "ocr": {
+   "skipped": "OCR via passerelle Enterprise : --gateway-url et --gateway-key-env requis"
+  }
+ },
+ "incident": null,
+ "datasets": "synthetiques (make_datasets.py, graine fixe)"
+}

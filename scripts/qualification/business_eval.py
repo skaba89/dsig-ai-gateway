@@ -363,7 +363,9 @@ def main(argv: list[str] | None = None) -> int:
         },
     )
     print(p)
-    return 2 if incident else 0
+    if incident:
+        return 2
+    return 1 if any("error" in r for r in results.values()) else 0
 
 
 if __name__ == "__main__":

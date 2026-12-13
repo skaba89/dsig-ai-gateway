@@ -99,3 +99,32 @@ def test_probe_refuses_unexpected_schemes() -> None:
         nr.probe("file:///etc/passwd", 1, 0)
     with pytest.raises(ValueError):
         nr.probe("http://10.0.0.1/", 1, 0)
+
+
+def test_later_clean_run_does_not_hide_an_earlier_stop(tmp_path: Path) -> None:
+    for name, day, lvl in (("run-1", 8, 2), ("run-2", 9, 0)):
+        run = tmp_path / name
+        run.mkdir()
+        doc = _bench() | {"generated_at": f"2026-12-0{day}T21:00:00Z"}
+        if name == "run-2":  # ce banc ne teste que bge-m3
+            doc["results"] = doc["results"][1:]
+        _write(run, "bench.json", doc)
+        (run / "guard-watch.jsonl").write_text(
+            json.dumps({"level": lvl, "mem_available_mib": 3700, "findings": [
+                {"level": "CRIT", "check": "oom", "detail": "oom_kill 6 -> 7"}] if lvl else []}) + "\n")
+    _, data = report.render(report.load_evidence([tmp_path]))
+    st = {c["critere"]: c for c in data["criteria"]}
+    assert st["Qwen3 0.6B : exactitude"]["statut"] == "PASS"  # mesure de run-1 conservee
+    assert st["Reserve 3 Gio preservee (garde-fou)"]["statut"] == "PASS"
+    assert st["Stabilite : aucun arret par le garde-fou"]["statut"] == "FAIL"
+    assert "oom_kill 6 -> 7" in st["Stabilite : aucun arret par le garde-fou"]["detail"]
+
+
+def test_nonreg_verdict_without_ai_is_ignored(tmp_path: Path) -> None:
+    run = tmp_path / "run"
+    run.mkdir()
+    _write(run, "verdict.json", {"kind": "nonregression-verdict", "generated_at": "2026-12-08T21:10:00Z",
+                                 "pass": True, "apps": {}})
+    _, data = report.render(report.load_evidence([tmp_path]))
+    st = {c["critere"]: c["statut"] for c in data["criteria"]}
+    assert st["Non-regression applications DSIG"] == "NON MESURE"

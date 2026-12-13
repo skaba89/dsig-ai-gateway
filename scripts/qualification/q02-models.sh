@@ -2,6 +2,7 @@
 # Q02 + Q06 - Qualification des modeles sous garde-fou, avec non-regression.
 #
 #   bash scripts/qualification/q02-models.sh                    # qwen3:0.6b + bge-m3
+#   CONCURRENCY=1,2 BURST=0 bash scripts/qualification/q02-models.sh  # sans rafale
 #   MODELS=qwen3:4b bash scripts/qualification/q02-models.sh   # si le budget hote passe
 #
 # Etapes : 1) preverifications (Ollama du projet IA en marche, reserve 3 Gio)
@@ -51,6 +52,8 @@ trap 'touch "$out/.done"; wait $guard_pid 2>/dev/null || true' EXIT
 qlog "4/5 banc $MODELS (runs=$RUNS)"
 bench_args=(--models "$MODELS" --runs "$RUNS" --reserve-mib "$RESERVE_MIB" --out "$out/bench.json")
 [[ "${ALLOW_4B:-0}" == 1 ]] && bench_args+=(--allow-4b)
+[[ -n "${CONCURRENCY:-}" ]] && bench_args+=(--concurrency "$CONCURRENCY")
+[[ -n "${BURST:-}" ]] && bench_args+=(--burst "$BURST")
 [[ -n "${OLLAMA_URL:-}" ]] && bench_args+=(--ollama-url "$OLLAMA_URL")
 "$PY" "$QDIR/bench_models.py" "${bench_args[@]}" | tee "$out/bench.out" &
 bench_pid=$!

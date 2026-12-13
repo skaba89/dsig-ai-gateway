@@ -1,0 +1,69 @@
+{
+  "_comment": "Modele public. Copier en state/qualification-apps.json (ignore par git) et y mettre les URL reelles. Sondes GET legeres uniquement.",
+  "kora-finance": {
+    "compose_projects": [
+      "kora"
+    ],
+    "urls": [
+      "https://kora-finance.example/"
+    ]
+  },
+  "kora-demo": {
+    "compose_projects": [
+      "kora-demo"
+    ],
+    "urls": [
+      "http://127.0.0.1:8500/"
+    ]
+  },
+  "gestion-scolaire-pro": {
+    "compose_projects": [
+      "gestion-scolaire-pro"
+    ],
+    "urls": [
+      "https://gestion-scolaire-pro.example/"
+    ]
+  },
+  "minefleet-360": {
+    "compose_projects": [
+      "minefleet"
+    ],
+    "urls": [
+      "https://minefleet-360.example/",
+      "http://127.0.0.1:8200/api/v1/health"
+    ]
+  },
+  "coderoute-guinee": {
+    "compose_projects": [
+      "coderoute-prod"
+    ],
+    "urls": [
+      "https://coderoute-guinee.example/"
+    ]
+  },
+  "geovision": {
+    "compose_projects": [
+      "geovision"
+    ],
+    "urls": [
+      "https://geovision.example/",
+      "http://127.0.0.1:8400/"
+    ]
+  },
+  "dsig-consulting": {
+    "compose_projects": [
+      "dsig-public",
+      "dsig-rec",
+      "dsig-prod-candidate"
+    ],
+    "urls": [
+      "https://dsig-consulting.example/"
+    ]
+  },
+  "proxy-caddy": {
+    "compose_projects": [
+      "vps-proxy"
+    ],
+    "urls": []
+  }
+}
