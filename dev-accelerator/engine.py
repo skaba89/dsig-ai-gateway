@@ -147,7 +147,74 @@ def dashboard(records):
     return {"totals": groups, "tokens": None, "cost": None, "quality": None}
 
 
+def events(folder):
+    """Lignes JSON des transcripts locaux. Une ligne tronquée (session en cours) est ignorée."""
+    for path in sorted(folder.rglob("*.jsonl")):
+        with path.open(encoding="utf-8", errors="replace") as stream:
+            for line in stream:
+                try:
+                    event = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(event, dict):
+                    yield path, event
+
+
+def usage(home, root=None, since=""):
+    """Tokens réellement déclarés par Claude Code et Codex. Aucun contenu de conversation n'est rendu."""
+    def inside(cwd):
+        return root is None or (cwd and Path(cwd).is_relative_to(root))
+
+    rows = {}
+    for _, event in events(home / ".claude/projects"):
+        message = event.get("message")
+        if event.get("type") != "assistant" or not isinstance(message, dict) or not message.get("usage"):
+            continue
+        if not inside(event.get("cwd")) or event.get("timestamp", "") < since:
+            continue
+        used = message["usage"]
+        # Une réponse occupe plusieurs lignes portant le même id : seule la dernière compte.
+        rows["claude", message.get("id")] = (message.get("model") or "inconnu", {
+            "input": used.get("input_tokens") or 0,
+            "cache_write": used.get("cache_creation_input_tokens") or 0,
+            "cache_read": used.get("cache_read_input_tokens") or 0, "output": used.get("output_tokens") or 0})
+    keep, previous = {}, {}
+    for path, event in events(home / ".codex/sessions"):
+        data = event.get("payload") or {}
+        if event.get("type") in ("session_meta", "turn_context") and data.get("cwd"):
+            keep[path] = inside(data["cwd"])
+        info = data.get("info") if data.get("type") == "token_count" else None
+        if not info or not info.get("total_token_usage"):
+            continue
+        # Compteur cumulé, parfois répété : on additionne les écarts.
+        total = info["total_token_usage"]
+        before = previous.get(path, {})
+        if total.get("total_tokens", 0) < before.get("total_tokens", 0):
+            before = {}
+        previous[path] = total
+        if not keep.get(path) or event.get("timestamp", "") < since:
+            continue
+        delta = {k: (total.get(k) or 0) - (before.get(k) or 0) for k in (
+            "input_tokens", "cached_input_tokens", "cache_write_input_tokens", "output_tokens")}
+        if any(delta.values()):
+            cached = delta["cached_input_tokens"] + delta["cache_write_input_tokens"]
+            rows["codex", path, event.get("timestamp"), total.get("total_tokens")] = ("codex", {
+                "input": delta["input_tokens"] - cached, "cache_write": delta["cache_write_input_tokens"],
+                "cache_read": delta["cached_input_tokens"], "output": delta["output_tokens"]})
+    totals = {}
+    for (client, *_), (model, counts) in rows.items():
+        totals.setdefault(client, {}).setdefault(model, Counter()).update(calls=1, **counts)
+    return {"scope": str(root) if root else "tous les projets", "since": since or None, "tokens": totals,
+            "cost": None, "cursor": None}
+
+
 def execute(args):
+    if args.task == "usage":
+        root = None if args.all else Path(run("git", "rev-parse", "--show-toplevel").strip())
+        if args.since and not re.fullmatch(r"\d{4}-\d\d-\d\d", args.since):
+            raise ValueError("expected YYYY-MM-DD")
+        data = usage(Path.home(), root, args.since)
+        return int(not data["tokens"]), json.dumps(data, ensure_ascii=False, indent=1) + "\n"
     if args.task == "context":
         args.omitted = Counter()
         data = context(args.value, args.budget, args.omitted)
@@ -179,7 +246,7 @@ def execute(args):
 def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="task", required=True)
-    for task in ("context", "logs", "ci", "test", "dashboard"):
+    for task in ("context", "logs", "ci", "test", "dashboard", "usage"):
         sub = commands.add_parser(task)
         if task in ("context", "ci", "test"):
             sub.add_argument("value")
@@ -187,6 +254,9 @@ def main():
             sub.add_argument("--budget", type=int, default=4000)
         if task == "ci":
             sub.add_argument("--repo", help="owner/name, dépôt courant par défaut")
+        if task == "usage":
+            sub.add_argument("--since", default="", help="AAAA-MM-JJ, en UTC")
+            sub.add_argument("--all", action="store_true", help="tous les projets, pas seulement ce dépôt")
     args = parser.parse_args()
     for stream in (sys.stdin, sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")

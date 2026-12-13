@@ -31,9 +31,13 @@ Depuis le worktree control, avec les branches locales de la campagne et leur bas
 ```sh
 python3 dev-accelerator/lanes.py start engine
 python3 dev-accelerator/lanes.py review engine
+python3 dev-accelerator/lanes.py conflicts branche-a branche-b branche-c
 ```
 
-Start crée le dossier frère engine ou affiche l'état du travail interrompu. Il ne réinitialise rien. Review exige la bonne branche, une base à jour, les dépendances, un état propre et un diff non vide limité aux fichiers attribués. Utiliser --base pour choisir une autre référence locale vérifiée. Après publication par API, comparer les arbres Git avant de contrôler une copie locale car les identifiants de commits peuvent différer.
+Conflicts simule la fusion de chaque paire de branches sans toucher aux fichiers (Git 2.38 ou plus). Il liste les
+fichiers en conflit et ceux modifiés des deux côtés, et rend 1 si un conflit existe. Lancer `git fetch` avant.
+
+Start crée le dossier frère engine ou affiche l'état du travail interrompu. Il ne réinitialise rien. Review exige la bonne branche, une base à jour, les dépendances, un état propre et un diff non vide limité aux fichiers attribués. La base est origin/main ; utiliser --base pour choisir une autre référence locale vérifiée. Après publication par API, comparer les arbres Git avant de contrôler une copie locale car les identifiants de commits peuvent différer.
 
 Les worktrees isolent les fichiers de travail et partagent les références Git. Chaque agent doit rester dans son répertoire. Cette vérification ne constitue pas un bac à sable de sécurité. Exiger une revue humaine des diffs, les tests du module, les contrôles du dépôt et la CI verte avant toute décision. Aucune fusion par cet outil.
 

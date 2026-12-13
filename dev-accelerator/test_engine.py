@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import tempfile
@@ -70,6 +71,39 @@ class TestEngine(unittest.TestCase):
         self.assertEqual(stats["totals"]["test"]["successes"], 0)
         self.assertEqual(stats["totals"]["test"]["ms"], 6)
         self.assertIsNone(stats["tokens"])
+
+    def test_usage(self):
+        def claude(ident, output, cwd, day="2026-12-13"):
+            return {"type": "assistant", "cwd": str(cwd), "timestamp": day + "T10:00:00Z", "message": {
+                "id": ident, "model": "m", "content": "texte privé",
+                "usage": {"input_tokens": 1, "cache_read_input_tokens": 10, "output_tokens": output}}}
+
+        def codex(total, cached, output):
+            return {"timestamp": "2026-12-13T10:00:00Z", "type": "event_msg", "payload": {
+                "type": "token_count", "info": {"total_token_usage": {
+                    "input_tokens": total - output, "cached_input_tokens": cached, "output_tokens": output,
+                    "total_tokens": total}}}}
+
+        with tempfile.TemporaryDirectory() as temp:
+            home = Path(temp)
+            repo, other = home / "depot", home / "depot-voisin"
+            logs = {".claude/projects/p/s.jsonl": [claude("a", 2, repo), claude("a", 5, repo / "app"),
+                                                   claude("b", 7, other), claude("c", 9, repo, "2026-12-01")],
+                    ".claude/projects/p/reprise.jsonl": [claude("a", 5, repo)],
+                    ".codex/sessions/2026/s.jsonl": [
+                        {"type": "session_meta", "payload": {"cwd": str(repo)}},
+                        codex(110, 40, 10), codex(110, 40, 10), codex(220, 80, 20)]}
+            for name, lines in logs.items():
+                path = home / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("\n".join(map(json.dumps, lines)) + '\n{"tronqu', encoding="utf8")
+            data = engine.usage(home, repo, "2026-12-13")
+            self.assertEqual(data["tokens"]["claude"]["m"],
+                             {"calls": 1, "input": 1, "cache_write": 0, "cache_read": 10, "output": 5})
+            self.assertEqual(data["tokens"]["codex"]["codex"],
+                             {"calls": 2, "input": 120, "cache_write": 0, "cache_read": 80, "output": 20})
+            self.assertNotIn("privé", str(data))
+            self.assertEqual(engine.usage(home)["tokens"]["claude"]["m"]["calls"], 3)
 
     def test_failure_propagates(self):
         with patch("engine.run", side_effect=RuntimeError), self.assertRaises(RuntimeError):
