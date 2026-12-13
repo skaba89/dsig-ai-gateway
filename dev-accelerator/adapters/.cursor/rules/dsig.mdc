@@ -1,0 +1,9 @@
+---
+description: Qualification du module DSIG AI Dev Accelerator
+globs: "dev-accelerator/**"
+alwaysApply: false
+---
+Respecter docs/OWNERSHIP.md. Limiter le diff au lot réservé.
+Ne transmettre aucun secret ni code à un service externe.
+Lancer python -B -m unittest discover -s dev-accelerator depuis la racine.
+Rapporter les contrôles échoués ou absents et laisser la fusion à DSIG.
