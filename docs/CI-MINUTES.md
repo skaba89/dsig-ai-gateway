@@ -1,6 +1,7 @@
 # Minutes GitHub Actions
 
-Le dépôt est privé depuis le 13 décembre 2026 : les minutes sont décomptées du quota du compte.
+Le dépôt est public : les minutes sont gratuites. Passé en privé quelques minutes le 13 décembre 2026, il a vu tous ses
+contrôles refusés pour facturation. Ces réglages limitent la durée des contrôles et préparent un éventuel retour en privé.
 Estimation sur les 1 000 derniers runs (9 au 13 décembre) : environ **5 800 minutes facturables en 4,5 jours**.
 Elle extrapole la moyenne des 10 derniers runs terminés de chaque workflow, minutes arrondies par tâche, Windows compté double.
 

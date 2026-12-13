@@ -1,4 +1,4 @@
-"""Dépôt privé : les bancs longs restent manuels, les contrôles exigés par la porte restent automatiques."""
+"""Les bancs longs restent manuels, les contrôles exigés par la porte restent automatiques."""
 from pathlib import Path
 
 import pytest
