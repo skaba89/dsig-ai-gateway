@@ -14,6 +14,9 @@ services:
       OLLAMA_MAX_LOADED_MODELS: '1'
       OLLAMA_CONTEXT_LENGTH: '2048'
       OLLAMA_MAX_QUEUE: '4'
+      # Cache des invites du moteur : sans plafond, chaque requete differente garde de la memoire
+      # jusqu'a depasser mem_limit. Mesure : qwen3:4b tue avant la 20e requete distincte.
+      LLAMA_ARG_CACHE_RAM: '256'
       OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-10m}
     volumes: [models:/root/.ollama]
     # Qwen3 4B principal (Q4, environ 3,4 Gio résidents). Le plafond de 4 Gio
