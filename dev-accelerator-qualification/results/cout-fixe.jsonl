@@ -1,0 +1,15 @@
+{"configuration":"actuelle","modele":"haiku","tokens_entree":42194}
+{"configuration":"sans connecteurs claude.ai","modele":"haiku","tokens_entree":25991}
+{"configuration":"sans aucun MCP","modele":"haiku","tokens_entree":25038}
+{"configuration":"sans aucun MCP + module","modele":"haiku","tokens_entree":25624}
+{"configuration":"sans MCP ni skills","modele":"haiku","tokens_entree":14226}
+{"configuration":"actuelle","modele":"sonnet","tokens_entree":41625}
+{"configuration":"sans connecteurs claude.ai","modele":"sonnet","tokens_entree":25422}
+{"configuration":"sans aucun MCP","modele":"sonnet","tokens_entree":24469}
+{"configuration":"sans aucun MCP + module","modele":"sonnet","tokens_entree":25055}
+{"configuration":"sans MCP ni skills","modele":"sonnet","tokens_entree":13657}
+{"configuration":"actuelle","modele":"opus","tokens_entree":41524}
+{"configuration":"sans connecteurs claude.ai","modele":"opus","tokens_entree":25321}
+{"configuration":"sans aucun MCP","modele":"opus","tokens_entree":24368}
+{"configuration":"sans aucun MCP + module","modele":"opus","tokens_entree":24954}
+{"configuration":"sans MCP ni skills","modele":"opus","tokens_entree":13556}

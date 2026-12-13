@@ -1,0 +1,1062 @@
+{
+ "conception": {
+  "majoritaire": {
+   "correct": 12,
+   "total": 40,
+   "recall": {
+    "reseau": "12/12",
+    "test": "0/7",
+    "lint": "0/4",
+    "securite": "0/5",
+    "seuil": "0/6",
+    "autre": "0/6"
+   },
+   "false_network": 28,
+   "median_seconds": 0.0,
+   "rows": [
+    {
+     "job": "150265981409",
+     "expected": "reseau",
+     "got": "reseau"
+    },
+    {
+     "job": "150265982179",
+     "expected": "reseau",
+     "got": "reseau"
+    },
+    {
+     "job": "150265980642",
+     "expected": "reseau",
+     "got": "reseau"
+    },
+    {
+     "job": "150265982121",
+     "expected": "reseau",
+     "got": "reseau"
+    },
+    {
+     "job": "150265929900",
+     "expected": "reseau",
+     "got": "reseau"
+    },
+    {
+     "job": "150265932009",
+     "expected": "reseau",
+     "got": "reseau"
+    },
+    {
+     "job": "150267686867",
+     "expected": "reseau",
+     "got": "reseau"
+    },
+    {
+     "job": "150267686962",
+     "expected": "reseau",
+     "got": "reseau"
+    },
+    {
+     "job": "150264357594",
+     "expected": "reseau",
+     "got": "reseau"
+    },
+    {
+     "job": "150264430119",
+     "expected": "reseau",
+     "got": "reseau"
+    },
+    {
+     "job": "150260083832",
+     "expected": "reseau",
+     "got": "reseau"
+    },
+    {
+     "job": "150260834309",
+     "expected": "reseau",
+     "got": "reseau"
+    },
+    {
+     "job": "150243888872",
+     "expected": "seuil",
+     "got": "reseau"
+    },
+    {
+     "job": "150184812413",
+     "expected": "seuil",
+     "got": "reseau"
+    },
+    {
+     "job": "150184813453",
+     "expected": "seuil",
+     "got": "reseau"
+    },
+    {
+     "job": "150184815919",
+     "expected": "lint",
+     "got": "reseau"
+    },
+    {
+     "job": "150181704696",
+     "expected": "autre",
+     "got": "reseau"
+    },
+    {
+     "job": "150149331642",
+     "expected": "securite",
+     "got": "reseau"
+    },
+    {
+     "job": "150149285028",
+     "expected": "securite",
+     "got": "reseau"
+    },
+    {
+     "job": "150145164827",
+     "expected": "seuil",
+     "got": "reseau"
+    },
+    {
+     "job": "150145163962",
+     "expected": "test",
+     "got": "reseau"
+    },
+    {
+     "job": "150138368168",
+     "expected": "seuil",
+     "got": "reseau"
+    },
+    {
+     "job": "150138368145",
+     "expected": "test",
+     "got": "reseau"
+    },
+    {
+     "job": "150132846276",
+     "expected": "autre",
+     "got": "reseau"
+    },
+    {
+     "job": "150132846283",
+     "expected": "autre",
+     "got": "reseau"
+    },
+    {
+     "job": "150118691007",
+     "expected": "autre",
+     "got": "reseau"
+    },
+    {
+     "job": "150018024207",
+     "expected": "securite",
+     "got": "reseau"
+    },
+    {
+     "job": "150010033107",
+     "expected": "securite",
+     "got": "reseau"
+    },
+    {
+     "job": "150010032362",
+     "expected": "securite",
+     "got": "reseau"
+    },
+    {
+     "job": "149820655324",
+     "expected": "test",
+     "got": "reseau"
+    },
+    {
+     "job": "149820655392",
+     "expected": "test",
+     "got": "reseau"
+    },
+    {
+     "job": "148591774823",
+     "expected": "test",
+     "got": "reseau"
+    },
+    {
+     "job": "148273254041",
+     "expected": "lint",
+     "got": "reseau"
+    },
+    {
+     "job": "148169711802",
+     "expected": "test",
+     "got": "reseau"
+    },
+    {
+     "job": "147934309658",
+     "expected": "autre",
+     "got": "reseau"
+    },
+    {
+     "job": "147782505157",
+     "expected": "autre",
+     "got": "reseau"
+    },
+    {
+     "job": "147778035190",
+     "expected": "lint",
+     "got": "reseau"
+    },
+    {
+     "job": "147770355902",
+     "expected": "lint",
+     "got": "reseau"
+    },
+    {
+     "job": "147770355908",
+     "expected": "test",
+     "got": "reseau"
+    },
+    {
+     "job": "147770356233",
+     "expected": "seuil",
+     "got": "reseau"
+    }
+   ]
+  },
+  "regles": {
+   "correct": 40,
+   "total": 40,
+   "recall": {
+    "reseau": "12/12",
+    "test": "7/7",
+    "lint": "4/4",
+    "securite": "5/5",
+    "seuil": "6/6",
+    "autre": "6/6"
+   },
+   "false_network": 0,
+   "median_seconds": 0.0,
+   "rows": [
+    {
+     "job": "150265981409",
+     "expected": "reseau",
+     "got": "reseau"
+    },
+    {
+     "job": "150265982179",
+     "expected": "reseau",
+     "got": "reseau"
+    },
+    {
+     "job": "150265980642",
+     "expected": "reseau",
+     "got": "reseau"
+    },
+    {
+     "job": "150265982121",
+     "expected": "reseau",
+     "got": "reseau"
+    },
+    {
+     "job": "150265929900",
+     "expected": "reseau",
+     "got": "reseau"
+    },
+    {
+     "job": "150265932009",
+     "expected": "reseau",
+     "got": "reseau"
+    },
+    {
+     "job": "150267686867",
+     "expected": "reseau",
+     "got": "reseau"
+    },
+    {
+     "job": "150267686962",
+     "expected": "reseau",
+     "got": "reseau"
+    },
+    {
+     "job": "150264357594",
+     "expected": "reseau",
+     "got": "reseau"
+    },
+    {
+     "job": "150264430119",
+     "expected": "reseau",
+     "got": "reseau"
+    },
+    {
+     "job": "150260083832",
+     "expected": "reseau",
+     "got": "reseau"
+    },
+    {
+     "job": "150260834309",
+     "expected": "reseau",
+     "got": "reseau"
+    },
+    {
+     "job": "150243888872",
+     "expected": "seuil",
+     "got": "seuil"
+    },
+    {
+     "job": "150184812413",
+     "expected": "seuil",
+     "got": "seuil"
+    },
+    {
+     "job": "150184813453",
+     "expected": "seuil",
+     "got": "seuil"
+    },
+    {
+     "job": "150184815919",
+     "expected": "lint",
+     "got": "lint"
+    },
+    {
+     "job": "150181704696",
+     "expected": "autre",
+     "got": "autre"
+    },
+    {
+     "job": "150149331642",
+     "expected": "securite",
+     "got": "securite"
+    },
+    {
+     "job": "150149285028",
+     "expected": "securite",
+     "got": "securite"
+    },
+    {
+     "job": "150145164827",
+     "expected": "seuil",
+     "got": "seuil"
+    },
+    {
+     "job": "150145163962",
+     "expected": "test",
+     "got": "test"
+    },
+    {
+     "job": "150138368168",
+     "expected": "seuil",
+     "got": "seuil"
+    },
+    {
+     "job": "150138368145",
+     "expected": "test",
+     "got": "test"
+    },
+    {
+     "job": "150132846276",
+     "expected": "autre",
+     "got": "autre"
+    },
+    {
+     "job": "150132846283",
+     "expected": "autre",
+     "got": "autre"
+    },
+    {
+     "job": "150118691007",
+     "expected": "autre",
+     "got": "autre"
+    },
+    {
+     "job": "150018024207",
+     "expected": "securite",
+     "got": "securite"
+    },
+    {
+     "job": "150010033107",
+     "expected": "securite",
+     "got": "securite"
+    },
+    {
+     "job": "150010032362",
+     "expected": "securite",
+     "got": "securite"
+    },
+    {
+     "job": "149820655324",
+     "expected": "test",
+     "got": "test"
+    },
+    {
+     "job": "149820655392",
+     "expected": "test",
+     "got": "test"
+    },
+    {
+     "job": "148591774823",
+     "expected": "test",
+     "got": "test"
+    },
+    {
+     "job": "148273254041",
+     "expected": "lint",
+     "got": "lint"
+    },
+    {
+     "job": "148169711802",
+     "expected": "test",
+     "got": "test"
+    },
+    {
+     "job": "147934309658",
+     "expected": "autre",
+     "got": "autre"
+    },
+    {
+     "job": "147782505157",
+     "expected": "autre",
+     "got": "autre"
+    },
+    {
+     "job": "147778035190",
+     "expected": "lint",
+     "got": "lint"
+    },
+    {
+     "job": "147770355902",
+     "expected": "lint",
+     "got": "lint"
+    },
+    {
+     "job": "147770355908",
+     "expected": "test",
+     "got": "test"
+    },
+    {
+     "job": "147770356233",
+     "expected": "seuil",
+     "got": "seuil"
+    }
+   ]
+  },
+  "candidat": {
+   "correct": 11,
+   "total": 40,
+   "recall": {
+    "reseau": "0/12",
+    "test": "5/7",
+    "lint": "0/4",
+    "securite": "0/5",
+    "seuil": "0/6",
+    "autre": "6/6"
+   },
+   "false_network": 1,
+   "median_seconds": 0.001,
+   "rows": [
+    {
+     "job": "150265981409",
+     "expected": "reseau",
+     "got": "autre"
+    },
+    {
+     "job": "150265982179",
+     "expected": "reseau",
+     "got": "autre"
+    },
+    {
+     "job": "150265980642",
+     "expected": "reseau",
+     "got": "autre"
+    },
+    {
+     "job": "150265982121",
+     "expected": "reseau",
+     "got": "autre"
+    },
+    {
+     "job": "150265929900",
+     "expected": "reseau",
+     "got": "autre"
+    },
+    {
+     "job": "150265932009",
+     "expected": "reseau",
+     "got": "autre"
+    },
+    {
+     "job": "150267686867",
+     "expected": "reseau",
+     "got": "autre"
+    },
+    {
+     "job": "150267686962",
+     "expected": "reseau",
+     "got": "autre"
+    },
+    {
+     "job": "150264357594",
+     "expected": "reseau",
+     "got": "autre"
+    },
+    {
+     "job": "150264430119",
+     "expected": "reseau",
+     "got": "autre"
+    },
+    {
+     "job": "150260083832",
+     "expected": "reseau",
+     "got": "autre"
+    },
+    {
+     "job": "150260834309",
+     "expected": "reseau",
+     "got": "autre"
+    },
+    {
+     "job": "150243888872",
+     "expected": "seuil",
+     "got": "test"
+    },
+    {
+     "job": "150184812413",
+     "expected": "seuil",
+     "got": "test"
+    },
+    {
+     "job": "150184813453",
+     "expected": "seuil",
+     "got": "autre"
+    },
+    {
+     "job": "150184815919",
+     "expected": "lint",
+     "got": "reseau"
+    },
+    {
+     "job": "150181704696",
+     "expected": "autre",
+     "got": "autre"
+    },
+    {
+     "job": "150149331642",
+     "expected": "securite",
+     "got": "autre"
+    },
+    {
+     "job": "150149285028",
+     "expected": "securite",
+     "got": "autre"
+    },
+    {
+     "job": "150145164827",
+     "expected": "seuil",
+     "got": "autre"
+    },
+    {
+     "job": "150145163962",
+     "expected": "test",
+     "got": "test"
+    },
+    {
+     "job": "150138368168",
+     "expected": "seuil",
+     "got": "autre"
+    },
+    {
+     "job": "150138368145",
+     "expected": "test",
+     "got": "test"
+    },
+    {
+     "job": "150132846276",
+     "expected": "autre",
+     "got": "autre"
+    },
+    {
+     "job": "150132846283",
+     "expected": "autre",
+     "got": "autre"
+    },
+    {
+     "job": "150118691007",
+     "expected": "autre",
+     "got": "autre"
+    },
+    {
+     "job": "150018024207",
+     "expected": "securite",
+     "got": "autre"
+    },
+    {
+     "job": "150010033107",
+     "expected": "securite",
+     "got": "autre"
+    },
+    {
+     "job": "150010032362",
+     "expected": "securite",
+     "got": "autre"
+    },
+    {
+     "job": "149820655324",
+     "expected": "test",
+     "got": "autre"
+    },
+    {
+     "job": "149820655392",
+     "expected": "test",
+     "got": "autre"
+    },
+    {
+     "job": "148591774823",
+     "expected": "test",
+     "got": "test"
+    },
+    {
+     "job": "148273254041",
+     "expected": "lint",
+     "got": "autre"
+    },
+    {
+     "job": "148169711802",
+     "expected": "test",
+     "got": "test"
+    },
+    {
+     "job": "147934309658",
+     "expected": "autre",
+     "got": "autre"
+    },
+    {
+     "job": "147782505157",
+     "expected": "autre",
+     "got": "autre"
+    },
+    {
+     "job": "147778035190",
+     "expected": "lint",
+     "got": "autre"
+    },
+    {
+     "job": "147770355902",
+     "expected": "lint",
+     "got": "autre"
+    },
+    {
+     "job": "147770355908",
+     "expected": "test",
+     "got": "test"
+    },
+    {
+     "job": "147770356233",
+     "expected": "seuil",
+     "got": "autre"
+    }
+   ]
+  }
+ },
+ "controle": {
+  "majoritaire": {
+   "correct": 8,
+   "total": 24,
+   "recall": {
+    "reseau": "0/1",
+    "test": "0/8",
+    "lint": "0/0",
+    "securite": "8/8",
+    "seuil": "0/7",
+    "autre": "0/0"
+   },
+   "false_network": 0,
+   "median_seconds": 0.0,
+   "rows": [
+    {
+     "job": "150260126979",
+     "expected": "reseau",
+     "got": "securite"
+    },
+    {
+     "job": "150164097579",
+     "expected": "seuil",
+     "got": "securite"
+    },
+    {
+     "job": "150162936065",
+     "expected": "seuil",
+     "got": "securite"
+    },
+    {
+     "job": "150149330710",
+     "expected": "seuil",
+     "got": "securite"
+    },
+    {
+     "job": "150149290157",
+     "expected": "securite",
+     "got": "securite"
+    },
+    {
+     "job": "150142973713",
+     "expected": "seuil",
+     "got": "securite"
+    },
+    {
+     "job": "150140306458",
+     "expected": "test",
+     "got": "securite"
+    },
+    {
+     "job": "150130294928",
+     "expected": "securite",
+     "got": "securite"
+    },
+    {
+     "job": "150118691643",
+     "expected": "securite",
+     "got": "securite"
+    },
+    {
+     "job": "150118691489",
+     "expected": "test",
+     "got": "securite"
+    },
+    {
+     "job": "150042175975",
+     "expected": "seuil",
+     "got": "securite"
+    },
+    {
+     "job": "150010006806",
+     "expected": "securite",
+     "got": "securite"
+    },
+    {
+     "job": "149957624752",
+     "expected": "securite",
+     "got": "securite"
+    },
+    {
+     "job": "149935039578",
+     "expected": "securite",
+     "got": "securite"
+    },
+    {
+     "job": "149934919898",
+     "expected": "securite",
+     "got": "securite"
+    },
+    {
+     "job": "149926097999",
+     "expected": "seuil",
+     "got": "securite"
+    },
+    {
+     "job": "149908942206",
+     "expected": "seuil",
+     "got": "securite"
+    },
+    {
+     "job": "148564388478",
+     "expected": "test",
+     "got": "securite"
+    },
+    {
+     "job": "148100999442",
+     "expected": "test",
+     "got": "securite"
+    },
+    {
+     "job": "147916884059",
+     "expected": "test",
+     "got": "securite"
+    },
+    {
+     "job": "147913240117",
+     "expected": "test",
+     "got": "securite"
+    },
+    {
+     "job": "147785576942",
+     "expected": "test",
+     "got": "securite"
+    },
+    {
+     "job": "147776295340",
+     "expected": "test",
+     "got": "securite"
+    },
+    {
+     "job": "147749406203",
+     "expected": "securite",
+     "got": "securite"
+    }
+   ]
+  },
+  "regles": {
+   "correct": 21,
+   "total": 24,
+   "recall": {
+    "reseau": "1/1",
+    "test": "5/8",
+    "lint": "0/0",
+    "securite": "8/8",
+    "seuil": "7/7",
+    "autre": "0/0"
+   },
+   "false_network": 0,
+   "median_seconds": 0.0,
+   "rows": [
+    {
+     "job": "150260126979",
+     "expected": "reseau",
+     "got": "reseau"
+    },
+    {
+     "job": "150164097579",
+     "expected": "seuil",
+     "got": "seuil"
+    },
+    {
+     "job": "150162936065",
+     "expected": "seuil",
+     "got": "seuil"
+    },
+    {
+     "job": "150149330710",
+     "expected": "seuil",
+     "got": "seuil"
+    },
+    {
+     "job": "150149290157",
+     "expected": "securite",
+     "got": "securite"
+    },
+    {
+     "job": "150142973713",
+     "expected": "seuil",
+     "got": "seuil"
+    },
+    {
+     "job": "150140306458",
+     "expected": "test",
+     "got": "test"
+    },
+    {
+     "job": "150130294928",
+     "expected": "securite",
+     "got": "securite"
+    },
+    {
+     "job": "150118691643",
+     "expected": "securite",
+     "got": "securite"
+    },
+    {
+     "job": "150118691489",
+     "expected": "test",
+     "got": "test"
+    },
+    {
+     "job": "150042175975",
+     "expected": "seuil",
+     "got": "seuil"
+    },
+    {
+     "job": "150010006806",
+     "expected": "securite",
+     "got": "securite"
+    },
+    {
+     "job": "149957624752",
+     "expected": "securite",
+     "got": "securite"
+    },
+    {
+     "job": "149935039578",
+     "expected": "securite",
+     "got": "securite"
+    },
+    {
+     "job": "149934919898",
+     "expected": "securite",
+     "got": "securite"
+    },
+    {
+     "job": "149926097999",
+     "expected": "seuil",
+     "got": "seuil"
+    },
+    {
+     "job": "149908942206",
+     "expected": "seuil",
+     "got": "seuil"
+    },
+    {
+     "job": "148564388478",
+     "expected": "test",
+     "got": "test"
+    },
+    {
+     "job": "148100999442",
+     "expected": "test",
+     "got": "test"
+    },
+    {
+     "job": "147916884059",
+     "expected": "test",
+     "got": "autre"
+    },
+    {
+     "job": "147913240117",
+     "expected": "test",
+     "got": "autre"
+    },
+    {
+     "job": "147785576942",
+     "expected": "test",
+     "got": "autre"
+    },
+    {
+     "job": "147776295340",
+     "expected": "test",
+     "got": "test"
+    },
+    {
+     "job": "147749406203",
+     "expected": "securite",
+     "got": "securite"
+    }
+   ]
+  },
+  "candidat": {
+   "correct": 4,
+   "total": 24,
+   "recall": {
+    "reseau": "0/1",
+    "test": "4/8",
+    "lint": "0/0",
+    "securite": "0/8",
+    "seuil": "0/7",
+    "autre": "0/0"
+   },
+   "false_network": 0,
+   "median_seconds": 0.001,
+   "rows": [
+    {
+     "job": "150260126979",
+     "expected": "reseau",
+     "got": "autre"
+    },
+    {
+     "job": "150164097579",
+     "expected": "seuil",
+     "got": "test"
+    },
+    {
+     "job": "150162936065",
+     "expected": "seuil",
+     "got": "test"
+    },
+    {
+     "job": "150149330710",
+     "expected": "seuil",
+     "got": "test"
+    },
+    {
+     "job": "150149290157",
+     "expected": "securite",
+     "got": "autre"
+    },
+    {
+     "job": "150142973713",
+     "expected": "seuil",
+     "got": "test"
+    },
+    {
+     "job": "150140306458",
+     "expected": "test",
+     "got": "test"
+    },
+    {
+     "job": "150130294928",
+     "expected": "securite",
+     "got": "autre"
+    },
+    {
+     "job": "150118691643",
+     "expected": "securite",
+     "got": "autre"
+    },
+    {
+     "job": "150118691489",
+     "expected": "test",
+     "got": "test"
+    },
+    {
+     "job": "150042175975",
+     "expected": "seuil",
+     "got": "test"
+    },
+    {
+     "job": "150010006806",
+     "expected": "securite",
+     "got": "autre"
+    },
+    {
+     "job": "149957624752",
+     "expected": "securite",
+     "got": "autre"
+    },
+    {
+     "job": "149935039578",
+     "expected": "securite",
+     "got": "autre"
+    },
+    {
+     "job": "149934919898",
+     "expected": "securite",
+     "got": "autre"
+    },
+    {
+     "job": "149926097999",
+     "expected": "seuil",
+     "got": "test"
+    },
+    {
+     "job": "149908942206",
+     "expected": "seuil",
+     "got": "test"
+    },
+    {
+     "job": "148564388478",
+     "expected": "test",
+     "got": "test"
+    },
+    {
+     "job": "148100999442",
+     "expected": "test",
+     "got": "test"
+    },
+    {
+     "job": "147916884059",
+     "expected": "test",
+     "got": "autre"
+    },
+    {
+     "job": "147913240117",
+     "expected": "test",
+     "got": "autre"
+    },
+    {
+     "job": "147785576942",
+     "expected": "test",
+     "got": "autre"
+    },
+    {
+     "job": "147776295340",
+     "expected": "test",
+     "got": "autre"
+    },
+    {
+     "job": "147749406203",
+     "expected": "securite",
+     "got": "autre"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,656 @@
+{
+ "client": "2.1.346 (Claude Code)",
+ "model": "sonnet",
+ "baseline": "origin/main",
+ "candidate": "f4c3586f8c2df51d30efb1144743efbb4c917443",
+ "rows": [
+  {
+   "rep": 0,
+   "arm": "actuel",
+   "task": "corriger",
+   "success": true,
+   "tokens": {
+    "input_tokens": 10,
+    "cache_creation_input_tokens": 37602,
+    "cache_read_input_tokens": 193022,
+    "output_tokens": 1280
+   },
+   "tokens_processed": 231914,
+   "turns": 7,
+   "seconds": 21.6,
+   "list_price_usd": 0.1825302,
+   "denials": 1,
+   "stop": "success"
+  },
+  {
+   "rep": 0,
+   "arm": "profil_mcp",
+   "task": "corriger",
+   "success": true,
+   "tokens": {
+    "input_tokens": 10,
+    "cache_creation_input_tokens": 19185,
+    "cache_read_input_tokens": 120778,
+    "output_tokens": 1237
+   },
+   "tokens_processed": 141210,
+   "turns": 7,
+   "seconds": 18.9,
+   "list_price_usd": 0.10120779999999999,
+   "denials": 1,
+   "stop": "success"
+  },
+  {
+   "rep": 0,
+   "arm": "profil_mcp+module",
+   "task": "corriger",
+   "success": true,
+   "tokens": {
+    "input_tokens": 12,
+    "cache_creation_input_tokens": 22721,
+    "cache_read_input_tokens": 166201,
+    "output_tokens": 1860
+   },
+   "tokens_processed": 190794,
+   "turns": 8,
+   "seconds": 23.4,
+   "list_price_usd": 0.1261281,
+   "denials": 1,
+   "stop": "success"
+  },
+  {
+   "rep": 0,
+   "arm": "actuel",
+   "task": "localiser",
+   "success": true,
+   "tokens": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 41228,
+    "cache_read_input_tokens": 104535,
+    "output_tokens": 625
+   },
+   "tokens_processed": 146394,
+   "turns": 3,
+   "seconds": 8.9,
+   "list_price_usd": 0.1816275,
+   "denials": 0,
+   "stop": "success"
+  },
+  {
+   "rep": 0,
+   "arm": "profil_mcp",
+   "task": "localiser",
+   "success": true,
+   "tokens": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 23613,
+    "cache_read_input_tokens": 68970,
+    "output_tokens": 575
+   },
+   "tokens_processed": 93164,
+   "turns": 3,
+   "seconds": 5.9,
+   "list_price_usd": 0.107111,
+   "denials": 0,
+   "stop": "success"
+  },
+  {
+   "rep": 0,
+   "arm": "profil_mcp+module",
+   "task": "localiser",
+   "success": true,
+   "tokens": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 21623,
+    "cache_read_input_tokens": 68380,
+    "output_tokens": 553
+   },
+   "tokens_processed": 90562,
+   "turns": 3,
+   "seconds": 6.6,
+   "list_price_usd": 0.098872,
+   "denials": 0,
+   "stop": "success"
+  },
+  {
+   "rep": 0,
+   "arm": "actuel",
+   "task": "diagnostiquer_ci",
+   "success": true,
+   "tokens": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 36247,
+    "cache_read_input_tokens": 99759,
+    "output_tokens": 850
+   },
+   "tokens_processed": 136862,
+   "turns": 3,
+   "seconds": 10.0,
+   "list_price_usd": 0.1634759,
+   "denials": 0,
+   "stop": "success"
+  },
+  {
+   "rep": 0,
+   "arm": "profil_mcp",
+   "task": "diagnostiquer_ci",
+   "success": true,
+   "tokens": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 21286,
+    "cache_read_input_tokens": 64418,
+    "output_tokens": 785
+   },
+   "tokens_processed": 86495,
+   "turns": 3,
+   "seconds": 7.8,
+   "list_price_usd": 0.0994478,
+   "denials": 0,
+   "stop": "success"
+  },
+  {
+   "rep": 0,
+   "arm": "profil_mcp+module",
+   "task": "diagnostiquer_ci",
+   "success": true,
+   "tokens": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 21830,
+    "cache_read_input_tokens": 65618,
+    "output_tokens": 1657
+   },
+   "tokens_processed": 89111,
+   "turns": 6,
+   "seconds": 13.1,
+   "list_price_usd": 0.1104638,
+   "denials": 0,
+   "stop": "success"
+  },
+  {
+   "rep": 0,
+   "arm": "actuel",
+   "task": "ajouter_option",
+   "success": true,
+   "tokens": {
+    "input_tokens": 8,
+    "cache_creation_input_tokens": 39056,
+    "cache_read_input_tokens": 150029,
+    "output_tokens": 2804
+   },
+   "tokens_processed": 191897,
+   "turns": 8,
+   "seconds": 25.7,
+   "list_price_usd": 0.19928289999999999,
+   "denials": 1,
+   "stop": "success"
+  },
+  {
+   "rep": 0,
+   "arm": "profil_mcp",
+   "task": "ajouter_option",
+   "success": true,
+   "tokens": {
+    "input_tokens": 8,
+    "cache_creation_input_tokens": 20221,
+    "cache_read_input_tokens": 96110,
+    "output_tokens": 2394
+   },
+   "tokens_processed": 118733,
+   "turns": 7,
+   "seconds": 22.0,
+   "list_price_usd": 0.114451,
+   "denials": 1,
+   "stop": "success"
+  },
+  {
+   "rep": 0,
+   "arm": "profil_mcp+module",
+   "task": "ajouter_option",
+   "success": true,
+   "tokens": {
+    "input_tokens": 10,
+    "cache_creation_input_tokens": 26132,
+    "cache_read_input_tokens": 137637,
+    "output_tokens": 3130
+   },
+   "tokens_processed": 166909,
+   "turns": 9,
+   "seconds": 26.2,
+   "list_price_usd": 0.14961170000000001,
+   "denials": 1,
+   "stop": "success"
+  },
+  {
+   "rep": 1,
+   "arm": "profil_mcp",
+   "task": "corriger",
+   "success": true,
+   "tokens": {
+    "input_tokens": 10,
+    "cache_creation_input_tokens": 19035,
+    "cache_read_input_tokens": 120587,
+    "output_tokens": 1023
+   },
+   "tokens_processed": 140655,
+   "turns": 7,
+   "seconds": 18.0,
+   "list_price_usd": 0.0984487,
+   "denials": 1,
+   "stop": "success"
+  },
+  {
+   "rep": 1,
+   "arm": "profil_mcp+module",
+   "task": "corriger",
+   "success": true,
+   "tokens": {
+    "input_tokens": 12,
+    "cache_creation_input_tokens": 21866,
+    "cache_read_input_tokens": 164412,
+    "output_tokens": 1708
+   },
+   "tokens_processed": 187998,
+   "turns": 6,
+   "seconds": 22.5,
+   "list_price_usd": 0.12100919999999998,
+   "denials": 1,
+   "stop": "success"
+  },
+  {
+   "rep": 1,
+   "arm": "actuel",
+   "task": "corriger",
+   "success": true,
+   "tokens": {
+    "input_tokens": 10,
+    "cache_creation_input_tokens": 37627,
+    "cache_read_input_tokens": 193107,
+    "output_tokens": 1257
+   },
+   "tokens_processed": 232001,
+   "turns": 7,
+   "seconds": 21.8,
+   "list_price_usd": 0.1824087,
+   "denials": 1,
+   "stop": "success"
+  },
+  {
+   "rep": 1,
+   "arm": "profil_mcp",
+   "task": "localiser",
+   "success": true,
+   "tokens": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 23615,
+    "cache_read_input_tokens": 68971,
+    "output_tokens": 614
+   },
+   "tokens_processed": 93206,
+   "turns": 3,
+   "seconds": 6.1,
+   "list_price_usd": 0.1075091,
+   "denials": 0,
+   "stop": "success"
+  },
+  {
+   "rep": 1,
+   "arm": "profil_mcp+module",
+   "task": "localiser",
+   "success": true,
+   "tokens": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 22700,
+    "cache_read_input_tokens": 70517,
+    "output_tokens": 645
+   },
+   "tokens_processed": 93868,
+   "turns": 3,
+   "seconds": 7.3,
+   "list_price_usd": 0.1043137,
+   "denials": 0,
+   "stop": "success"
+  },
+  {
+   "rep": 1,
+   "arm": "actuel",
+   "task": "localiser",
+   "success": true,
+   "tokens": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 39311,
+    "cache_read_input_tokens": 102700,
+    "output_tokens": 562
+   },
+   "tokens_processed": 142579,
+   "turns": 3,
+   "seconds": 8.7,
+   "list_price_usd": 0.173146,
+   "denials": 0,
+   "stop": "success"
+  },
+  {
+   "rep": 1,
+   "arm": "profil_mcp",
+   "task": "diagnostiquer_ci",
+   "success": true,
+   "tokens": {
+    "input_tokens": 8,
+    "cache_creation_input_tokens": 22814,
+    "cache_read_input_tokens": 97353,
+    "output_tokens": 1102
+   },
+   "tokens_processed": 121277,
+   "turns": 4,
+   "seconds": 10.3,
+   "list_price_usd": 0.1120273,
+   "denials": 0,
+   "stop": "success"
+  },
+  {
+   "rep": 1,
+   "arm": "profil_mcp+module",
+   "task": "diagnostiquer_ci",
+   "success": true,
+   "tokens": {
+    "input_tokens": 8,
+    "cache_creation_input_tokens": 22298,
+    "cache_read_input_tokens": 97943,
+    "output_tokens": 1482
+   },
+   "tokens_processed": 121731,
+   "turns": 6,
+   "seconds": 12.5,
+   "list_price_usd": 0.1138223,
+   "denials": 0,
+   "stop": "success"
+  },
+  {
+   "rep": 1,
+   "arm": "actuel",
+   "task": "diagnostiquer_ci",
+   "success": true,
+   "tokens": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 37142,
+    "cache_read_input_tokens": 99919,
+    "output_tokens": 1001
+   },
+   "tokens_processed": 138068,
+   "turns": 3,
+   "seconds": 11.2,
+   "list_price_usd": 0.16858189999999998,
+   "denials": 0,
+   "stop": "success"
+  },
+  {
+   "rep": 1,
+   "arm": "profil_mcp",
+   "task": "ajouter_option",
+   "success": true,
+   "tokens": {
+    "input_tokens": 8,
+    "cache_creation_input_tokens": 20802,
+    "cache_read_input_tokens": 96306,
+    "output_tokens": 2850
+   },
+   "tokens_processed": 119966,
+   "turns": 8,
+   "seconds": 23.6,
+   "list_price_usd": 0.1213546,
+   "denials": 1,
+   "stop": "success"
+  },
+  {
+   "rep": 1,
+   "arm": "profil_mcp+module",
+   "task": "ajouter_option",
+   "success": true,
+   "tokens": {
+    "input_tokens": 16,
+    "cache_creation_input_tokens": 25511,
+    "cache_read_input_tokens": 241954,
+    "output_tokens": 3933
+   },
+   "tokens_processed": 271414,
+   "turns": 14,
+   "seconds": 33.9,
+   "list_price_usd": 0.1656014,
+   "denials": 2,
+   "stop": "success"
+  },
+  {
+   "rep": 1,
+   "arm": "actuel",
+   "task": "ajouter_option",
+   "success": true,
+   "tokens": {
+    "input_tokens": 10,
+    "cache_creation_input_tokens": 41778,
+    "cache_read_input_tokens": 201180,
+    "output_tokens": 2959
+   },
+   "tokens_processed": 245927,
+   "turns": 9,
+   "seconds": 27.6,
+   "list_price_usd": 0.21684,
+   "denials": 1,
+   "stop": "success"
+  },
+  {
+   "rep": 2,
+   "arm": "profil_mcp+module",
+   "task": "corriger",
+   "success": true,
+   "tokens": {
+    "input_tokens": 16,
+    "cache_creation_input_tokens": 26115,
+    "cache_read_input_tokens": 238405,
+    "output_tokens": 2462
+   },
+   "tokens_processed": 266998,
+   "turns": 11,
+   "seconds": 31.5,
+   "list_price_usd": 0.1529525,
+   "denials": 1,
+   "stop": "success"
+  },
+  {
+   "rep": 2,
+   "arm": "actuel",
+   "task": "corriger",
+   "success": true,
+   "tokens": {
+    "input_tokens": 10,
+    "cache_creation_input_tokens": 37560,
+    "cache_read_input_tokens": 193492,
+    "output_tokens": 1176
+   },
+   "tokens_processed": 232238,
+   "turns": 7,
+   "seconds": 21.2,
+   "list_price_usd": 0.18136919999999998,
+   "denials": 1,
+   "stop": "success"
+  },
+  {
+   "rep": 2,
+   "arm": "profil_mcp",
+   "task": "corriger",
+   "success": true,
+   "tokens": {
+    "input_tokens": 10,
+    "cache_creation_input_tokens": 19180,
+    "cache_read_input_tokens": 120771,
+    "output_tokens": 1200
+   },
+   "tokens_processed": 141161,
+   "turns": 7,
+   "seconds": 19.8,
+   "list_price_usd": 0.10081709999999999,
+   "denials": 1,
+   "stop": "success"
+  },
+  {
+   "rep": 2,
+   "arm": "profil_mcp+module",
+   "task": "localiser",
+   "success": true,
+   "tokens": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 22268,
+    "cache_read_input_tokens": 70127,
+    "output_tokens": 521
+   },
+   "tokens_processed": 92922,
+   "turns": 3,
+   "seconds": 6.4,
+   "list_price_usd": 0.1013067,
+   "denials": 0,
+   "stop": "success"
+  },
+  {
+   "rep": 2,
+   "arm": "actuel",
+   "task": "localiser",
+   "success": true,
+   "tokens": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 41925,
+    "cache_read_input_tokens": 104437,
+    "output_tokens": 659
+   },
+   "tokens_processed": 147027,
+   "turns": 3,
+   "seconds": 9.7,
+   "list_price_usd": 0.1847457,
+   "denials": 0,
+   "stop": "success"
+  },
+  {
+   "rep": 2,
+   "arm": "profil_mcp",
+   "task": "localiser",
+   "success": true,
+   "tokens": {
+    "input_tokens": 8,
+    "cache_creation_input_tokens": 23229,
+    "cache_read_input_tokens": 95789,
+    "output_tokens": 758
+   },
+   "tokens_processed": 119784,
+   "turns": 4,
+   "seconds": 7.7,
+   "list_price_usd": 0.11009089999999999,
+   "denials": 0,
+   "stop": "success"
+  },
+  {
+   "rep": 2,
+   "arm": "profil_mcp+module",
+   "task": "diagnostiquer_ci",
+   "success": true,
+   "tokens": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 24509,
+    "cache_read_input_tokens": 65669,
+    "output_tokens": 1302
+   },
+   "tokens_processed": 91486,
+   "turns": 6,
+   "seconds": 11.2,
+   "list_price_usd": 0.1176349,
+   "denials": 0,
+   "stop": "success"
+  },
+  {
+   "rep": 2,
+   "arm": "actuel",
+   "task": "diagnostiquer_ci",
+   "success": true,
+   "tokens": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 37210,
+    "cache_read_input_tokens": 99912,
+    "output_tokens": 949
+   },
+   "tokens_processed": 138077,
+   "turns": 3,
+   "seconds": 11.0,
+   "list_price_usd": 0.16833320000000002,
+   "denials": 0,
+   "stop": "success"
+  },
+  {
+   "rep": 2,
+   "arm": "profil_mcp",
+   "task": "diagnostiquer_ci",
+   "success": true,
+   "tokens": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 21229,
+    "cache_read_input_tokens": 64276,
+    "output_tokens": 884
+   },
+   "tokens_processed": 86395,
+   "turns": 3,
+   "seconds": 8.8,
+   "list_price_usd": 0.1001956,
+   "denials": 0,
+   "stop": "success"
+  },
+  {
+   "rep": 2,
+   "arm": "profil_mcp+module",
+   "task": "ajouter_option",
+   "success": true,
+   "tokens": {
+    "input_tokens": 8,
+    "cache_creation_input_tokens": 21962,
+    "cache_read_input_tokens": 100342,
+    "output_tokens": 2851
+   },
+   "tokens_processed": 125163,
+   "turns": 8,
+   "seconds": 24.9,
+   "list_price_usd": 0.1264082,
+   "denials": 1,
+   "stop": "success"
+  },
+  {
+   "rep": 2,
+   "arm": "actuel",
+   "task": "ajouter_option",
+   "success": true,
+   "tokens": {
+    "input_tokens": 10,
+    "cache_creation_input_tokens": 41705,
+    "cache_read_input_tokens": 200887,
+    "output_tokens": 2952
+   },
+   "tokens_processed": 245554,
+   "turns": 9,
+   "seconds": 27.6,
+   "list_price_usd": 0.21644869999999997,
+   "denials": 1,
+   "stop": "success"
+  },
+  {
+   "rep": 2,
+   "arm": "profil_mcp",
+   "task": "ajouter_option",
+   "success": true,
+   "tokens": {
+    "input_tokens": 8,
+    "cache_creation_input_tokens": 20677,
+    "cache_read_input_tokens": 96229,
+    "output_tokens": 2789
+   },
+   "tokens_processed": 119703,
+   "turns": 8,
+   "seconds": 23.8,
+   "list_price_usd": 0.1202369,
+   "denials": 1,
+   "stop": "success"
+  }
+ ]
+}
