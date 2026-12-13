@@ -1,0 +1,66 @@
+name: dev-accelerator
+# Teste le module tel qu'il est dans la PR. La qualification, elle, juge des révisions figées.
+on:
+  pull_request:
+    paths:
+      - "dev-accelerator/**"
+      - dev-accelerator-qualification/windows_cycle.ps1
+      - .github/workflows/dev-accelerator.yml
+  push:
+    branches: [main]
+    paths:
+      - "dev-accelerator/**"
+permissions:
+  contents: read
+concurrency:
+  group: dev-accelerator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  module:
+    name: dev-accelerator (${{ matrix.os }}, rg=${{ matrix.rg }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+        rg: ["oui", "non"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v7.1.0
+        with: { python-version: "3.12" }
+      - name: ripgrep present ou absent
+        env: { WANT: "${{ matrix.rg }}" }
+        run: |
+          if [[ "$WANT" == oui ]]; then
+            if ! command -v rg; then
+              if [[ "$RUNNER_OS" == Windows ]]; then choco install ripgrep -y --no-progress; else sudo apt-get install -y ripgrep; fi
+            fi
+            rg --version | head -1
+          else
+            while command -v rg >/dev/null; do f="$(command -v rg)"; mv "$f" "$f.off" 2>/dev/null || sudo mv "$f" "$f.off"; hash -r; done
+            ! command -v rg
+          fi
+      - name: clone dans un chemin avec espace et accent
+        run: git clone -q --no-hardlinks . "$RUNNER_TEMP/Projet été"
+      - name: tests du module
+        run: cd "$RUNNER_TEMP/Projet été" && python -B -m unittest discover -v -s dev-accelerator
+      - name: cycle d'installation sous Linux
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: |
+          cd "$RUNNER_TEMP/Projet été"
+          sh dev-accelerator/install.sh | grep -x "Changements appliqués 43"
+          sh dev-accelerator/install.sh | grep -x "Changements appliqués 0"
+          sh dev-accelerator/uninstall.sh | grep -x "Changements appliqués 43"
+          test -z "$(git status --porcelain)"
+      - name: cycle d'installation sous Windows PowerShell 5.1
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        shell: powershell
+        run: |
+          $repo = (Get-ChildItem -LiteralPath $env:RUNNER_TEMP -Directory -Filter 'Projet*').FullName
+          & .\dev-accelerator-qualification\windows_cycle.ps1 -Repo $repo -Candidat corrige
