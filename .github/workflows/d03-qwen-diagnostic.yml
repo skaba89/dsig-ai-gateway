@@ -1,9 +1,7 @@
 name: d03-qwen-diagnostic
 on:
-  pull_request:
-    paths:
-      - scripts/diagnose_qwen_profiles.py
-      - .github/workflows/d03-qwen-diagnostic.yml
+  # Manuel : banc long, non exigé par scripts/review_gate.py (docs/CI-MINUTES.md).
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

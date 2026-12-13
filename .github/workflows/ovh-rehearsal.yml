@@ -10,7 +10,20 @@ name: ovh-rehearsal
 # dépend pas du code et n'est pas masquée.
 on:
   pull_request:
-    paths: ["scripts/**", "compose*.yaml", "app/**", ".github/workflows/ovh-rehearsal.yml"]
+    # Seulement ce que la répétition exécute : scripts d'installation, image, moteur et routeur.
+    paths:
+      - "scripts/*.sh"
+      - scripts/keys.py
+      - scripts/measure.py
+      - scripts/membudget.py
+      - scripts/qualify.py
+      - compose.yaml
+      - app/Dockerfile
+      - "app/requirements*.txt"
+      - app/gateway/config.py
+      - app/gateway/llm.py
+      - "app/gateway/router/**"
+      - .github/workflows/ovh-rehearsal.yml
   workflow_dispatch:
 permissions:
   contents: read
