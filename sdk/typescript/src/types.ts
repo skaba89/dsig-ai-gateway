@@ -190,7 +190,16 @@ export interface ModelList {
   models: ModelInfo[];
 }
 
+export interface OcrAmountWord {
+  box: number[];
+  confidence?: number | null;
+  field: string;
+  method?: string;
+  text: string;
+}
+
 export interface OcrLineCheck {
+  amount_word?: OcrAmountWord | null;
   confidence?: number | null;
   line: number;
   method?: string;

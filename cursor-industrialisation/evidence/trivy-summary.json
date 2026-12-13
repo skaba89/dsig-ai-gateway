@@ -1,0 +1,23 @@
+{
+  "scanner": "trivy",
+  "version": "0.77.0",
+  "schema_version": 2,
+  "artifact_type": "container_image",
+  "image_id": "sha256:59178feddee314cb39b4f03f945b94dd73b28f769ea461da31bc71dd17922342",
+  "repo_tags": [
+    "dsig-reference-api:local"
+  ],
+  "repo_digests": [],
+  "os": {
+    "Family": "debian",
+    "Name": "13.8"
+  },
+  "counts": {
+    "CRITICAL": 0,
+    "HIGH": 56,
+    "MEDIUM": 89,
+    "LOW": 90,
+    "UNKNOWN": 17
+  },
+  "published": false
+}

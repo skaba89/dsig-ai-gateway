@@ -7,11 +7,12 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from .documents import ReadingMethod
+
 Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 Code = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_-]{0,62}$")]
 Point = Annotated[str, Field(pattern=r"^[a-z0-9_]+:[a-z0-9_]+(#[0-9]+)?$", max_length=128)]
 ReasonCode = Annotated[str, Field(pattern=r"^[a-z][a-z_-]{0,30}$")]
-ReadingMethod = Literal["text_layer", "tesseract", "tesseract_line_autocontrast", "paddleocr", "office"]
 
 
 class QualityCandidate(BaseModel):

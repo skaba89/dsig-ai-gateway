@@ -1,0 +1,4 @@
+title = "DSIG secret scan template"
+[allowlist]
+description = "Aucune valeur secrète n'est autorisée dans ce modèle."
+paths = ['''(^|/)evidence/''']

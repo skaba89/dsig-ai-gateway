@@ -15,7 +15,11 @@ chmod 600 secrets/database_url secrets/postgres_app_password
 mig_url_file=$(mktemp)
 trap 'rm -f "$mig_url_file"' EXIT
 echo "postgresql+psycopg://dsig_owner:${owner_pw}@postgres:5432/dsig_gateway" > "$mig_url_file"
-compose up -d postgres
+for attempt in 1 2 3; do
+  compose up -d postgres && break
+  [[ "$attempt" -eq 3 ]] && die "postgres indisponible apres 3 essais"
+  sleep $((attempt * 8))
+done
 for _ in $(seq 1 30); do compose exec -T postgres pg_isready -U dsig_owner -d dsig_gateway >/dev/null && break; sleep 2; done
 # Migrations executees dans l'image passerelle, sur le reseau prive.
 compose run --rm --no-deps -v "$mig_url_file:/run/mig_url:ro" -e MIGRATION_DATABASE_URL_FILE=/run/mig_url \

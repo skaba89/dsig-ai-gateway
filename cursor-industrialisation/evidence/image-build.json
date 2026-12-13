@@ -1,0 +1,10 @@
+{
+  "engine": "docker",
+  "image": "dsig-reference-api:local",
+  "image_id": "sha256:59178feddee314cb39b4f03f945b94dd73b28f769ea461da31bc71dd17922342",
+  "size_bytes": 119439026,
+  "built_at": "2026-12-11T21:58:40.989009625Z",
+  "base_digest": "sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016",
+  "published": false,
+  "pushed": false
+}

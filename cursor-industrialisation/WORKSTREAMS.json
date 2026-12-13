@@ -1,0 +1,98 @@
+[
+  {
+    "workstream_id": "A-architecture",
+    "owner": "cursor",
+    "scope": "C01 C03 C04",
+    "files_owned": ["cursor-industrialisation/ARCHITECTURE_REFERENCE.md", "cursor-industrialisation/contracts/", "cursor-industrialisation/src/dsig_industrialisation/admission.py"],
+    "dependencies": [],
+    "status": "completed",
+    "started_at": "2026-12-11T21:30:00Z",
+    "completed_at": "2026-12-11T21:40:21Z",
+    "validation_status": "local-tests",
+    "integration_gate": "blocked_until_codex_p11_p24_consolidated"
+  },
+  {
+    "workstream_id": "B-containers",
+    "owner": "cursor",
+    "scope": "C02 C06",
+    "files_owned": ["cursor-industrialisation/templates/compose/", "cursor-industrialisation/templates/docker/", "cursor-industrialisation/src/dsig_industrialisation/supply_chain.py"],
+    "dependencies": ["A-architecture"],
+    "status": "completed",
+    "started_at": "2026-12-11T21:30:00Z",
+    "completed_at": "2026-12-11T21:40:21Z",
+    "validation_status": "local-policy-only",
+    "integration_gate": "blocked_until_image_build_authorized"
+  },
+  {
+    "workstream_id": "C-devsecops",
+    "owner": "cursor",
+    "scope": "C05 C07 C10",
+    "files_owned": ["cursor-industrialisation/ci-cd/", "cursor-industrialisation/templates/security/", "cursor-industrialisation/src/dsig_industrialisation/release.py"],
+    "dependencies": ["A-architecture"],
+    "status": "completed",
+    "started_at": "2026-12-11T21:30:00Z",
+    "completed_at": "2026-12-11T21:40:21Z",
+    "validation_status": "templates-not-executed-on-github",
+    "integration_gate": "blocked_until_workflow_adoption"
+  },
+  {
+    "workstream_id": "D-release",
+    "owner": "cursor",
+    "scope": "C08 C09",
+    "files_owned": ["cursor-industrialisation/src/dsig_industrialisation/deploy.py", "cursor-industrialisation/src/dsig_industrialisation/rollback.py"],
+    "dependencies": ["A-architecture", "C-devsecops"],
+    "status": "completed",
+    "started_at": "2026-12-11T21:30:00Z",
+    "completed_at": "2026-12-11T21:40:21Z",
+    "validation_status": "dry-run-only",
+    "integration_gate": "blocked_until_human_deploy_approval"
+  },
+  {
+    "workstream_id": "E-services",
+    "owner": "cursor",
+    "scope": "C11 C12 C13",
+    "files_owned": ["cursor-industrialisation/contracts/openapi/identity.yaml", "cursor-industrialisation/contracts/openapi/notifications.yaml", "cursor-industrialisation/contracts/openapi/documents.yaml"],
+    "dependencies": ["A-architecture"],
+    "status": "completed",
+    "started_at": "2026-12-11T21:30:00Z",
+    "completed_at": "2026-12-11T21:40:21Z",
+    "validation_status": "simulated-providers",
+    "integration_gate": "blocked_until_product_adoption"
+  },
+  {
+    "workstream_id": "F-ai",
+    "owner": "cursor",
+    "scope": "C14 C15",
+    "files_owned": ["cursor-industrialisation/src/dsig_industrialisation/gateway.py", "cursor-industrialisation/contracts/openapi/interconnection.yaml"],
+    "dependencies": ["E-services"],
+    "status": "completed",
+    "started_at": "2026-12-11T21:30:00Z",
+    "completed_at": "2026-12-11T21:40:21Z",
+    "validation_status": "mock-transport",
+    "integration_gate": "blocked_until_sdk_adoption"
+  },
+  {
+    "workstream_id": "G-cockpit",
+    "owner": "cursor",
+    "scope": "C16 C17",
+    "files_owned": ["cursor-industrialisation/templates/design/", "cursor-industrialisation/src/dsig_industrialisation/cockpit.py"],
+    "dependencies": ["C-devsecops"],
+    "status": "completed",
+    "started_at": "2026-12-11T21:30:00Z",
+    "completed_at": "2026-12-11T21:40:21Z",
+    "validation_status": "synthetic-fixtures-only",
+    "integration_gate": "blocked_until_codex_supervision_contract"
+  },
+  {
+    "workstream_id": "H-quality",
+    "owner": "cursor",
+    "scope": "C18 C19 C20",
+    "files_owned": ["cursor-industrialisation/tests/", "cursor-industrialisation/INTEGRATION_PLAN_CODEX.md", "cursor-industrialisation/src/dsig_industrialisation/score.py"],
+    "dependencies": ["A-architecture", "B-containers", "C-devsecops", "D-release", "E-services", "F-ai", "G-cockpit"],
+    "status": "completed",
+    "started_at": "2026-12-11T21:30:00Z",
+    "completed_at": "2026-12-11T21:40:21Z",
+    "validation_status": "local-tests-passed",
+    "integration_gate": "blocked_until_codex_p11_p24_consolidated"
+  }
+]

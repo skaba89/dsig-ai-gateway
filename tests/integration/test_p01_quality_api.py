@@ -222,11 +222,15 @@ def test_ocr_correction_is_bound_to_the_original_and_needs_distinct_review(api):
     source = digest("synthetic-original")
     request = {**invoice(), "document_sha256": source}
     issued = next(candidate for candidate in request["candidates"] if candidate["field"] == "date_document")
-    evidence = digest("Date : 05/12/2028")
     known_date = issued["raw"]
-    issued.update(raw="2099-12-05", method="tesseract", evidence_sha256=evidence)
+    future_date = (datetime.now(UTC).date() + timedelta(days=720)).isoformat()
+    evidence = digest(f"Date : {future_date}")
+    issued.update(raw=future_date, method="tesseract", evidence_sha256=evidence)
     initial = submit(api, request)
-    assert initial["assessment"]["decision"] == "blocked"
+    assert initial["assessment"]["decision"] == "review"
+    assert {point["code"] for point in initial["assessment"]["issues"]} >= {
+        "date_out_of_window", "verify_ocr_original",
+    }
     corrected = {**request, "version": 2, "previous_digest": initial["digest"], "corrections": [{
         "field": "date_document", "raw": known_date, "page": 1, "evidence_sha256": evidence,
     }]}

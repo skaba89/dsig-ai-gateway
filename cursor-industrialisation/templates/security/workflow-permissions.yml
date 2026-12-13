@@ -1,0 +1,5 @@
+# Permissions minimales pour un workflow réutilisable DSIG.
+# Ne pas accorder contents: write, id-token: write ni packages: write
+# tant qu'une publication n'a pas été explicitement validée.
+permissions:
+  contents: read

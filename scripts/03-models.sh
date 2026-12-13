@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Telecharge le modele principal configure (defaut qwen3:1.7b, Apache-2.0).
+# Telecharge le modele principal configure (defaut qwen3:4b-q4_K_M, Apache-2.0).
 # Le 0.6B optionnel est telecharge uniquement avec l'opt-in de qualification
 # et si la memoire respecte la reserve hote (3 Gio minimum) + estimation (1 200 Mio).
 . "$(dirname "$0")/lib.sh"
 models=("$AI_MODEL")
-if [[ "$AI_MODEL" == "qwen3:1.7b" && "${QUALIFY_0_6B_FALLBACK:-0}" == 1 ]]; then
+if [[ "$AI_MODEL" == "qwen3:4b-q4_K_M" && "${QUALIFY_0_6B_FALLBACK:-0}" == 1 ]]; then
   reserve_mib="${HOST_RESERVE_MIB:-3072}"
   if (( reserve_mib < 3072 )); then reserve_mib=3072; fi
   fallback_min_kib=$(( (reserve_mib + 1200) * 1024 ))

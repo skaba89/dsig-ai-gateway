@@ -66,7 +66,8 @@ def _mem(monkeypatch: pytest.MonkeyPatch, avail_gib: float) -> None:
 def test_preflight_policy(monkeypatch: pytest.MonkeyPatch) -> None:
     _mem(monkeypatch, 6.0)
     assert "desactive" in bm.preflight(None, "qwen3:8b", _args(allow_4b=True), TAGS, None)
-    assert "--allow-4b" in bm.preflight(None, "qwen3:4b", _args(), TAGS, None)
+    # 6 Gio disponibles : qwen3:4b est refuse par le budget, pas par un drapeau.
+    assert "ressources insuffisantes" in bm.preflight(None, "qwen3:4b", _args(), TAGS, None)
     assert bm.preflight(None, "qwen3:0.6b", _args(), TAGS, None) is None
     assert bm.preflight(None, "inexistant", _args(), TAGS, None) == "modele absent de /api/tags"
 

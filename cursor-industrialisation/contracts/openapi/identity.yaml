@@ -1,0 +1,42 @@
+openapi: 3.0.3
+info:
+  title: DSIG identity contract
+  version: 1.0.0
+  description: Contrat cible. Ne remplace aucun mécanisme d'authentification existant.
+paths:
+  /identity/sessions:
+    post:
+      operationId: createSession
+      responses:
+        "201":
+          description: Session créée après authentification et MFA lorsque le rôle l'exige.
+  /identity/organizations/{organization_id}/members:
+    get:
+      operationId: listMembers
+      parameters:
+        - name: organization_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Membres de l'organisation courante uniquement.
+components:
+  schemas:
+    Principal:
+      type: object
+      required: [subject, organization_id, tenant_id, roles, mfa]
+      properties:
+        subject:
+          type: string
+        organization_id:
+          type: string
+        tenant_id:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
+        mfa:
+          type: boolean

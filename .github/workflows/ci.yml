@@ -130,6 +130,9 @@ jobs:
           sed 's/${TELEGRAM_CHAT_ID}/-1/' deploy/observability/alertmanager.yml.tmpl > state/alertmanager.yml
           docker compose -f compose.yaml -f compose.observability.yaml config -q
           ! docker compose -f compose.yaml -f compose.observability.yaml config --images | grep -E ':latest$|^[^:]+$'
+          for img in prom/prometheus:v3.16.0 prom/alertmanager:v0.35.1; do
+            for attempt in 1 2 3; do docker pull "$img" && break; [[ "$attempt" -eq 3 ]] && exit 1; sleep $((attempt * 8)); done
+          done
           P="docker run --rm -v $PWD/deploy/observability:/w -w /w --entrypoint promtool prom/prometheus:v3.16.0"
           $P check rules alerts.yml
           $P test rules alerts.test.yml
@@ -141,6 +144,7 @@ jobs:
         run: docker build -t dsig-ai-gateway:ci app
       - name: scan image (Trivy, HIGH/CRITICAL corrigeables)
         run: |
+          for attempt in 1 2 3; do docker pull aquasec/trivy:0.77.0 && break; [[ "$attempt" -eq 3 ]] && exit 1; sleep $((attempt * 8)); done
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0             image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --no-progress dsig-ai-gateway:ci
       - name: SBOM CycloneDX de l'image (V13)
         run: |

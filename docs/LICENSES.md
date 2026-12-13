@@ -49,8 +49,9 @@ Contrôle bloquant en CI : `scripts/check_npm_licences.py` lit les licences dans
 
 | Modèle | Usage | Licence déclarée | Statut |
 |---|---|---|---|
-| Qwen3 0.6B | chat Ultra-Lite | Apache-2.0 | candidat principal |
-| Qwen3 1.7B | chat si RAM suffisante | Apache-2.0 | conditionnel |
+| `qwen3:4b-q4_K_M` | chat et RAG, modèle principal | Apache-2.0 | retenu le 2026-12-11, digest `2bfd38a7daaf` (16/16 et 6/6). Le tag bibliothèque `qwen3:4b` (`359d7dd4bcda`) est un autre blob et n'est pas le défaut. Hôte ≥ 7 808 Mio, limite Ollama 4 Gio |
+| Qwen3 0.6B | opt-in explicite seulement | Apache-2.0 | hors liste blanche par défaut |
+| Qwen3 1.7B | ancien défaut | Apache-2.0 | écarté : 14/16 sur le cas factuel autonome, hors liste blanche |
 | BGE-M3 | embeddings multilingues (568M) | MIT | V06, à qualifier en RAM |
 | multilingual-e5-small / nomic-embed-text | embeddings légers | MIT / Apache-2.0 | alternative V06 |
 | Whisper (faster-whisper) | STT | MIT | V08, désactivé |

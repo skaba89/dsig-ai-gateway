@@ -37,14 +37,14 @@ class Engine:
         self.chat_models: list[str] = []
 
     def headroom(self) -> int:
-        # BGE-M3 résident : 4 000 Mio libres par défaut (< 3 072 + 2 300) ; déchargé : 6 500 Mio.
-        return self.free_with_embedding if BGE in self.resident else 6500
+        # BGE-M3 résident : 4 000 Mio libres par défaut (< 3 072 + 4 096) ; déchargé : 8 200 Mio.
+        return self.free_with_embedding if BGE in self.resident else 8200
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
         self.calls.append(path)
         if path == "/api/tags":
-            return httpx.Response(200, json={"models": [{"name": "qwen3:1.7b"}, {"name": "qwen3:0.6b"}]})
+            return httpx.Response(200, json={"models": [{"name": "qwen3:4b-q4_K_M"}, {"name": "qwen3:0.6b"}]})
         if path == "/api/ps":
             return httpx.Response(200, json={"models": [{"name": m} for m in sorted(self.resident)]})
         if path == "/api/generate":
@@ -143,8 +143,8 @@ def test_release_reports_failure_when_engine_unreachable():
 
 @pytest.fixture
 def rag_app(settings, monkeypatch):
-    def build(engine: Engine, *, sequential: bool, allowed=("qwen3:1.7b",), max_waiters=4):
-        s = replace(settings, model="qwen3:1.7b", allowed_models=allowed, sequential_models=sequential,
+    def build(engine: Engine, *, sequential: bool, allowed=("qwen3:4b-q4_K_M",), max_waiters=4):
+        s = replace(settings, model="qwen3:4b-q4_K_M", allowed_models=allowed, sequential_models=sequential,
                     max_waiters=max_waiters)
         app = create_app(s, ollama_transport=httpx.MockTransport(engine.handler))
         assert app.state.settings.host_reserve_mib >= RESERVE
@@ -189,7 +189,7 @@ def test_sequential_profile_releases_embedding_before_generation_and_answers(rag
     engine = Engine()
     r = _query(rag_app(engine, sequential=True))
     assert r.status_code == 200, r.text
-    assert r.json()["model"] == "qwen3:1.7b" and r.json()["citations"]
+    assert r.json()["model"] == "qwen3:4b-q4_K_M" and r.json()["citations"]
     unload, chat = engine.calls.index("/api/generate"), engine.calls.index("/api/chat")
     assert unload < chat  # déchargement de l'embedding AVANT la génération
 
@@ -275,7 +275,7 @@ def test_without_sequential_profile_resident_embedding_yields_controlled_503(rag
     assert r.status_code == 503
     err = r.json()["error"]
     assert err["code"] == "no_model_available"
-    assert "qwen3:1.7b=insufficient_memory" in err["message"]
+    assert "qwen3:4b-q4_K_M=insufficient_memory" in err["message"]
     assert r.headers["Retry-After"] == "30"
     assert engine.chat_models == []  # aucune génération tentée
 
@@ -289,25 +289,25 @@ def test_failed_release_keeps_memory_protection_and_never_generates(rag_app):
 
 def test_allowed_06_is_not_auto_selected_when_primary_does_not_fit(rag_app):
     engine = Engine(free_with_embedding=4000)
-    r = _query(rag_app(engine, sequential=False, allowed=("qwen3:1.7b", "qwen3:0.6b")))
+    r = _query(rag_app(engine, sequential=False, allowed=("qwen3:4b-q4_K_M", "qwen3:0.6b")))
     assert r.status_code == 503
-    assert "qwen3:1.7b=insufficient_memory" in r.json()["error"]["message"]
+    assert "qwen3:4b-q4_K_M=insufficient_memory" in r.json()["error"]["message"]
     assert "qwen3:0.6b" not in r.json()["error"]["message"]
     assert engine.chat_models == []
 
 
 def test_06_is_not_part_of_default_rag_route(rag_app):
     engine = Engine()
-    r = _query(rag_app(engine, sequential=False, allowed=("qwen3:1.7b",)))
+    r = _query(rag_app(engine, sequential=False, allowed=("qwen3:4b-q4_K_M",)))
     assert "qwen3:0.6b" not in r.json()["error"]["message"]
 
 
 def test_allowed_06_is_not_rag_fallback_when_primary_memory_is_short(rag_app):
     engine = Engine(free_with_embedding=4800)
-    r = _query(rag_app(engine, sequential=False, allowed=("qwen3:1.7b", "qwen3:0.6b")))
+    r = _query(rag_app(engine, sequential=False, allowed=("qwen3:4b-q4_K_M", "qwen3:0.6b")))
     # 0.6B est installé, autorisé et tient dans la mémoire, mais aucun repli auto n'existe.
     assert r.status_code == 503
-    assert "qwen3:1.7b=insufficient_memory" in r.json()["error"]["message"]
+    assert "qwen3:4b-q4_K_M=insufficient_memory" in r.json()["error"]["message"]
     assert engine.chat_models == []
 
 

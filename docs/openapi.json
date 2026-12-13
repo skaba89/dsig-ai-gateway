@@ -666,6 +666,13 @@
         "type": "string"
        },
        {
+        "enum": [
+         "tesseract_line_autocontrast",
+         "tesseract_numeric_word"
+        ],
+        "type": "string"
+       },
+       {
         "type": "null"
        }
       ],
@@ -1070,8 +1077,71 @@
     "title": "ModelList",
     "type": "object"
    },
+   "OcrAmountWord": {
+    "properties": {
+     "box": {
+      "description": "left, top, right, bottom in page pixels",
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 4,
+      "minItems": 4,
+      "title": "Box",
+      "type": "array"
+     },
+     "confidence": {
+      "anyOf": [
+       {
+        "maximum": 100.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Confidence"
+     },
+     "field": {
+      "enum": [
+       "montant_ht",
+       "tva",
+       "montant_ttc"
+      ],
+      "title": "Field",
+      "type": "string"
+     },
+     "method": {
+      "const": "tesseract_numeric_word",
+      "default": "tesseract_numeric_word",
+      "title": "Method",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "field",
+     "text",
+     "box"
+    ],
+    "title": "OcrAmountWord",
+    "type": "object"
+   },
    "OcrLineCheck": {
     "properties": {
+     "amount_word": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OcrAmountWord"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "confidence": {
       "anyOf": [
        {
@@ -1420,9 +1490,15 @@
         "enum": [
          "text_layer",
          "tesseract",
-         "tesseract_line_autocontrast",
          "paddleocr",
          "office"
+        ],
+        "type": "string"
+       },
+       {
+        "enum": [
+         "tesseract_line_autocontrast",
+         "tesseract_numeric_word"
         ],
         "type": "string"
        },
@@ -1811,9 +1887,15 @@
         "enum": [
          "text_layer",
          "tesseract",
-         "tesseract_line_autocontrast",
          "paddleocr",
          "office"
+        ],
+        "type": "string"
+       },
+       {
+        "enum": [
+         "tesseract_line_autocontrast",
+         "tesseract_numeric_word"
         ],
         "type": "string"
        },

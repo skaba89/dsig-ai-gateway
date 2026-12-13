@@ -7,7 +7,7 @@
 #   CONFIRM=oui q04-migrate.sh rollback  # retour a l'installation V0.1 (q04-rollback.sh)
 #
 # Variables : TARGET_REF (defaut origin/main), PROFILE (ultra-lite|enterprise),
-#   LIVE_DIR (/home/ubuntu/dsig-ai-gateway), RELEASES_DIR, OLLAMA_MEM_LIMIT (3g).
+#   LIVE_DIR (/home/ubuntu/dsig-ai-gateway), RELEASES_DIR, OLLAMA_MEM_LIMIT (4g).
 #
 # Preserve : volume dsig-ai-gateway_models (modeles), secrets (copies 0600,
 # jamais regeneres), configuration (repertoire V0.1 intact), reseaux du projet,
@@ -20,7 +20,7 @@ TARGET_REF="${TARGET_REF:-origin/main}"
 PROFILE="${PROFILE:-ultra-lite}"
 RELEASES_DIR="${RELEASES_DIR:-/home/ubuntu/dsig-ai-gateway-releases}"
 BACKUP_ROOT="${BACKUP_ROOT:-/home/ubuntu/dsig-ai-backups}"
-OLLAMA_MEM_LIMIT="${OLLAMA_MEM_LIMIT:-3g}"
+OLLAMA_MEM_LIMIT="${OLLAMA_MEM_LIMIT:-4g}"
 STATE="$RELEASES_DIR/migration.state"
 MODELS_VOLUME="${AI_PROJECT}_models"
 export PROFILE

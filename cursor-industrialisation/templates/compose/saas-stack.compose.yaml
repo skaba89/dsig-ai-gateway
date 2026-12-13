@@ -1,0 +1,125 @@
+# Template de référence. Ne pas l'appliquer aux piles actives du VPS.
+# Les images example.invalid ne sont pas publiées et ne doivent pas être tirées.
+name: dsig-saas-template
+services:
+  caddy:
+    image: example.invalid/dsig/caddy:2
+    user: "65532:65532"
+    restart: unless-stopped
+    read_only: true
+    mem_limit: 128m
+    cpus: 0.25
+    ports:
+      - "127.0.0.1:8088:8080"
+    networks: [edge, private]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "caddy", "version"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    tmpfs: ["/tmp"]
+  api:
+    image: example.invalid/dsig/api:template
+    user: "10001:10001"
+    restart: unless-stopped
+    read_only: true
+    mem_limit: 512m
+    cpus: 0.50
+    networks: [private]
+    volumes: [api-data]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    environment:
+      DATABASE_URL_FILE: /run/secrets/database_url
+    secrets: [database_url]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    tmpfs: ["/tmp"]
+  worker:
+    image: example.invalid/dsig/worker:template
+    user: "10001:10001"
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.50
+    networks: [private]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "print('ok')"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+  postgres:
+    image: example.invalid/dsig/postgis:17
+    user: "999:999"
+    restart: unless-stopped
+    mem_limit: 1024m
+    cpus: 1.00
+    networks: [private]
+    volumes: [postgres-data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+  redis:
+    image: example.invalid/dsig/redis:7
+    user: "999:999"
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.25
+    networks: [private]
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+networks:
+  edge:
+    internal: false
+  private:
+    internal: true
+volumes:
+  api-data:
+  postgres-data:
+secrets:
+  database_url:
+    file: ./secrets/database_url

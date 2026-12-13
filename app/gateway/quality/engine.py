@@ -41,7 +41,7 @@ MAX_TEXT = 200
 BLOCK_BELOW_CONFIDENCE = 50
 MAX_CANDIDATES = 200
 _CERTAIN_KINDS = frozenset({"amount", "date", "currency"})
-_OCR_METHODS = frozenset({"tesseract", "tesseract_line_autocontrast", "paddleocr"})
+_OCR_METHODS = frozenset({"tesseract", "tesseract_line_autocontrast", "tesseract_numeric_word", "paddleocr"})
 
 
 @dataclass(frozen=True)
@@ -298,10 +298,10 @@ def _checks(state: _State) -> tuple[list[str], list[str]]:
 def _normalized(state: _State, currency: str | None) -> dict[str, str]:
     out: dict[str, str] = {}
     for name, value in state.values.items():
-        if name in state.unverified:
-            continue
         if isinstance(value, Decimal) and currency in MINOR_UNITS:
             value = value.quantize(Decimal(1).scaleb(-MINOR_UNITS[currency]))
+        if name in state.unverified:
+            continue
         out[name] = _canonical(value) if not isinstance(value, Decimal) else format(value, "f")
     return out
 
@@ -405,8 +405,10 @@ def from_analysis(analysis: DocumentAnalysis) -> tuple[list[Candidate], list[str
         ocr_confidence = extracted.ocr_confidence if extracted.ocr_confidence is not None else page.confidence
         confidence = (min(extracted.confidence, round(ocr_confidence)) if ocr_confidence is not None
                       else extracted.confidence)
-        candidates.append(Candidate(extracted.name, extracted.value, confidence,
-                                    origin, extracted.page, extracted.evidence, page.method))
+        candidates.append(Candidate(
+            extracted.name, extracted.value, confidence, origin,
+            extracted.page, extracted.evidence, extracted.method or page.method,
+        ))
         for alternate in extracted.alternate_readings:
             if alternate.value is not None:
                 candidates.append(Candidate(

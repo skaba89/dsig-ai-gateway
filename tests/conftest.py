@@ -26,7 +26,7 @@ class FakeOllama:
     def __init__(self) -> None:
         # Test inventory includes both model families; each Gateway Settings
         # fixture still controls which model the router is allowed to select.
-        self.models = {"qwen3:0.6b", "qwen3:1.7b"}
+        self.models = {"qwen3:0.6b", "qwen3:4b-q4_K_M"}
         self.fail = False
         self.calls: list[dict] = []
 

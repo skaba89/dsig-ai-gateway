@@ -15,10 +15,10 @@ def test_single_head_and_linear_chain():
     cfg = Config(str(APP / "alembic.ini"))
     cfg.set_main_option("script_location", str(APP / "migrations"))
     scripts = ScriptDirectory.from_config(cfg)
-    assert scripts.get_heads() == ["0008_quality_dossiers"]
+    assert scripts.get_heads() == ["0009_qwen3_4b"]
     chain = [r.revision for r in scripts.walk_revisions("base", "heads")]
     assert chain == [
-        "0008_quality_dossiers", "0007_workflow_audit", "0006_rag_hybrid", "0005_audit_trail",
+        "0009_qwen3_4b", "0008_quality_dossiers", "0007_workflow_audit", "0006_rag_hybrid", "0005_audit_trail",
         "0004_retention", "0003_usage_history", "0002_rag_support", "0001_initial",
     ]
 
