@@ -51,7 +51,8 @@ def main():
     pulls = json.loads(run("gh", "pr", "list", "-R", repo, "--state", "all", "--limit", str(limit),
                            "--search", f"created:>={args.since}", "--json", "state,createdAt,mergedAt"))
     runs = json.loads(run("gh", "run", "list", "-R", repo, "--limit", str(limit),
-                          "--created", f">={args.since}", "--json", "event,conclusion,createdAt,headBranch,workflowName"))
+                          "--created", f">={args.since}",
+                          "--json", "event,conclusion,createdAt,headBranch,workflowName"))
     root = Path(run("git", "rev-parse", "--show-toplevel").strip())
     print(json.dumps({
         "depot": repo, "depuis": args.since, **summary(pulls, runs),
