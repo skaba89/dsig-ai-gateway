@@ -3,8 +3,9 @@ re-testé sur un vrai Valkey dans tests/integration/test_v12_quotas.py)."""
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
+import anyio
 import fakeredis
 import pytest
 from conftest import FakeOllama, bearer, create_app_with_fake_ollama
@@ -12,7 +13,15 @@ from fastapi.testclient import TestClient
 from gateway.auth import digest
 from gateway.config import Settings
 from gateway.contracts import Principal
-from gateway.quotas import STREAM, PlanBook, ValkeyQuotas, _period_bounds
+from gateway.quota import QuotaExceeded
+from gateway.quotas import (
+    CONCURRENCY_TTL_S,
+    STREAM,
+    PlanBook,
+    QuotaUnavailable,
+    ValkeyQuotas,
+    _period_bounds,
+)
 from redis.exceptions import ConnectionError as RedisConnectionError
 
 KORA = "kora-" + "k" * 40
@@ -194,4 +203,79 @@ async def test_concurrency_limit_blocks_parallel_calls(r):
             async with q.guard(p, "rag_query"):
                 pass
         assert getattr(exc.value, "counter", None) == "concurrency"
-    assert int(r.get("quota:kora-finance:inflight")) == 0
+    assert r.zcard("quota:kora-finance:leases") == 0
+
+
+# --- G05 : une panne ou une annulation ne retire jamais une place pour de bon -------------
+
+BACKEND = Principal(credential_id="k", tenant="guinea-tender-ia", app="gt")  # plan big : 2 places
+
+
+def in_flight(q):
+    return {lim.counter: lim.used for lim in q.usage(BACKEND).limits}["concurrency"]
+
+
+@pytest.mark.asyncio
+async def test_outage_during_confirmation_is_503_and_the_slot_comes_back(r, monkeypatch):
+    now = [datetime(2026, 12, 13, 10, tzinfo=UTC)]
+    q = ValkeyQuotas(r, PlanBook(PLANS), clock=lambda: now[0])
+
+    def down(*_):
+        raise RedisConnectionError("coupure")
+
+    with monkeypatch.context() as cut:
+        cut.setattr(q, "_adjust", down)
+        with pytest.raises(QuotaUnavailable):
+            async with q.guard(BACKEND, "chat", estimate_tokens=10) as res:
+                res.tokens = 3
+        with pytest.raises(LookupError):  # l'erreur d'origine n'est pas masquée par celle de Valkey
+            async with q.guard(BACKEND, "chat"):
+                raise LookupError
+    assert in_flight(q) == 2
+    with pytest.raises(QuotaExceeded):
+        async with q.guard(BACKEND, "chat"):
+            pass
+    now[0] += timedelta(seconds=CONCURRENCY_TTL_S + 1)
+    async with q.guard(BACKEND, "chat"):
+        assert in_flight(q) == 1
+    # Aucun accès gratuit : les deux appels interrompus restent décomptés.
+    assert {lim.counter: lim.used for lim in q.usage(BACKEND).limits}["requests_per_day"] == 3
+
+
+@pytest.mark.asyncio
+async def test_activity_does_not_extend_a_lost_slot(r):
+    now = [datetime(2026, 12, 13, 10, tzinfo=UTC)]
+    q = ValkeyQuotas(r, PlanBook(PLANS), clock=lambda: now[0])
+    lost = q.guard(BACKEND, "chat")
+    await lost.__aenter__()  # processus tué : jamais refermé
+    for _ in range(4):
+        now[0] += timedelta(seconds=CONCURRENCY_TTL_S // 3)
+        async with q.guard(BACKEND, "chat"):
+            pass
+    assert in_flight(q) == 0
+
+
+@pytest.mark.asyncio
+async def test_cancelled_call_returns_its_slot_and_its_units(r):
+    q = ValkeyQuotas(r, PlanBook(PLANS))
+
+    async def slow():
+        async with q.guard(BACKEND, "chat", estimate_tokens=50):
+            await anyio.sleep(30)
+
+    async with anyio.create_task_group() as group:
+        group.start_soon(slow)
+        while not in_flight(q):
+            await anyio.sleep(0.01)
+        group.cancel_scope.cancel()
+    used_now = {lim.counter: lim.used for lim in q.usage(BACKEND).limits}
+    assert used_now["concurrency"] == used_now["requests_per_day"] == used_now["tokens_per_month"] == 0
+
+
+@pytest.mark.asyncio
+async def test_unconfirmed_idempotency_key_is_short_lived(r, monkeypatch):
+    q = ValkeyQuotas(r, PlanBook(PLANS))
+    key = f"quota:{BACKEND.tenant}:idem:lot-1"
+    async with q.guard(BACKEND, "chat", idempotency_key="lot-1"):
+        assert 0 < r.ttl(key) <= CONCURRENCY_TTL_S
+    assert r.ttl(key) > 6 * 86_400
