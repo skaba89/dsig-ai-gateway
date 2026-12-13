@@ -112,7 +112,9 @@ async def query(body: RagQuery, request: Request,
     issues = [] if insufficient else rag.grounding_issues(out.text, hits)
     if issues:
         request.app.state.metrics.rag_ungrounded.labels(issues[0].split(":")[0]).inc()
-    return RagAnswer(answer=out.text, citations=[] if insufficient else rag.cited(out.text, hits),
+    # Un refus ne transporte rien d'autre : le modèle pourrait y ajouter une affirmation non contrôlée.
+    return RagAnswer(answer=rag.INSUFFICIENT if insufficient else out.text,
+                     citations=[] if insufficient else rag.cited(out.text, hits),
                      insufficient_information=insufficient, model=model, request_id=rid,
                      prompt_version=rag.PROMPT_VERSION, grounded=None if insufficient else not issues,
                      grounding_issues=issues)

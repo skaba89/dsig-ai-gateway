@@ -16,6 +16,21 @@ const SHOTS = ENTERPRISE ? "e2e/screenshots/enterprise" : "e2e/screenshots";
 // Ultra-Lite (sans PostgreSQL) : documents et audit sont absents, pas en erreur.
 const UNAVAILABLE = new Set(ENTERPRISE ? [] : ["documents", "audit"]);
 
+const AXE = readFileSync("node_modules/axe-core/axe.min.js", "utf-8");
+
+/** Règles WCAG 2.2 A et AA vérifiables automatiquement ; ne remplace pas un essai au lecteur d'écran. */
+async function accessible(page: Page, screen: string) {
+  await page.evaluate(AXE);
+  const problems = await page.evaluate(async () => {
+    const run = (globalThis as any).axe.run;
+    const { violations, passes } = await run(document, {
+      runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] });
+    if (!passes.length) return ["aucune règle exécutée"];
+    return violations.map((v: any) => `${v.id} : ${v.nodes.map((n: any) => n.target.join(" ")).join(", ")}`);
+  });
+  expect.soft(problems, `accessibilité : ${screen}`).toEqual([]);
+}
+
 async function login(page: Page) {
   await page.goto("/");
   await page.getByLabel("Jeton opérateur").fill(TOKEN);
@@ -29,6 +44,7 @@ test("accès refusé sans jeton valide, et API fermée sans session", async ({ p
   await page.getByLabel("Jeton opérateur").fill("mauvais-jeton-mauvais-jeton-0000");
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page.getByRole("alert")).toHaveText("Jeton refusé.");
+  await accessible(page, "connexion");
   await page.screenshot({ path: `${SHOTS}/00-acces-refuse.png`, fullPage: true });
 });
 
@@ -44,6 +60,7 @@ test("les 13 écrans : données réelles ou état « indisponible » explicite, 
     } else {
       await expect(page.locator('[data-state="error"]')).toHaveCount(0);
     }
+    await accessible(page, id);
     await page.screenshot({ path: `${SHOTS}/${String(i + 1).padStart(2, "0")}-${id}.png`, fullPage: true });
   }
   await page.goto("/#modeles");
@@ -95,6 +112,7 @@ test("playground : appel réel via le BFF", async ({ page }) => {
     await page.reload();
     await expect(latencies).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await accessible(page, `cockpit ${width}px`);
     await page.screenshot({ path: `${SHOTS}/16-cockpit-${width}px.png`, fullPage: true });
   }
   await page.keyboard.press("Tab");

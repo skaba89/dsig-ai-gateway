@@ -12,6 +12,19 @@ if [[ "$AI_MODEL" == "qwen3:4b-q4_K_M" && "${QUALIFY_0_6B_FALLBACK:-0}" == 1 ]];
   else log "qwen3:0.6b ignore : capacite inferieure a ${reserve_mib}+1200 Mio"; fi
 fi
 : > state/models.lock
+# Ollama n'a pas d'acces Internet en service : reseau temporaire, retire meme en cas d'echec.
+ollama_id="$(compose ps -q ollama)"
+[[ -n "$ollama_id" ]] || die "Ollama n'est pas demarre (scripts/02-infrastructure.sh)"
+pull_net="$PROJECT-telechargement"
+close_net() {
+  docker network disconnect -f "$pull_net" "$ollama_id" >/dev/null 2>&1 || true
+  docker network rm "$pull_net" >/dev/null 2>&1 || log "ATTENTION : reseau $pull_net a retirer a la main"
+}
+trap close_net EXIT
+docker network inspect "$pull_net" >/dev/null 2>&1 || docker network create "$pull_net" >/dev/null
+docker network connect "$pull_net" "$ollama_id" 2>/dev/null \
+  || docker inspect -f '{{json .NetworkSettings.Networks}}' "$ollama_id" | grep -q "\"$pull_net\"" \
+  || die "connexion d'Ollama au reseau $pull_net impossible"
 for m in "${models[@]}"; do
   log "pull $m"
   compose exec -T ollama ollama pull "$m"

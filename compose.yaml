@@ -20,7 +20,8 @@ services:
     # est le minimum qui le contient. Le 0.6B optionnel exige un opt-in opérateur.
     mem_limit: ${OLLAMA_MEM_LIMIT:-4g}
     cpus: ${OLLAMA_CPUS:-2.0}
-    networks: [private, download]
+    # Aucun acces Internet en service : scripts/03-models.sh en ouvre un le temps d'un telechargement.
+    networks: [private]
     healthcheck:
       test: ["CMD", "ollama", "list"]
       interval: 30s
@@ -65,7 +66,11 @@ services:
 networks:
   private:
     internal: true
+  # Sortie Internet, pour l'overlay d'observabilite seulement (notifications).
   download: {}
-  ingress: {}
+  # Necessaire au port publie sur 127.0.0.1 ; sans traduction d'adresse, la passerelle ne sort pas.
+  ingress:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: 'false'
 volumes:
   models: {}

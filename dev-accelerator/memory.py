@@ -87,7 +87,10 @@ def main():
         stream.reconfigure(encoding="utf-8", errors="replace")
     text = FILE.read_text("utf-8")
     if args.action == "add":
-        text = add(text, args.title, args.preuves, args.pourquoi, date.today().isoformat())
+        try:
+            text = add(text, args.title, args.preuves, args.pourquoi, date.today().isoformat())
+        except ValueError as error:
+            parser.error(str(error))
     problems = check(text, FILE.parents[1])
     for problem in problems:
         print(problem, file=sys.stderr)
