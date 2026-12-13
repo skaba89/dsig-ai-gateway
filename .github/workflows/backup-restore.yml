@@ -4,7 +4,16 @@ name: backup-restore
 # et RPO. Ce n'est pas le VPS : les durées sont celles du runner.
 on:
   pull_request:
-    paths: ["scripts/**", "compose*.yaml", "app/migrations/**", ".github/workflows/backup-restore.yml"]
+    paths:
+      - scripts/lib.sh
+      - scripts/keys.py
+      - scripts/01-bootstrap.sh
+      - scripts/06-database.sh
+      - scripts/10-backup.sh
+      - scripts/18-restore-test.sh
+      - "compose*.yaml"
+      - "app/migrations/**"
+      - .github/workflows/backup-restore.yml
   push:
     branches: [main, "integration/**"]
   workflow_dispatch:
