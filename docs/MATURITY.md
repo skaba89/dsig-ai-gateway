@@ -1,4 +1,7 @@
-# Matrice de maturité (2026-12-09, campagne V11–V20)
+# Matrice de maturité
+
+Mise à jour le 13 décembre 2026 : **66/100**, voir [la campagne G01–G30](CAMPAIGN-G01-G30.md).
+Les lignes non modifiées gardent leurs preuves d'origine.
 
 Référence : `integration/v11-v20` au commit `7c1b6db` — CI `ci` (48199039760),
 `integration` (48199039856), `backup-restore` (48199039754) **vertes**.
@@ -37,12 +40,24 @@ Un runner GitHub n'est **pas** l'environnement cible : rien ne dépasse 70.
 | V12 Quotas et facturation | — | **70** | réservation atomique Lua contre Valkey réel : 40 appels concurrents, limite 7 → exactement 7 ; remboursements | charge réelle en REC |
 | V14 Cockpit | — | **70** | Playwright navigateur → BFF → passerelle, **deux profils** : Ultra-Lite, et Enterprise contre **PostgreSQL et Valkey réels** (document ingéré, travail soumis, ligne d'audit et compteurs de quota relus à l'écran, 4/4 sans test ignoré) ; 13 écrans sur sources réelles ; modèle et embedding simulés (mesurés par `rag-eval`) | déploiement sur le VPS |
 | V15 SDK Python / TypeScript | — | **70** | contrat contre l'application réelle ; TS bout en bout ; types générés et vérifiés | publication + adoption par une application |
-| V17 Observabilité | — | **50** | règles et configuration validées (promtool, amtool), tests unitaires d'alertes ; jamais exécutée contre la passerelle en marche | Prometheus réel sur le VPS, envoi Telegram vérifié |
+| V17 Observabilité | 50 | **70** | Prometheus et Alertmanager réels en CI : alerte déclenchée puis retour à la normale, API Telegram simulée (#111, run 49095185037) | Prometheus réel sur le VPS, envoi Telegram vérifié |
 | V27 Workflows et gouvernance des approbations | — | **70** | PR #56 (`2d1c4b7`) : audit PostgreSQL durable d'abord, puis Valkey ; annulation durable restaurée après une perte de Valkey ; `TRUNCATE` du journal refusé ; séparation des responsabilités ; 12 tests d'intégration contre PostgreSQL et Valkey réels ; relecture indépendante de chaque SHA (`docs/QUALIFICATION.md`) | consommateur d'événements, planificateur et routes raccordés, puis qualification sur le VPS |
 | V19 Livraison (GHCR, signature, porte) | — | **50** | images, Trivy, SBOM, signature/vérification réelles (registre jetable) ; porte testée ; **aucune publication réelle** | clé DSIG + première version publiée + REC |
 | V31 Contrôles métier déterministes | — | **70** | moteur interne et décisions persistantes testés en CI avec PostgreSQL. [Intégration exacte après #72](https://github.com/skaba89/dsig-ai-gateway/actions/runs/48392989599) | API et SDK relus, intégrations SaaS avec contrôle et décision, puis recette cible |
 
-## Score proposé sur la branche d’intégration au 10 décembre 2026
+## Score au 13 décembre 2026
+
+**66 / 100** (1 315 / 20 = 65,75). Avant : 65 (1 295 / 20 = 64,75).
+
+Seule l'observabilité change, de 50 à 70 : la chaîne d'alerte tourne désormais en CI avec de vrais Prometheus et
+Alertmanager. Les autres lots corrigent des défauts ou renforcent des preuves à niveau égal, sans point ajouté.
+La note d'inférence (70) vient de `qwen3:1.7b` mesuré sur le VPS. Elle ne vaut pas pour `qwen3:4b`, modèle par
+défaut actuel, qui n'y tient pas.
+
+Les objectifs 75 à 99 restent hors d'atteinte sur runner : 85 exige le VPS, 95 la production supervisée,
+99 un client réel et un audit externe.
+
+## Score au 10 décembre 2026
 
 **65 / 100** (1 295 / 20 = 64,75). Base officielle sur `main` au début de la
 vague, **64 / 100** (1 215 / 19 = 63,9). Le recalcul reprend les objectifs, la

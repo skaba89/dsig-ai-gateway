@@ -27,3 +27,15 @@ Le détail de la campagne initiale est dans [le journal du 13 décembre 2026](JO
 - Statut : actif
 - Preuves : #99, `d2c37a5`, #101
 - Pourquoi : restent ouverts la relecture par un tiers et l'essai sur Windows 11 et dans Cursor.
+
+## 2026-12-13 — Plafonner le cache des invites d'Ollama à 256 Mio
+
+- Statut : actif
+- Preuves : #106, `compose.yaml`
+- Pourquoi : sans plafond, qwen3:4b est tué sous 4 Gio avant la 20e requête différente ; 80 requêtes sur 80 avec.
+
+## 2026-12-13 — Ollama et la passerelle n'ont pas d'accès permanent à Internet
+
+- Statut : actif
+- Preuves : #112, `docs/SECURITY.md`
+- Pourquoi : souveraineté des données ; seul le téléchargement d'un modèle ouvre un réseau temporaire.
