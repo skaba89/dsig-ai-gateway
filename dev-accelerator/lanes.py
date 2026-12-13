@@ -4,6 +4,8 @@ import json
 import re
 import shutil
 import subprocess
+import sys
+from itertools import combinations
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -13,7 +15,7 @@ def git(*args):
     exe = shutil.which("git")
     if not exe:
         raise FileNotFoundError("git")
-    return subprocess.check_output([exe, *args], text=True).strip()  # noqa: S603 - no shell
+    return subprocess.check_output([exe, *args], text=True, encoding="utf-8").strip()  # noqa: S603 - no shell
 
 
 def validate(plan):
@@ -38,12 +40,40 @@ def check(paths, allowed):
         raise ValueError(f"diff vide ou hors périmètre {sorted(extra)}")
 
 
+def conflicts(branches, base):
+    """Compare chaque paire de branches par une fusion simulée, sans toucher aux fichiers."""
+    if len(set(branches)) < 2:
+        raise ValueError("au moins deux branches")
+    heads = {b: git("rev-parse", "--verify", "--end-of-options", b + "^{commit}") for b in branches}
+    found = []
+    for one, two in combinations(heads, 2):
+        a, b = heads[one], heads[two]
+        touched = [set(git("diff", "--no-renames", "--name-only", "-z", f"{base}...{x}").split("\0")) - {""}
+                   for x in (a, b)]
+        result = subprocess.run(  # noqa: S603 - no shell
+            [shutil.which("git"), "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", a, b],
+            capture_output=True, text=True, encoding="utf-8")
+        if result.returncode not in (0, 1):
+            raise RuntimeError(result.stderr.strip() or "git merge-tree (Git 2.38 requis)")
+        clash = [x for x in result.stdout.split("\0")[1:] if x] if result.returncode else []
+        found.append({"branches": [one, two], "conflicts": clash,
+                      "shared": sorted((touched[0] & touched[1]) - set(clash))})
+    return found
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["start", "review"])
-    parser.add_argument("lane")
-    parser.add_argument("--base", default="integration/dev-accelerator")
+    parser.add_argument("action", choices=["start", "review", "conflicts"])
+    parser.add_argument("lane", nargs="+", help="un lot, ou les branches à comparer avec conflicts")
+    parser.add_argument("--base", default="origin/main")
     args = parser.parse_args()
+    if args.action == "conflicts":
+        found = conflicts(args.lane, args.base)
+        print(json.dumps(found, indent=1))
+        return int(any(pair["conflicts"] for pair in found))
+    if len(args.lane) != 1:
+        parser.error("un seul lot attendu")
+    args.lane = args.lane[0]
     plan = json.loads((HERE / "owners.json").read_text())
     validate(plan)
     lane = plan[args.lane]
@@ -75,7 +105,8 @@ def main():
             git("merge-base", "--is-ancestor", "dev-accelerator/" + dep, base)
         check(git("diff", "--no-renames", "--name-only", base, branch).splitlines(), lane["files"])
         git("diff", "--check", base, branch)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
