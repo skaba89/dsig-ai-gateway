@@ -1,0 +1,79 @@
+name: dev-accelerator-qualification
+# Qualification independante du module dev-accelerator. Aucun secret, aucun deploiement, lecture seule.
+on:
+  pull_request:
+    paths:
+      - "dev-accelerator-qualification/**"
+      - .github/workflows/dev-accelerator-qualification.yml
+permissions:
+  contents: read
+concurrency:
+  group: dev-accel-qualif-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  module:
+    name: module candidat (${{ matrix.os }}, rg=${{ matrix.rg }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, rg: "oui" }
+          - { os: ubuntu-24.04, rg: "non" }
+          - { os: windows-2025, rg: "oui" }
+          - { os: windows-2025, rg: "non" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-python@v7.1.0
+        with: { python-version: "3.12" }
+      - name: candidat exact (CANDIDATE.json) dans un chemin avec espace et accent
+        run: python dev-accelerator-qualification/checkout_candidate.py "$RUNNER_TEMP/Projet été"
+      - name: ripgrep present ou absent
+        env: { WANT: "${{ matrix.rg }}" }
+        run: |
+          if [[ "$WANT" == oui ]]; then
+            command -v rg || { [[ "$RUNNER_OS" == Windows ]] && choco install ripgrep -y --no-progress || sudo apt-get install -y ripgrep; }
+            rg --version | head -1
+          else
+            while command -v rg >/dev/null; do f="$(command -v rg)"; mv "$f" "$f.off" 2>/dev/null || sudo mv "$f" "$f.off"; hash -r; done
+            ! command -v rg
+          fi
+      - name: tests du module
+        run: cd "$RUNNER_TEMP/Projet été" && python -B -m unittest discover -v -s dev-accelerator
+      - name: cycle d'installation sous Windows PowerShell 5.1
+        if: runner.os == 'Windows' && matrix.rg == 'oui'
+        shell: powershell
+        run: |
+          $repo = (Get-ChildItem -LiteralPath $env:RUNNER_TEMP -Directory -Filter 'Projet*').FullName
+          & .\dev-accelerator-qualification\windows_cycle.ps1 -Repo $repo
+
+  classement:
+    name: classement des échecs CI (règles, candidat, Ollama réel)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: candidat exact
+        run: python3 dev-accelerator-qualification/checkout_candidate.py "$RUNNER_TEMP/candidat"
+      - name: modèles locaux sur runner isolé (aucun service permanent)
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do docker pull -q ollama/ollama:0.40.21 && break; [[ "$attempt" -eq 3 ]] && exit 1; sleep $((attempt * 10)); done
+          docker run -d --rm --name qualif-ollama --memory 6g --cpus 4 -p 127.0.0.1:11434:11434 \
+            -e OLLAMA_NO_CLOUD=1 -e OLLAMA_MAX_LOADED_MODELS=1 -e OLLAMA_NUM_PARALLEL=1 ollama/ollama:0.40.21
+          trap 'docker stop qualif-ollama >/dev/null' EXIT
+          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:11434/api/tags >/dev/null && break; sleep 1; done
+          docker exec qualif-ollama ollama pull qwen3:1.7b >/dev/null 2>&1
+          docker exec qualif-ollama ollama pull qwen3:4b-q4_K_M >/dev/null 2>&1
+          mkdir -p out
+          python3 dev-accelerator-qualification/ci_eval.py --engine "$RUNNER_TEMP/candidat/dev-accelerator/engine.py" \
+            --ollama qwen3:1.7b qwen3:4b-q4_K_M --out out/ci-ollama.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with: { name: classement-ci, path: out/, if-no-files-found: error }
