@@ -7,7 +7,7 @@ Extension facultative du dépôt Gateway. Pour une évaluation locale, réunir l
 | skills | catalogue, adapters, ASSISTANTS, test_skills | aucune |
 | engine | engine, ENGINE, test_engine | gh en lecture Actions pour ci seulement |
 | ops | scripts shell et PowerShell, setup_dev, test_setup, INSTALL | skills avant installation |
-| control | README, MEMORY, JOURNAL, memory, test_memory, owners, lanes, test_lanes, benchmark, results | engine pour les mesures, tous les lots pour la qualification |
+| control | README, MEMORY, JOURNAL, memory, test_memory, owners, lanes, test_lanes, guard, test_guard, benchmark, results | engine pour les mesures, tous les lots pour la qualification |
 
 La [matrice exhaustive](owners.json) complète docs/OWNERSHIP.md. Toute extension de périmètre demande une revue préalable. Les lots sont développables indépendamment, donc needs est vide. Ajouter dans needs les lots dont les commits doivent être ancêtres de la base avant revue, dans un ordre topologique.
 
@@ -40,6 +40,19 @@ fichiers en conflit et ceux modifiés des deux côtés, et rend 1 si un conflit 
 Start crée le dossier frère engine ou affiche l'état du travail interrompu. Il ne réinitialise rien. Review exige la bonne branche, une base à jour, les dépendances, un état propre et un diff non vide limité aux fichiers attribués. La base est origin/main ; utiliser --base pour choisir une autre référence locale vérifiée. Après publication par API, comparer les arbres Git avant de contrôler une copie locale car les identifiants de commits peuvent différer.
 
 Les worktrees isolent les fichiers de travail et partagent les références Git. Chaque agent doit rester dans son répertoire. Cette vérification ne constitue pas un bac à sable de sécurité. Exiger une revue humaine des diffs, les tests du module, les contrôles du dépôt et la CI verte avant toute décision. Aucune fusion par cet outil.
+
+## Garde-fou avant PR
+
+```sh
+git fetch
+python3 dev-accelerator/guard.py --avec origin/autre-branche
+```
+
+Guard lit les lignes ajoutées depuis la base, sans modèle ni réseau, et ne modifie rien. Il rend 1 si un point est
+bloquant : clé ou jeton, fichier de secrets, action GitHub sans version exacte, script distant exécuté sans lecture,
+marqueur de conflit, fichier de plus de 1 Mo, conflit réel avec une branche citée. Les points à justifier (test ignoré
+ou supprimé, échec toléré, règle désactivée, image latest, branche en retard) sont à expliquer dans la PR. Il indique
+aussi les propriétaires concernés selon docs/OWNERSHIP.md. Il complète gitleaks, les tests et la revue, sans les remplacer.
 
 ## Mémoire
 

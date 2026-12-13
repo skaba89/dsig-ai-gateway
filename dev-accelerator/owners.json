@@ -39,6 +39,8 @@
       "dev-accelerator/owners.json",
       "dev-accelerator/lanes.py",
       "dev-accelerator/test_lanes.py",
+      "dev-accelerator/guard.py",
+      "dev-accelerator/test_guard.py",
       "dev-accelerator/benchmark.py",
       "dev-accelerator/results.json",
       "dev-accelerator/MEMORY.md",
