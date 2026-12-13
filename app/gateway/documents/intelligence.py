@@ -155,9 +155,23 @@ CURRENCIES = [(r"\bGNF\b|\bFG\b|francs? guineens?", "GNF"), (r"\bEUR\b|€|\beur
 _CURRENCY_RE = [(re.compile(p, re.I), code) for p, code in CURRENCIES]
 
 
+# Jour amputé par une mauvaise lecture : « l5/03/2026 » ou « 1 5/03/2026 » n'est pas le 5 mars.
+_CUT_DAY = re.compile(r"[OoIlSsBZz|\]\[]$|(?:^|[^\w/.-])[\dOoIl|] $")
+_DATE_LIKE = re.compile(r"(?=\S*\d)\w{1,4}\s?[/.-]\s?\w{1,4}\s?[/.-]\s?\w{2}"
+                        r"|\b(?:" + "|".join(MONTHS) + r")\b", re.I)
+
+
+def _cut_day(text: str, m: re.Match[str]) -> bool:
+    if re.match(r"\d{4}", m[0]):  # AAAA-MM-JJ : le jour est à la fin (« 2026-03-2B »)
+        return bool(re.match(r"[OoIlSsBZz|\]\[]", text[m.end():]))
+    return not re.match(r"\d{2}", m[0]) and bool(_CUT_DAY.search(text[:m.start()]))
+
+
 def _dates(text: str) -> list[date]:
     found: list[tuple[int, date]] = []
     for m in _DATE_NUM_RE.finditer(text):
+        if _cut_day(text, m):
+            continue
         if m.group(1):
             d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
         else:
@@ -167,6 +181,8 @@ def _dates(text: str) -> list[date]:
         except ValueError:
             continue
     for m in _DATE_TXT_RE.finditer(text):
+        if _cut_day(text, m):
+            continue
         try:
             found.append((m.start(), date(int(m.group(3)), MONTHS[m.group(2).lower()], int(m.group(1)))))
         except ValueError:
@@ -395,6 +411,8 @@ def _labeled_date(name: str, lines: list[_Line]) -> ExtractedField | None:
             found = _dates(tail)
             if found:
                 return _field(name, found[0].isoformat(), CONF_SAME_LINE, line)
+            if _DATE_LIKE.search(tail):
+                continue  # une date est écrite ici mais illisible : ne pas en prendre une autre
             if i + 1 < len(lines):
                 next_line = lines[i + 1]
                 if next_line.page == line.page and not _OTHER_DATE_LABELS.search(next_line.low):
@@ -504,6 +522,15 @@ def _alternate_value(name: str, check: OcrLineCheck, source: _Line) -> str | Non
     return format_amount(amounts[0][0]) if len(amounts) == 1 and not amounts[0][1] else None
 
 
+# « 2O26 », « 12345678OA » : lettre lue à la place d'un chiffre.
+_MISREAD_ID = re.compile(r"\d[OoIl|]")
+
+
+def _doubtful_identifier(field: ExtractedField) -> bool:
+    cut = field.name == "numero" and re.search(re.escape(field.value) + r"[-/]\s*$", field.evidence)
+    return bool(cut or _MISREAD_ID.search(field.value))
+
+
 def _field_verification(fields: dict[str, ExtractedField], lines: list[_Line],
                         amounts: dict[str, tuple[ExtractedField | None, bool]]) -> list[str]:
     sources: dict[tuple[int, str], _Line] = {}
@@ -516,6 +543,8 @@ def _field_verification(fields: dict[str, ExtractedField], lines: list[_Line],
             field.review_reasons.append("montant_ambigu")
         if name in DATE_LABELS and _conflicting_labeled_date(name, lines, field.value):
             field.review_reasons.append("date_contradictoire")
+        if name in ("numero", "nif", "rccm") and _doubtful_identifier(field):
+            field.review_reasons.append("identifiant_douteux")
         if name == "devise" and field.confidence == CONF_INFERRED:
             field.review_reasons.append("devise_multiple")
         if field.origin == "ocr" and name in _CRITICAL_FIELDS:

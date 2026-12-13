@@ -6,7 +6,7 @@ Cas construits après lecture du code : ils prouvent la non-régression des déf
 from __future__ import annotations
 
 import random
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
@@ -70,8 +70,8 @@ def test_dates_ignore_impossible_values_and_references():
     assert dates("45/13/2026 AB-12/05/2026-X 12/05/2026/7") == []
 
 
-def invoice(*lines: str):
-    text = "\n".join(["FACTURE N° 12", "Date : 12/05/2026", *lines])
+def invoice(*lines: str, head: tuple[str, ...] = ("FACTURE N° 12", "Date : 12/05/2026")):
+    text = "\n".join([*head, *lines])
     return analyze(OcrResult(mime_type="text/plain", pages=[OcrPage(number=1, text=text, method="text_layer")]))
 
 
@@ -123,3 +123,48 @@ def test_random_amounts_are_exact_or_flagged():
         assert got in (None, expected), (text, got)
         exact, flagged = exact + (got is not None), flagged + (got is None)
     assert exact > 1200 and flagged > 300
+
+
+def read_date(*lines: str) -> str | None:
+    fields = invoice(*lines, head=("FACTURE N° 12",)).fields
+    return next((f.value for f in fields if f.name == "date_document"), None)
+
+
+def test_random_dates_are_exact_or_missing():
+    """Une confusion d'OCR ou un chiffre détaché ne doit jamais donner une autre date."""
+    rng = random.Random(20261213)
+    confused = str.maketrans({"0": "O", "1": "l", "5": "S", "2": "Z", "8": "B"})
+    months = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
+              "octobre", "novembre", "décembre"]
+    exact = missing = 0
+    for _ in range(3000):
+        day = date(2026, 1, 1) + timedelta(days=rng.randrange(0, 365))
+        text = rng.choice([day.strftime("%d/%m/%Y"), day.strftime("%d-%m-%Y"), day.isoformat(),
+                           f"{day.day} {months[day.month - 1]} {day.year}"])
+        damage = rng.random()
+        if damage < 0.4:
+            i = rng.choice([k for k, c in enumerate(text) if c.isdigit()])
+            text = text[:i] + text[i].translate(confused) + text[i + 1:]
+        elif damage < 0.6:
+            text = text[0] + " " + text[1:]
+        got = read_date(f"Date : {text}", "Livraison le 28/12/2026")
+        assert got in (None, day.isoformat()), (text, got)
+        exact, missing = exact + (got is not None), missing + (got is None)
+    assert exact > 1200 and missing > 700
+
+
+def test_next_line_is_still_read_when_the_label_is_alone():
+    assert read_date("Date :15/03/2026") == read_date("Date :", "15/03/2026") == "2026-03-15"
+
+
+@pytest.mark.parametrize("lines,field", [
+    (["NIF : 12345678OA"], "nif"), (["RCCM : GN.TCC.2O26.B.12345"], "rccm"),
+    (["FACTURE N° FA-2026-", "0012"], "numero"), (["FACTURE N° FA-2026-0O12"], "numero"),
+])
+def test_misread_identifiers_are_flagged(lines, field):
+    assert f"identifiant_douteux:{field}" in invoice(*lines, head=("FACTURE",)).review_reasons
+
+
+def test_clean_identifiers_are_not_flagged():
+    found = invoice("FACTURE N° BO2026-0012", "NIF : 123456789A", "RCCM : GN.TCC.2026.B.12345", head=())
+    assert not [r for r in found.review_reasons if r.startswith("identifiant")]
