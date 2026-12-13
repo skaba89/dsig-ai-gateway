@@ -4,8 +4,8 @@ groups:
   - name: dsig-host
     rules:
       - alert: MemoireDisponibleBasse
-        # Réserve hôte = max(1 Gio, 10 % RAM) : en dessous, les SaaS DSIG sont menacés.
-        expr: node_memory_MemAvailable_bytes < clamp_min(node_memory_MemTotal_bytes * 0.10, 1073741824)
+        # Réserve hôte = max(3 Gio, 10 % RAM), comme scripts/membudget.py : en dessous, les SaaS DSIG sont menacés.
+        expr: node_memory_MemAvailable_bytes < clamp_min(node_memory_MemTotal_bytes * 0.10, 3221225472)
         for: 2m
         labels: {severity: critical}
         annotations: {summary: "MemAvailable sous la réserve hôte ({{ $value | humanize1024 }}o)"}

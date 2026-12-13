@@ -13,7 +13,7 @@ if [[ ! -s secrets/prometheus_token ]]; then
 fi
 if [[ ! -s secrets/telegram_bot_token || -z "${TELEGRAM_CHAT_ID:-}" ]]; then
   log "Telegram non configuré : alertes visibles dans Alertmanager seulement"
-  : > secrets/telegram_bot_token
+  [[ -e secrets/telegram_bot_token ]] || : > secrets/telegram_bot_token   # jamais effacer un jeton existant
   chat="-1"
 else
   [[ "$TELEGRAM_CHAT_ID" =~ ^-?[0-9]+$ ]] || die "TELEGRAM_CHAT_ID invalide"
