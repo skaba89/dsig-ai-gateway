@@ -1,22 +1,29 @@
-# Journal de qualification du 13 décembre 2026
+# Mémoire du projet
 
-## DEV01 — Base et décisions
+Décisions encore valables, une par section, la plus récente en bas. Ajouter avec `memory.py add`, contrôler avec
+`memory.py check`. Une décision dépassée passe au statut `remplacé` et garde ses preuves.
+Le détail de la campagne initiale est dans [le journal du 13 décembre 2026](JOURNAL-2026-12-13.md).
 
-Base distante et locale cc363bf0cba8ef0e20672276a11715a5208c7a9c, PR #92 intégrée. 77 branches retournées au premier relevé. PR métier #86 D01–D12 ouverte, exclue. Sources lues sur cette base dans README, docs/OWNERSHIP, MATURITY, QUALIFICATION, GO-NO-GO, qualification/RESULTATS et cursor-industrialisation/COORDINATION. La qualification OVH et les scores métier n'accordent aucun droit de production au module. Réutiliser Git, les contrôles existants, scripts/qualification et le contrat /v1/chat. Préserver les responsabilités Cursor, sécurité, fondation et quotas.
+## 2026-12-13 — Le module ne touche ni au routeur ni aux quotas de la Gateway
 
-Linux, Python 3.12.16 dans un environnement existant, Git 2.53.0, rg 16.0.0, gh 2.46.0, Docker CLI 29.1.3, Ruff 0.17.6. Claude Code 2.1.346 et Codex 0.177.4 détectés. Cursor et PowerShell absents. Aucune découverte de SKILL.md ou configuration MCP suivie sur main. Le fichier AGENTS.md de Cursor reste circonscrit à son dossier. Aucun inventaire des secrets, droits personnels, abonnements ou profils Windows. Aucun nouvel abonnement ni processus permanent. Facturation et consommation fournisseur inconnues.
+- Statut : actif
+- Preuves : `docs/OWNERSHIP.md`, `dev-accelerator/owners.json`
+- Pourquoi : outil de développement local, sans service permanent.
 
-Chaque lot écrit exclusivement dans les chemins déclarés dans owners.json. Le fichier de matrice lui-même relève de control. La branche locale temporaire feature/dev-accel-foundation observée en cours de campagne a disparu de la liste des worktrees et des branches locales. Recontrôler toute réservation concurrente avant intégration, notamment sur adapters, README et les scripts. Les branches de travail ciblent integration/dev-accelerator et restent indépendantes.
+## 2026-12-13 — Couper les MCP inutiles économise des tokens, pas le module
 
-## Preuves et erreurs
+- Statut : actif
+- Preuves : #98, `dev-accelerator-qualification/RAPPORT.md`
+- Pourquoi : 38 % de tokens en moins sans MCP sur 64 essais ; aucun gain démontré pour le module.
 
-- Skills c9c26da, PR [93](https://github.com/skaba89/dsig-ai-gateway/pull/93). Engine 55c668d, PR [94](https://github.com/skaba89/dsig-ai-gateway/pull/94). Les arbres locaux correspondent aux arbres publiés. Actions vertes pour ces deux lots, runs ci 49078124615 et 49078142518, integration 49078124625 et 49078142485. La CI historique ne découvre pas les tests du module.
-- Ops 73f5361. Linux, audit et dry-run 43 fichiers, installation 43, répétition 0, update 0, suppression 43, rollback 43, suppression finale 43. Refaire sous Windows 11 PowerShell 5.1 avant validation.
-- Validation combinée dans un worktree détaché. 13 tests unittest réussis. Ruff global, Bandit app et ml et export OpenAPI sans écart. Tests ciblés test_migrations_chain via engine, 3 réussis. Diagnostic de la trace de sauvegarde avec logs, code 1 conservé et cible test_q_backup.py retrouvée.
-- Commande métier de ci.yml bloquée lors de TestClient avec attente asyncio, sur la base et la copie de validation. Diagnostic séparé, uniquement en mémoire dans les deux processus pytest, avec délai de polling du sélecteur plafonné à 10 ms pour réveiller la boucle. Même commande et sélection que la CI hors intégration, ML et rag_eval. Avant et après, 652 réussites, 9 ignorés, 23 désélectionnés et 1 échec en 54,33 et 53,89 s. Échec de génération de clé gpg dans test_backup_restore_roundtrip_and_tamper_detection reproduit seul sans adaptation. Ne pas assimiler ce diagnostic à une CI standard réussie. Aucun test retiré du dépôt.
+## 2026-12-13 — Classer les échecs CI par règles, pas par Ollama
 
-## DEV15 — Mesure et décision
+- Statut : actif
+- Preuves : #98, `dev-accelerator-qualification/results/ci-ollama.json`
+- Pourquoi : 21 cas de contrôle justes sur 24 contre 12 pour le meilleur modèle local essayé.
 
-Rejouer python3 dev-accelerator/benchmark.py avec engine sur la base indiquée. Six répétitions alternées avec le même corpus de fichiers admissibles. Comparaison rg littéral brut et sélection filtrée de 1 200 octets par recherche. Critère contrôlé à chaque passage, retrouver la déclaration de classe dans le fichier attendu. Les trois définitions sont conservées. Voir results.json pour les médianes et observations. 4 014 contre 2 435 octets, réduction de 39,3 % entièrement due à QuotaExceeded. Deux recherches ne gagnent rien. Aucune extrapolation à la qualité de génération, aux temps de développement ou aux tokens. Le seuil expérimental fournisseur reste à démontrer.
+## 2026-12-13 — Module corrigé accepté comme outil facultatif, sous conditions
 
-Maturité interne du module **2/5**. Un point par critère validé. Isolation des changements et tests locaux du module acquis. Compatibilité des trois clients et des deux OS, CI standard combinée et benchmark fournisseur à qualité équivalente restent ouverts. GO pour revue isolée. NO-GO pour fusion, activation généralisée ou production. Prochain relevé après validation Windows, chargement réel des assistants, revue MCP, levée des blocages de test et mesures approuvées. Consigner chaque évolution avec date, SHA, lot, décision, PR et preuve expurgée.
+- Statut : actif
+- Preuves : #99, `d2c37a5`, #101
+- Pourquoi : restent ouverts la relecture par un tiers et l'essai sur Windows 11 et dans Cursor.

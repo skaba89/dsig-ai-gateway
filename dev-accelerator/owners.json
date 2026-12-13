@@ -41,7 +41,10 @@
       "dev-accelerator/test_lanes.py",
       "dev-accelerator/benchmark.py",
       "dev-accelerator/results.json",
-      "dev-accelerator/MEMORY.md"
+      "dev-accelerator/MEMORY.md",
+      "dev-accelerator/JOURNAL-2026-12-13.md",
+      "dev-accelerator/memory.py",
+      "dev-accelerator/test_memory.py"
     ],
     "needs": []
   }
