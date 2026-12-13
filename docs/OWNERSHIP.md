@@ -25,11 +25,11 @@ main  ← protégée : fusion uniquement par décision DSIG
 | `app/gateway/contracts/**` | fondation | figé ; modification = PR dédiée |
 | `app/gateway/main.py`, `deps.py`, `auth.py`, `config.py`, `limiter.py`, `llm.py` | fondation | les lots ajoutent des routeurs, pas de middleware |
 | `app/gateway/db/**`, `app/migrations/**`, `app/alembic.ini` | V03 | seul lot à créer des migrations ; les autres demandent une migration à V03 |
-| `app/gateway/queue/**`, `app/worker.py` | V04 | |
+| `app/gateway/queue/**` | V04 | |
 | `app/gateway/documents/**`, `app/gateway/routers/documents.py` | V05 | |
 | `app/gateway/rag/**`, `app/gateway/routers/rag.py` | V06 | |
 | `ml/**` (image séparée) | V07/V10 | dépendances lourdes hors image Ultra-Lite |
-| `multimodal/**` | V08/V09 | désactivé par défaut |
+| `docs/MULTIMODAL.md`, `app/gateway/contracts/multimodal.py` | V08/V09 | contrats seulement |
 | `.github/workflows/**`, `tests/security/**` | sécurité | |
 | `compose.yaml` | fondation | Ultra-Lite |
 | `compose.enterprise.yaml` | fondation, sections ajoutées par V03/V04 | une section de service par lot |
@@ -67,13 +67,25 @@ main
 |---|---|---|
 | `app/gateway/contracts/admin.py`, `quota.py`, `metrics.py`, `routers/metrics.py` | fondation V11-V20 | interfaces stables ; un lot ajoute un champ optionnel par PR dédiée |
 | `scripts/2*.sh`, `docs/DEPLOY-OVH.md` | V11-A qualification OVH | lecture seule par défaut sur le VPS |
-| `app/gateway/router/**`, `app/gateway/llm.py`, `app/gateway/routers/chat.py`, `routers/models.py`, `config/models.json` | V11 routeur | |
-| `app/gateway/quotas/**`, `routers/usage.py`, `config/plans.json`, migration `0003_*` | V12 quotas | seule exception à la règle « migrations = V03 », déclarée ici |
+| `app/gateway/router/**`, `app/gateway/llm.py`, `app/gateway/routers/chat.py`, `routers/models.py`, `app/gateway/router/models.json` | V11 routeur | |
+| `app/gateway/quotas/**`, `routers/usage.py`, `app/gateway/quotas/plans.json`, migration `0003_*` | V12 quotas | seule exception à la règle « migrations = V03 », déclarée ici |
 | `app/gateway/auth.py`, `scripts/keys.py`, `docs/RGPD*.md`, `docs/DPIA*.md`, `docs/RETENTION.md`, migration `0004_*` | V13 sécurité | |
-| `admin/**` (BFF), `dashboard/**` | V14 cockpit | la clé d'administration reste côté serveur (BFF) |
+| `cockpit/**` | V14 cockpit | la clé d'administration reste côté serveur (BFF) |
 | `sdk/**` | V15 SDK | |
-| `integrations/**`, `docs/INTEGRATIONS.md` | V16 intégrations | feature flags désactivés par défaut |
+| `sdk/python/dsig_gateway/integrations/**`, `docs/INTEGRATIONS.md` | V16 intégrations | feature flags désactivés par défaut |
 | `deploy/observability/**`, `scripts/3*.sh` | V17 observabilité | |
 | `scripts/10-backup.sh`, `scripts/18-*.sh`, `docs/PRA.md` | V18 sauvegarde | |
-| `.github/workflows/release.yml`, `deploy/caddy/**`, `deploy/rec/**` | V19 livraison | aucun déploiement sans autorisation |
-| `eval/**`, `docs/QUALIFICATION*.md`, `docs/MATURITY.md`, `docs/GO-NO-GO.md` | V20 qualification | |
+| `.github/workflows/release.yml`, `deploy/caddy/**` | V19 livraison | aucun déploiement sans autorisation |
+| `tests/rag_eval/**`, `docs/QUALIFICATION*.md`, `docs/MATURITY.md`, `docs/GO-NO-GO.md` | V20 qualification | |
+
+## Campagne G01–G30
+
+Une branche `campagne-g/<lot>` et un worktree par lot, tous depuis `main`. Fichiers par lot et dépendances :
+[rapport de campagne](CAMPAIGN-G01-G30.md).
+
+| Chemin | Propriétaire | Remarque |
+|---|---|---|
+| `dev-accelerator/**` | Dev Accelerator | partage interne dans `dev-accelerator/owners.json` |
+| `scripts/qualification/**`, `.github/workflows/model-bench.yml` | G04, G21, G23 | bancs sur runner, jamais sur le VPS |
+| `cursor-industrialisation/**` | Cursor | exclusif |
+| `docs/CAMPAIGN-G01-G30.md` | G30 | |
