@@ -1,4 +1,20 @@
-# Décision GO / NO-GO (2026-12-09, après qualification réelle sur le VPS)
+# Décision GO / NO-GO
+
+## Décision du 13 décembre 2026 (campagne G01–G30)
+
+| Périmètre | Décision | Raison principale |
+|---|---|---|
+| Recette isolée de `main` (`8634c8a`) | **GO** | CI et pilotes Kora et scolaire verts sur l'image exacte |
+| Version antérieure à #106 | **NO-GO** | `qwen3:4b` tué par manque de mémoire après quelques requêtes variées |
+| Dates et montants du RAG acceptés sans relecture | **NO-GO** | 2 injections sur 48 suivies sans être détectées avec `qwen3:4b` |
+| Production | **NO-GO** | pas de signature DSIG, de restauration sur le VPS, de client ni d'audit externe |
+| `qwen3:4b` sur le VPS actuel | **NO-GO** | 7 808 Mio exigés, environ 5,9 Gio disponibles |
+| `qwen3:1.7b` limité au documentaire | **décision DSIG** | 5 760 Mio exigés, bons résultats sur jeux synthétiques |
+| `qwen3:0.6b` comme modèle de réponse | **NO-GO** | dates et dépenses trop souvent fausses |
+
+Preuves, risques et prochaines actions : [rapport de campagne](CAMPAIGN-G01-G30.md).
+
+## Décision du 9 décembre 2026, après qualification réelle sur le VPS
 
 La décision précédente (V03–V10) reste consultable dans l'historique git de ce fichier.
 
@@ -8,7 +24,7 @@ commerciale et OVH reste **NO-GO**. La validation métier des deux SaaS, la
 relecture des SHA critiques et la recette cible restent à réaliser.
 [Résultats et preuves de la vague](handover/CODEX-20261210.md)
 
-## Décision
+### Détail
 
 | Périmètre | Décision | Raison principale |
 |---|---|---|

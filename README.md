@@ -10,8 +10,11 @@ payant, aucun repli vers une API commerciale, aucun secret externe.**
 
 | Profil | Fichiers | Services |
 |---|---|---|
-| Ultra-Lite (VPS actuel) | `compose.yaml` | ollama (`qwen3:0.6b`), gateway |
+| Ultra-Lite | `compose.yaml` | ollama (`qwen3:4b-q4_K_M`), gateway |
 | Enterprise (non qualifié) | `compose.yaml` + `compose.enterprise.yaml` | + PostgreSQL/pgvector, Valkey |
+
+Le modèle par défaut exige **7 808 Mio** de mémoire disponible (`docs/DEPLOY-OVH.md`). Le VPS
+actuel n'en a pas autant : le préflight y refuse l'installation, c'est voulu.
 
 ## Installation (sur le serveur, par l'exploitant)
 
@@ -38,7 +41,9 @@ autres projets Compose, aucune modification de Caddy/DNS/pare-feu.
    clair : `python3 scripts/keys.py migrate` (conserve les clés distribuées).
 3. Si `keys.json` appartient à root : `sudo chown $(id -u):$(id -g) secrets/keys.json`
    (la passerelle ne tourne plus en root).
-4. Le modèle par défaut devient `qwen3:0.6b` (modifiable dans `.env`).
+4. Le modèle par défaut est `qwen3:4b-q4_K_M`. Pour en choisir un autre, ajouter
+   `AI_MODEL` et `AI_ALLOWED_MODELS` dans `.env` ; un `.env` existant n'est jamais réécrit,
+   vérifier donc qu'il ne contient plus `qwen3:0.6b`.
 
 ## Clés d'accès
 
@@ -52,6 +57,8 @@ backend de l'application DSIG l'utilise.
 uv venv -p 3.12 .venv && uv pip install -p .venv -r app/requirements-dev.txt
 .venv/bin/python -m pytest -q
 ```
+
+Outils facultatifs pour les assistants de code (Claude Code, Codex, Cursor) : `dev-accelerator/`.
 
 Documentation : `docs/CONTRACTS.md` (API et données), `docs/OWNERSHIP.md`
 (lots et propriété), `docs/LICENSES.md`, `docs/openapi.json`.

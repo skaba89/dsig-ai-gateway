@@ -12,19 +12,26 @@ Principe : **réserver avant, confirmer après**.
 3. En cas d'échec, toute la réservation est rendue : un appel en erreur ne
    consomme rien.
 
+Concurrence : chaque appel en cours détient un bail daté. Un bail jamais rendu
+(processus tué, Valkey coupé) expire seul au bout de ``CONCURRENCY_TTL_S``, même
+si le tenant continue d'appeler.
+
 Idempotence : une clé d'idempotence déjà vue pour ce tenant ne réserve rien
 une seconde fois. Valkey indisponible : refus (503), jamais d'accès gratuit.
 """
 from __future__ import annotations
 
 import json
+import logging
 import time
+import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import anyio
 from redis import Redis
 from redis.exceptions import RedisError
 from starlette.concurrency import run_in_threadpool
@@ -33,6 +40,7 @@ from ..contracts import Principal
 from ..contracts.admin import QuotaLimit, UsageView
 from ..quota import QuotaExceeded, Reservation
 
+log = logging.getLogger("dsig.gateway.quotas")
 DEFAULT_PLANS = Path(__file__).with_name("plans.json")
 STREAM = "usage:events"
 STREAM_MAXLEN = 200_000
@@ -106,7 +114,8 @@ class PlanBook:
 
 
 # Réservation atomique : vérifie TOUTES les limites puis incrémente TOUT, ou rien.
-# KEYS[i] : compteur ; ARGV : n, puis pour chaque compteur (montant, limite|-1, ttl).
+# KEYS[1..n] : compteurs, KEYS[n+1] : baux de concurrence (membre = appel, score = expiration).
+# ARGV : n, puis pour chaque compteur (montant, limite|-1, ttl), puis (limite, maintenant, ttl, appel).
 _RESERVE = """
 local n = tonumber(ARGV[1])
 for i = 1, n do
@@ -117,6 +126,12 @@ for i = 1, n do
     if cur + amount > limit then return i end
   end
 end
+local leases, base = KEYS[n + 1], 1 + n * 3
+local now, lease_ttl = tonumber(ARGV[base + 2]), tonumber(ARGV[base + 3])
+redis.call('ZREMRANGEBYSCORE', leases, '-inf', now)
+if redis.call('ZCARD', leases) >= tonumber(ARGV[base + 1]) then return n + 1 end
+redis.call('ZADD', leases, now + lease_ttl, ARGV[base + 4])
+redis.call('EXPIRE', leases, lease_ttl)
 for i = 1, n do
   local amount = tonumber(ARGV[1 + (i-1)*3 + 1])
   local ttl = tonumber(ARGV[1 + (i-1)*3 + 3])
@@ -183,24 +198,30 @@ class ValkeyQuotas:
                              remaining))
             out.append(_Line(f"{base}:app:{principal.app}:{name}:{suffix}", name, amount,
                              caps.get(name), ttl, remaining))
-        out.append(_Line(f"quota:{principal.tenant}:inflight", "concurrency", 1, plan.concurrency,
-                         CONCURRENCY_TTL_S, 5))
         return out
 
-    def _try_reserve(self, lines: list[_Line]) -> None:
+    def _leases(self, principal: Principal) -> str:
+        return f"quota:{principal.tenant}:leases"
+
+    def _try_reserve(self, principal: Principal, lines: list[_Line], lease: str) -> None:
         argv: list[int] = [len(lines)]
         for ln in lines:
             argv += [ln.amount, -1 if ln.limit is None else ln.limit, ln.ttl]
+        leases = [self._plan(principal).concurrency, int(self.clock().timestamp()), CONCURRENCY_TTL_S, lease]
         try:
-            failed = int(self._reserve(keys=[ln.key for ln in lines], args=argv))
+            failed = int(self._reserve(keys=[*(ln.key for ln in lines), self._leases(principal)],
+                                       args=[*argv, *leases]))
         except RedisError as exc:
             raise QuotaUnavailable() from exc
+        if failed > len(lines):
+            raise QuotaExceeded("concurrency", 5)
         if failed:
             ln = lines[failed - 1]
             raise QuotaExceeded(ln.counter, ln.retry_after)
 
-    def _adjust(self, lines: list[_Line], deltas: dict[str, int]) -> None:
+    def _adjust(self, principal: Principal, lines: list[_Line], lease: str, deltas: dict[str, int]) -> None:
         pipe = self.r.pipeline()
+        pipe.zrem(self._leases(principal), lease)
         for ln in lines:
             d = deltas.get(ln.counter, 0)
             if d:
@@ -217,7 +238,9 @@ class ValkeyQuotas:
         if idempotency_key:
             idem = f"quota:{principal.tenant}:idem:{idempotency_key}"
             try:
-                first = await run_in_threadpool(self.r.set, idem, "1", nx=True, ex=7 * 86_400)
+                # Durée courte tant que l'appel n'est pas confirmé : si Valkey tombe entre-temps,
+                # la clé ne doit pas faire passer les reprises pour des rejeux gratuits pendant 7 jours.
+                first = await run_in_threadpool(self.r.set, idem, "1", nx=True, ex=CONCURRENCY_TTL_S)
             except RedisError as exc:
                 raise QuotaUnavailable() from exc
             if not first:
@@ -226,31 +249,54 @@ class ValkeyQuotas:
                 yield res
                 return
         lines = self._lines(principal, counter_for(kind), units, max(0, estimate_tokens))
+        lease = uuid.uuid4().hex
         try:
-            await run_in_threadpool(self._try_reserve, lines)
+            await run_in_threadpool(self._try_reserve, principal, lines, lease)
         except BaseException:
             if idem:
-                await run_in_threadpool(self.r.delete, idem)
+                await self._finish(self._forget, idem)
             raise
         try:
             yield res
         except BaseException:
             # Échec : tout est rendu, y compris la clé d'idempotence.
-            await run_in_threadpool(self._release, lines, idem)
+            await self._finish(self._release, principal, lines, lease, idem)
             raise
-        await run_in_threadpool(self._commit, principal, lines, res, units, estimate_tokens)
+        try:
+            await self._finish(self._commit, principal, lines, lease, idem, res, units, estimate_tokens)
+        except RedisError as exc:
+            # La réservation reste décomptée : jamais d'accès gratuit.
+            raise QuotaUnavailable() from exc
 
-    def _release(self, lines: list[_Line], idem: str | None) -> None:
-        self._adjust(lines, {ln.counter: -ln.amount for ln in lines})
-        if idem:
+    @staticmethod
+    async def _finish(func, *args) -> None:
+        """Termine l'écriture même si l'appel est annulé (client parti, délai dépassé)."""
+        with anyio.CancelScope(shield=True):
+            await run_in_threadpool(func, *args)
+
+    def _forget(self, idem: str) -> None:
+        try:
             self.r.delete(idem)
+        except RedisError:
+            log.warning("quota_idempotency_not_released")
 
-    def _commit(self, principal: Principal, lines: list[_Line], res: Reservation, reserved_units: int,
-                reserved_tokens: int) -> None:
-        deltas = {"concurrency": -1, "tokens_per_month": res.tokens - max(0, reserved_tokens)}
+    def _release(self, principal: Principal, lines: list[_Line], lease: str, idem: str | None) -> None:
+        try:
+            self._adjust(principal, lines, lease, {ln.counter: -ln.amount for ln in lines})
+        except RedisError:
+            # L'erreur d'origine prime ; le bail expirera seul et le décompte reste prudent.
+            log.warning("quota_reservation_not_released")
+        if idem:
+            self._forget(idem)
+
+    def _commit(self, principal: Principal, lines: list[_Line], lease: str, idem: str | None,
+                res: Reservation, reserved_units: int, reserved_tokens: int) -> None:
+        deltas = {"tokens_per_month": res.tokens - max(0, reserved_tokens)}
         unit_counter = next(ln.counter for ln in lines)
         deltas[unit_counter] = res.units - reserved_units
-        self._adjust(lines, deltas)
+        self._adjust(principal, lines, lease, deltas)
+        if idem:
+            self.r.expire(idem, 7 * 86_400)
         if res.units or res.tokens:
             event = {"tenant": principal.tenant, "app": principal.app, "kind": res.kind,
                      "units": res.units, "tokens": res.tokens, "ts": f"{time.time():.3f}"}
@@ -274,5 +320,6 @@ class ValkeyQuotas:
                 limits.append(QuotaLimit(counter=f"app:{name}", period=PERIOD[name],
                                          limit=caps[name], used=max(0, app_used)))
         limits.append(QuotaLimit(counter="concurrency", period="instant", limit=plan.concurrency,
-                                 used=max(0, int(self.r.get(f"quota:{principal.tenant}:inflight") or 0))))
+                                 used=int(self.r.zcount(self._leases(principal), f"({now.timestamp()}",
+                                                        "+inf"))))
         return UsageView(tenant=principal.tenant, app=principal.app, plan=plan.name, limits=limits)

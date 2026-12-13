@@ -26,6 +26,7 @@ from ..contracts import (
     OcrResult,
 )
 from ..contracts.documents import FieldName, FieldReading, OcrLineCheck, OcrPage
+from ..numerals import MAGNITUDE_RE, MAGNITUDES, worded_numbers
 
 MAX_LINES = 20_000
 MAX_EVIDENCE = 160
@@ -129,6 +130,11 @@ _AMOUNT_RE = re.compile(
     rf"(?<![\w.,/\u2212-])(?<!\d[ .,'])(?P<sign>[-\u2212] ?)?"
     rf"(\d{{1,3}}(?:{_SEP}\d{{3}})+|\d+)(?:[.,](\d{{1,2}}))?(?![\d/%-])(?!\s*%)"
 )
+_PERCENT = re.compile(r"\d+(?:[.,]\d+)?\s*%")
+# Lettre collee au montant, sauf une devise : « 500K », « 12O00 ».
+_GLUED = re.compile(r"(?!(?:GNF|FG|EUR|USD|XOF|F\s?CFA|F|TTC|HT)\b)[A-Za-z]", re.I)
+# Premier groupe de milliers mal lu : « S 823 » pour 5 823, « l 500 000 » pour 1 500 000.
+_MISREAD_HEAD = re.compile(r"(?<![\w'])[OoIlSsBZz|\]\[]{1,3}[ .,']?$")
 _ASIDE = re.compile(r"\([^()]*[A-Za-z][^()]*\)")
 # « 1,500 » : millier anglo-saxon ou 1,5 a la francaise ? Lu 1500, mais signale.
 _AMBIGUOUS_RE = re.compile(r"^\d{1,3},\d{3}$")
@@ -149,9 +155,23 @@ CURRENCIES = [(r"\bGNF\b|\bFG\b|francs? guineens?", "GNF"), (r"\bEUR\b|€|\beur
 _CURRENCY_RE = [(re.compile(p, re.I), code) for p, code in CURRENCIES]
 
 
+# Jour amputé par une mauvaise lecture : « l5/03/2026 » ou « 1 5/03/2026 » n'est pas le 5 mars.
+_CUT_DAY = re.compile(r"[OoIlSsBZz|\]\[]$|(?:^|[^\w/.-])[\dOoIl|] $")
+_DATE_LIKE = re.compile(r"(?=\S*\d)\w{1,4}\s?[/.-]\s?\w{1,4}\s?[/.-]\s?\w{2}"
+                        r"|\b(?:" + "|".join(MONTHS) + r")\b", re.I)
+
+
+def _cut_day(text: str, m: re.Match[str]) -> bool:
+    if re.match(r"\d{4}", m[0]):  # AAAA-MM-JJ : le jour est à la fin (« 2026-03-2B »)
+        return bool(re.match(r"[OoIlSsBZz|\]\[]", text[m.end():]))
+    return not re.match(r"\d{2}", m[0]) and bool(_CUT_DAY.search(text[:m.start()]))
+
+
 def _dates(text: str) -> list[date]:
     found: list[tuple[int, date]] = []
     for m in _DATE_NUM_RE.finditer(text):
+        if _cut_day(text, m):
+            continue
         if m.group(1):
             d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
         else:
@@ -161,6 +181,8 @@ def _dates(text: str) -> list[date]:
         except ValueError:
             continue
     for m in _DATE_TXT_RE.finditer(text):
+        if _cut_day(text, m):
+            continue
         try:
             found.append((m.start(), date(int(m.group(3)), MONTHS[m.group(2).lower()], int(m.group(1)))))
         except ValueError:
@@ -176,19 +198,34 @@ def _blank_dates(text: str) -> str:
 
 def _amounts(text: str) -> list[tuple[Decimal, bool]]:
     """Montants de la chaine, dans l'ordre : (valeur, ambigu). Negatif si signe
-    « - » ou entre parentheses comptables « (100 000) »."""
+    « - » ou entre parentheses comptables « (100 000) ». « 5 millions » vaut 5 000 000.
+    Un chiffre qui reste hors des montants lus (« 1 5O0 000 », « 500K ») rend tout douteux :
+    la partie lue n'est alors qu'un morceau du nombre ecrit."""
     out: list[tuple[Decimal, bool]] = []
-    text = _blank_dates(text)
+    text = _blank_dates(text).replace("\u2019", "'")
+    rest = _PERCENT.sub(lambda m: " " * len(m.group()), text)
     for m in _AMOUNT_RE.finditer(text):
         whole, cents = m.group(2), m.group(3)
         try:
             value = Decimal(re.sub(_SEP, "", whole)) + (Decimal(cents) / (10 ** len(cents)) if cents else 0)
         except InvalidOperation:
             continue
-        before, after = text[:m.start()].rstrip(), text[m.end():].lstrip()
+        end = m.end()
+        magnitude = MAGNITUDE_RE.match(text, end)
+        if magnitude:
+            if cents is None and _AMBIGUOUS_RE.match(whole):  # « 2,125 millions » : decimales
+                value = Decimal(whole.replace(",", "."))
+            value, end = value * MAGNITUDES[magnitude.group(1).lower()], magnitude.end()
+        rest = rest[:m.start()] + " " * (m.end() - m.start()) + rest[m.end():]
+        glued = _GLUED.match(text, end)
+        before, after = text[:m.start()].rstrip(), text[end:].lstrip()
         if m.group("sign") or (before.endswith("(") and after.startswith(")")):
             value = -value
-        out.append((value, cents is None and bool(_AMBIGUOUS_RE.match(whole))))
+        misread = len(re.split(_SEP, whole)[0]) == 3 and _MISREAD_HEAD.search(text[:m.start()])
+        out.append((value, bool(glued or misread) or (
+            cents is None and magnitude is None and bool(_AMBIGUOUS_RE.match(whole)))))
+    if any(char.isdigit() for char in rest):
+        out = [(value, True) for value, _ in out]
     return out
 
 
@@ -330,6 +367,35 @@ def _labeled_amount(name: str, lines: list[_Line]) -> tuple[ExtractedField | Non
     return None, False
 
 
+def _conflicting_amount(name: str, lines: list[_Line], expected: str) -> bool:
+    """Une autre ligne porte la meme etiquette forte (« net a payer »...) et une autre valeur."""
+    for rx in _AMOUNT_LABEL_RE[name][:4 if name == "montant_ttc" else 2]:
+        for line in lines:
+            tail = _after(rx, line)
+            if tail is None or (name == "montant_ttc" and re.search(r"\bht\b", line.low)):
+                continue
+            found = _amount_tail(tail)
+            if len(found) == 1 and format_amount(found[0][0]) != expected:
+                return True
+    return False
+
+
+_IN_WORDS = re.compile(r"\barretee?s?\b|\bla somme de\b|\ben (?:toutes )?lettres\b")
+
+
+def _words_disagree(lines: list[_Line], expected: str) -> bool:
+    """Le montant « arrete a la somme de ... » en toutes lettres contredit le montant en chiffres."""
+    for i, line in enumerate(lines):
+        mention = _IN_WORDS.search(line.low)
+        if mention is None:
+            continue
+        following = lines[i + 1].norm if i + 1 < len(lines) and lines[i + 1].page == line.page else ""
+        written = worded_numbers(line.norm[mention.start():] + " " + following)
+        if written and format_amount(written[0][2]) != expected:
+            return True
+    return False
+
+
 def _labeled_date(name: str, lines: list[_Line]) -> ExtractedField | None:
     for rx in _DATE_LABEL_RE[name]:
         for i, line in enumerate(lines):
@@ -345,6 +411,8 @@ def _labeled_date(name: str, lines: list[_Line]) -> ExtractedField | None:
             found = _dates(tail)
             if found:
                 return _field(name, found[0].isoformat(), CONF_SAME_LINE, line)
+            if _DATE_LIKE.search(tail):
+                continue  # une date est écrite ici mais illisible : ne pas en prendre une autre
             if i + 1 < len(lines):
                 next_line = lines[i + 1]
                 if next_line.page == line.page and not _OTHER_DATE_LABELS.search(next_line.low):
@@ -454,6 +522,15 @@ def _alternate_value(name: str, check: OcrLineCheck, source: _Line) -> str | Non
     return format_amount(amounts[0][0]) if len(amounts) == 1 and not amounts[0][1] else None
 
 
+# « 2O26 », « 12345678OA » : lettre lue à la place d'un chiffre.
+_MISREAD_ID = re.compile(r"\d[OoIl|]")
+
+
+def _doubtful_identifier(field: ExtractedField) -> bool:
+    cut = field.name == "numero" and re.search(re.escape(field.value) + r"[-/]\s*$", field.evidence)
+    return bool(cut or _MISREAD_ID.search(field.value))
+
+
 def _field_verification(fields: dict[str, ExtractedField], lines: list[_Line],
                         amounts: dict[str, tuple[ExtractedField | None, bool]]) -> list[str]:
     sources: dict[tuple[int, str], _Line] = {}
@@ -461,10 +538,13 @@ def _field_verification(fields: dict[str, ExtractedField], lines: list[_Line],
         sources.setdefault((line.page, _evidence(line)), line)
     reasons: list[str] = []
     for name, field in fields.items():
-        if name in amounts and amounts[name][1]:
+        if name in amounts and (amounts[name][1] or _conflicting_amount(name, lines, field.value)
+                                or (name == "montant_ttc" and _words_disagree(lines, field.value))):
             field.review_reasons.append("montant_ambigu")
         if name in DATE_LABELS and _conflicting_labeled_date(name, lines, field.value):
             field.review_reasons.append("date_contradictoire")
+        if name in ("numero", "nif", "rccm") and _doubtful_identifier(field):
+            field.review_reasons.append("identifiant_douteux")
         if name == "devise" and field.confidence == CONF_INFERRED:
             field.review_reasons.append("devise_multiple")
         if field.origin == "ocr" and name in _CRITICAL_FIELDS:

@@ -14,8 +14,8 @@ if [[ ! -f .env ]]; then
   {
     echo "DSIG_UID=$(id -u)"
     echo "DSIG_GID=$(id -g)"
-    echo "AI_MODEL=qwen3:0.6b"
-    echo "AI_ALLOWED_MODELS=qwen3:0.6b"
+    # Aucun modele ici : le defaut unique vient de compose.yaml et lib.sh. L'ecrire dans
+    # .env le figerait (l'installation neuve demarrait avec un modele non qualifie).
     echo "GATEWAY_PORT=18080"
   } > .env
   log ".env cree"

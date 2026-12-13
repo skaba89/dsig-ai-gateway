@@ -48,7 +48,7 @@ jobs:
         run: |
           for attempt in 1 2 3; do docker pull ollama/ollama:0.40.21 && break; [[ "$attempt" -eq 3 ]] && exit 1; sleep $((attempt * 8)); done
           docker run -d --name eval-ollama --memory 4g --memory-swap 4g -p 127.0.0.1:11434:11434 \
-            -e OLLAMA_MAX_LOADED_MODELS=1 -e OLLAMA_NUM_PARALLEL=1 ollama/ollama:0.40.21
+            -e OLLAMA_MAX_LOADED_MODELS=1 -e OLLAMA_NUM_PARALLEL=1 -e LLAMA_ARG_CACHE_RAM=256 ollama/ollama:0.40.21
           for _ in $(seq 1 60); do curl -sf http://127.0.0.1:11434/api/version && break; sleep 1; done
           docker exec eval-ollama ollama pull bge-m3
           docker exec eval-ollama ollama pull qwen3:4b-q4_K_M

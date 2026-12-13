@@ -159,7 +159,7 @@ SQL
 reserve 4096
 docker_run -d --rm --name "$ollama" --network "$job" --memory 4g --memory-swap 4g \
   -e OLLAMA_NO_CLOUD=1 -e OLLAMA_MAX_LOADED_MODELS=1 -e OLLAMA_NUM_PARALLEL=1 \
-  -e OLLAMA_CONTEXT_LENGTH=2048 ollama/ollama:0.40.21 >/dev/null
+  -e LLAMA_ARG_CACHE_RAM=256 -e OLLAMA_CONTEXT_LENGTH=2048 ollama/ollama:0.40.21 >/dev/null
 for _ in {1..30}; do
   docker exec "$ollama" ollama list >/dev/null 2>&1 && break
   sleep 1

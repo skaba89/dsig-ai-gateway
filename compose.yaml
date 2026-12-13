@@ -14,13 +14,17 @@ services:
       OLLAMA_MAX_LOADED_MODELS: '1'
       OLLAMA_CONTEXT_LENGTH: '2048'
       OLLAMA_MAX_QUEUE: '4'
+      # Cache des invites du moteur : sans plafond, chaque requete differente garde de la memoire
+      # jusqu'a depasser mem_limit. Mesure : qwen3:4b tue avant la 20e requete distincte.
+      LLAMA_ARG_CACHE_RAM: '256'
       OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-10m}
     volumes: [models:/root/.ollama]
     # Qwen3 4B principal (Q4, environ 3,4 Gio résidents). Le plafond de 4 Gio
     # est le minimum qui le contient. Le 0.6B optionnel exige un opt-in opérateur.
     mem_limit: ${OLLAMA_MEM_LIMIT:-4g}
     cpus: ${OLLAMA_CPUS:-2.0}
-    networks: [private, download]
+    # Aucun acces Internet en service : scripts/03-models.sh en ouvre un le temps d'un telechargement.
+    networks: [private]
     healthcheck:
       test: ["CMD", "ollama", "list"]
       interval: 30s
@@ -65,7 +69,11 @@ services:
 networks:
   private:
     internal: true
+  # Sortie Internet, pour l'overlay d'observabilite seulement (notifications).
   download: {}
-  ingress: {}
+  # Necessaire au port publie sur 127.0.0.1 ; sans traduction d'adresse, la passerelle ne sort pas.
+  ingress:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: 'false'
 volumes:
   models: {}

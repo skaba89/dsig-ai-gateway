@@ -1,0 +1,55 @@
+{
+  "skills": {
+    "files": [
+      "dev-accelerator/ASSISTANTS.md",
+      "dev-accelerator/adapters/.cursor/rules/dsig.mdc",
+      "dev-accelerator/adapters/AGENTS.md",
+      "dev-accelerator/adapters/CLAUDE.md",
+      "dev-accelerator/catalog.json",
+      "dev-accelerator/test_skills.py"
+    ],
+    "needs": []
+  },
+  "engine": {
+    "files": [
+      "dev-accelerator/ENGINE.md",
+      "dev-accelerator/engine.py",
+      "dev-accelerator/test_engine.py"
+    ],
+    "needs": []
+  },
+  "ops": {
+    "files": [
+      "dev-accelerator/INSTALL.md",
+      "dev-accelerator/doctor.ps1",
+      "dev-accelerator/install.ps1",
+      "dev-accelerator/install.sh",
+      "dev-accelerator/setup_dev.py",
+      "dev-accelerator/test_setup.py",
+      "dev-accelerator/uninstall.ps1",
+      "dev-accelerator/uninstall.sh",
+      "dev-accelerator/update.ps1",
+      "dev-accelerator/update.sh"
+    ],
+    "needs": []
+  },
+  "control": {
+    "files": [
+      "dev-accelerator/README.md",
+      "dev-accelerator/owners.json",
+      "dev-accelerator/lanes.py",
+      "dev-accelerator/test_lanes.py",
+      "dev-accelerator/guard.py",
+      "dev-accelerator/test_guard.py",
+      "dev-accelerator/delivery.py",
+      "dev-accelerator/test_delivery.py",
+      "dev-accelerator/benchmark.py",
+      "dev-accelerator/results.json",
+      "dev-accelerator/MEMORY.md",
+      "dev-accelerator/JOURNAL-2026-12-13.md",
+      "dev-accelerator/memory.py",
+      "dev-accelerator/test_memory.py"
+    ],
+    "needs": []
+  }
+}

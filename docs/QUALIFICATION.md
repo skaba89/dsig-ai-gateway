@@ -1,5 +1,8 @@
 # Qualification réelle sur le VPS OVH (2026-12-09)
 
+Aucune mesure n'a été refaite sur le VPS depuis. Les mesures sur runner du 13 décembre sont dans
+[la campagne G01–G30](CAMPAIGN-G01-G30.md).
+
 Premières mesures sur l'environnement cible (6 vCPU, 11 671 Mio, **sans swap**).
 Deux sources, distinguées ci-dessous : la campagne V11–V20 (scripts du dépôt) et
 les tests manuels de l'exploitant (campagne Q01–Q08). **Qualification technique
