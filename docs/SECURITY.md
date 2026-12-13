@@ -16,6 +16,7 @@
 | Licences incompatibles | pip-licenses (GPL/AGPL/SSPL/NC refusées) | jobs `supply-chain`, `ml` |
 | Artefact ML piégé | Manifeste signé HMAC + SHA-256 avant `joblib.load` | `tests/ml/test_ml.py` |
 | Exposition réseau | 127.0.0.1 uniquement, Ollama/PG/Valkey sans port publié, pas de CORS | `scripts/05-security.sh`, `test_no_cors_and_hardening_headers` |
+| Fuite de données vers Internet | Ollama sur un réseau interne seul, passerelle sans traduction d'adresse ; accès ouvert seulement pendant `03-models.sh` | `scripts/05-security.sh` (essai réel depuis la passerelle), exécuté par `ovh-rehearsal` |
 | Conteneurs | non-root, read-only, cap_drop ALL, no-new-privileges | smoke CI + `05-security.sh` |
 | Fournisseur IA payant | Aucun ; test qui interdit les endpoints commerciaux dans le code | `test_no_paid_provider_or_external_ai_endpoint_in_code` |
 
