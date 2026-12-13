@@ -14,15 +14,15 @@ jobs:
       - run: |
           mkdir out
           docker pull -q ollama/ollama:0.40.21
-          docker run -d --name o --memory 4g --memory-swap 4g --cpus 2 -p 127.0.0.1:11434:11434 -e OLLAMA_NO_CLOUD=1 \
+          docker run -d --name essai --memory 4g --memory-swap 4g --cpus 2 -p 127.0.0.1:11434:11434 -e OLLAMA_NO_CLOUD=1 \
             -e OLLAMA_DEBUG=1 -e OLLAMA_MAX_LOADED_MODELS=1 -e OLLAMA_NUM_PARALLEL=1 -e OLLAMA_CONTEXT_LENGTH=2048 -e "${{ matrix.env }}" ollama/ollama:0.40.21
           for _ in $(seq 1 60); do curl -sf http://127.0.0.1:11434/api/version && break; sleep 1; done
-          docker exec o ollama pull qwen3:4b-q4_K_M >/dev/null 2>&1
-          python3 scripts/qualification/engine_endurance.py --llm qwen3:4b-q4_K_M --container o --ollama-url http://127.0.0.1:11434 --out out/e.json || echo "code $?"
+          docker exec essai ollama pull qwen3:4b-q4_K_M >/dev/null 2>&1
+          python3 scripts/qualification/engine_endurance.py --llm qwen3:4b-q4_K_M --container essai --ollama-url http://127.0.0.1:11434 --out out/e.json || echo "code $?"
       - if: always()
         run: |
           ps -eo args | grep -i "[r]unner\|[l]lama" | cut -c1-600 || true
-          docker exec o sh -c 'ls /usr/lib/ollama /usr/bin | head -40'
-          docker logs o 2>&1 | grep -iE "cache|prompt|limit|OLLAMA_|starting|killed|memory" | cut -c1-400 | awk '!s[$0]++' | head -90
-          docker logs o 2>&1 | tail -15 | cut -c1-400
+          docker exec essai sh -c 'ls /usr/lib/ollama /usr/bin | head -40'
+          docker logs essai 2>&1 | grep -iE "cache|prompt|limit|OLLAMA_|starting|killed|memory" | cut -c1-400 | awk '!s[$0]++' | head -90
+          docker logs essai 2>&1 | tail -15 | cut -c1-400
           sudo dmesg | grep -iE "oom|killed process" | tail -5 || true
