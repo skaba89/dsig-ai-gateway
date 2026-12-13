@@ -4,12 +4,15 @@
 
 | Objet | Décision | Raison |
 |---|---|---|
-| Couper les connecteurs claude.ai dans les dépôts de développement | **GO** | −38 % de tokens, −42 % de prix indicatif, aucun échec sur 64 essais comparés |
-| #96, module d'origine vers `main` | **NO-GO** | défauts reproduits ci-dessous, et +5 % à +52 % de tokens |
+| Couper les connecteurs claude.ai dans les dépôts de développement | **GO** | −16 203 tokens par appel minimal, soit 94 % du gain obtenu en coupant tous les MCP (−38 % de tokens sur les tâches, aucun échec sur 64 essais) |
+| #96, module d'origine, **fusionnée dans `main` le 13 décembre à 07:30 UTC** | **NO-GO** : ne pas l'installer | défauts reproduits ci-dessous, et +5 % à +52 % de tokens |
 | #99, module corrigé vers `main`, comme outil facultatif | **GO sous conditions** | tests verts sous Linux et Windows, surcoût supprimé |
 | Module présenté comme optimiseur de tokens | **NO-GO** | aucun gain démontré |
 | Déléguer la classification des échecs CI à Ollama | **NO-GO** | moins juste et plus lent que des règles |
 | Production | sans objet | outil local, aucun service |
+
+#96 a été fusionnée avant la publication de ce rapport. `main` contient donc les défauts d'origine jusqu'à la fusion de
+#99 ou l'annulation de #96. Le module reste inactif tant que personne ne lance son installeur.
 
 Conditions pour #99 :
 
@@ -19,7 +22,7 @@ Conditions pour #99 :
 
 ## Objectif de 30 à 50 %
 
-Atteint par le réglage MCP, pas par le module. Quatre tâches réelles du dépôt (corriger un défaut, localiser une
+Atteint en coupant les MCP, pas par le module. Quatre tâches réelles du dépôt (corriger un défaut, localiser une
 méthode, diagnostiquer un échec CI, ajouter une option), 128 essais, succès décidé par des tests automatiques.
 
 | Comparaison | Modèle | Paires | Tokens | IC 95 % | Durée |
@@ -29,6 +32,9 @@ méthode, diagnostiquer un échec CI, ajouter une option), 128 essais, succès d
 | sans MCP → avec module d'origine | Haiku | 20 | **+52,2 %** | +18,4 à +67,1 | +48 % |
 | sans MCP → avec module d'origine | Sonnet | 12 | +5,2 % | +0,5 à +37,8 | +23 % |
 | sans MCP → avec module corrigé | Sonnet | 16 | +1,4 % | −15,4 à +30,3 | +6 % |
+
+Le banc coupe tous les MCP (`--strict-mcp-config`). Le réglage recommandé, limité aux connecteurs claude.ai, n'a été
+mesuré que sur un appel minimal, pas sur les quatre tâches.
 
 Le contexte fixe d'un appel minimal explique le gain : 41 524 tokens avec les connecteurs, 25 321 sans eux (Opus,
 même écart de 16 203 sur les trois modèles). Les skills déjà installés hors module en représentent encore 10 800.
@@ -108,4 +114,4 @@ Total : 765 / 15 = 51.
 
 - Connecteurs : retirer `disableClaudeAiConnectors` de `.claude/settings.local.json`.
 - Installation : `uninstall.ps1` ou `uninstall.sh`, puis `update --rollback` pour revenir à l'état précédent.
-- Dépôt : annuler le commit de fusion de #99. Aucune base, aucun service ni aucun quota n'est concerné.
+- Dépôt : annuler le commit de fusion de #99, puis celui de #96 (`c187979`) pour retirer tout le module. Aucune base, aucun service ni aucun quota n'est concerné.
