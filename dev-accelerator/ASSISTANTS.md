@@ -48,4 +48,4 @@ créer `.claude/settings.local.json` (non versionné) avec le réglage officiel
 
 Ce réglage est un choix personnel. L'installeur ne le modifie jamais.
 Cursor lit aussi `.claude/skills` et `.codex/skills` : ne pas copier les skills dans `.cursor/skills`.
-Serena est distribué sous GPL-3.0-or-later depuis sa version 2 : outil externe facultatif, jamais embarqué ici.
+Serena : application sous GPL-3.0-or-later (fichier LICENSE du dépôt amont, lu le 13 décembre 2026), donc outil externe facultatif, jamais embarqué ici.
