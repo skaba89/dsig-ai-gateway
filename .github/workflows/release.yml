@@ -7,7 +7,7 @@ name: release
 # (scripts/41-deploy-release.sh) après la porte scripts/release_gate.py.
 on:
   pull_request:
-    paths: ["app/**", "ml/**", ".github/workflows/release.yml", "scripts/release_gate.py"]
+    paths: ["app/**", "ml/**", ".github/workflows/release.yml", "scripts/release_gate.py", "scripts/pilots/**"]
   push:
     tags: ["v*"]
   workflow_dispatch:
