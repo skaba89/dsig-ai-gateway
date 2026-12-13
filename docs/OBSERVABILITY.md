@@ -29,8 +29,10 @@ Passerelle : GatewayInjoignable, Erreurs5xx, LatenceInferenceElevee, Disjoncteur
 FileEnRetard, TravauxEnLettreMorte, RefusDeQuotaFrequents.
 
 Vérifiées en CI : `promtool check rules`, `promtool test rules` (tests unitaires d'alertes),
-`promtool check config`, `amtool check-config`. **Non vérifié** : réception réelle d'un message Telegram,
-fonctionnement sur le VPS.
+`promtool check config`, `amtool check-config`. Le test `test_g20_observability.py` fait aussi tourner les vrais
+Prometheus et Alertmanager contre une passerelle en marche : collecte avec la clé dédiée, alerte, message,
+retour à la normale. Délais raccourcis, moteur et serveur Telegram simulés.
+**Non vérifié** : réception réelle d'un message Telegram, fonctionnement sur le VPS.
 
 ## Logs et corrélation
 

@@ -7,7 +7,7 @@ tests:
       - series: 'node_memory_MemTotal_bytes{instance="vps"}'
         values: '12240000000x20'
       - series: 'node_memory_MemAvailable_bytes{instance="vps"}'
-        values: '5000000000x4 900000000x16'
+        values: '5000000000x4 2900000000x16'
     alert_rule_test:
       - eval_time: 1m
         alertname: MemoireDisponibleBasse
@@ -16,7 +16,7 @@ tests:
         alertname: MemoireDisponibleBasse
         exp_alerts:
           - exp_labels: {severity: critical, instance: vps}
-            exp_annotations: {summary: "MemAvailable sous la réserve hôte (858.3Mio)"}
+            exp_annotations: {summary: "MemAvailable sous la réserve hôte (2.701Gio)"}
   - interval: 1m
     input_series:
       - series: 'dsig_http_requests_total{route="/v1/chat",method="POST",status="200"}'
