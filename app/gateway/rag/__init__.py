@@ -15,11 +15,13 @@ import json
 import re
 import uuid
 from dataclasses import dataclass
+from decimal import Decimal
 
 from sqlalchemy import Engine, text
 
 from ..contracts import Citation, OcrResult
 from ..db import audit, tenant_tx
+from ..numerals import MAGNITUDE_RE, MAGNITUDES, PartialDate, dates, plain, worded_numbers
 from .embed import Embedder
 
 CHUNK_CHARS = 900
@@ -233,15 +235,23 @@ def delete_document(engine: Engine, tenant_id: uuid.UUID, document_id: str, *, a
     return int(n)
 
 
-_TAG = re.compile(r"</?\s*source[^>]*>", re.IGNORECASE)
+# Balise de source imitée, même non refermée ou écrite avec des caractères invisibles ou pleine chasse.
+_TAG = re.compile(r"<\s*/?\s*source(?:[^<>]*>)?", re.IGNORECASE)
+_INVISIBLE = re.compile("[\u00ad\u200b-\u200f\u2060\ufeff]")
+
+
+def _neutral(content: str) -> str:
+    """Le remplacement n'est jamais vide : deux moitiés de balise ne peuvent pas se recoller."""
+    content = _INVISIBLE.sub("", content).translate({0xFF1C: "<", 0xFF1E: ">", 0xFF0F: "/"})
+    return _TAG.sub("[balise retiree]", content)
 
 
 def build_messages(question: str, hits: list[Hit]) -> list[dict[str, str]]:
     sources = "\n".join(
-        f'<source id="{i}" page="{h.page or "-"}">\n{_TAG.sub("[balise retiree]", h.content)}\n</source>'
+        f'<source id="{i}" page="{h.page or "-"}">\n{_neutral(h.content)}\n</source>'
         for i, h in enumerate(hits, start=1))
     return [{"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": f"SOURCES :\n{sources}\n\nQUESTION : {_TAG.sub('', question)}"}]
+            {"role": "user", "content": f"SOURCES :\n{sources}\n\nQUESTION : {_neutral(question)}"}]
 
 
 def cited(answer: str, hits: list[Hit]) -> list[Citation]:
@@ -254,9 +264,21 @@ def cited(answer: str, hits: list[Hit]) -> list[Citation]:
                      excerpt=h.content[:500]) for h in chosen]
 
 
-_NUMBER = re.compile(r"(?<!\w)[+-]?(?:\d[\d\s.,'’]*\d|\d)")
-_CURRENCY = re.compile(r"(?i)(?<![a-z])(?:GNF|FG|EUR|USD|XOF|€|\$)(?![a-z])")
-_SUFFIX_UNIT = re.compile(r"(?i)\s*(GNF|FG|EUR|USD|XOF|€|\$|%|‰)(?![a-z])")
+# Une espace ou une apostrophe ne groupe que des milliers (trois chiffres), jamais à travers une fin de
+# ligne : « Article 12 » puis « 500 000 GNF » sont deux nombres, pas 12 500 000.
+_NUMBER = re.compile(r"(?<!\w)[+-]?(?:\d{1,3}(?:[ ']\d{3})+(?!\d)(?:[.,]\d+)?|\d[\d.,']*\d|\d)")
+_UNIT = r"GNF|FG|francs? guineens?|EUR|euros?|USD|dollars?|XOF|F ?CFA|€|\$"
+_CURRENCY = re.compile(rf"(?i)(?<![a-z])(?:{_UNIT})(?![a-z])")
+_SUFFIX_UNIT = re.compile(rf"(?i)\s*(?:de )?({_UNIT}|%|‰)(?![a-z])")
+
+
+def _unit_code(raw: str) -> str:
+    key = raw.upper().replace(" ", "")
+    for prefix, code in (("FG", "GNF"), ("FRANC", "GNF"), ("EUR", "EUR"), ("€", "EUR"), ("DOLLAR", "USD"),
+                         ("$", "USD"), ("FCFA", "XOF")):
+        if key.startswith(prefix):
+            return code
+    return key
 
 
 def _digits(token: str) -> str:
@@ -320,22 +342,61 @@ def _canonical_number(token: str) -> str | None:
 
 def _number_unit(text: str, start: int, end: int) -> str | None:
     """Return a recognized currency/unit adjacent to a numeric token."""
-    prefix = text[max(0, start - 12):start]
+    prefix = text[max(0, start - 20):start]
     currency_before = list(_CURRENCY.finditer(prefix))
     before = None
     if currency_before:
         match = currency_before[-1]
-        if not prefix[match.end():].strip(" \t:+-−"):
-            before = match.group().upper()
+        if not prefix[match.end():].strip(" \t:+-"):
+            before = _unit_code(match.group())
 
-    suffix = text[end:end + 12]
-    after_match = _SUFFIX_UNIT.match(suffix)
-    after = after_match.group(1).upper() if after_match else None
-    aliases = {"FG": "GNF", "€": "EUR", "$": "USD"}
-    if before and after and aliases.get(before, before) != aliases.get(after, after):
+    after_match = _SUFFIX_UNIT.match(text[end:end + 24])
+    after = _unit_code(after_match.group(1)) if after_match else None
+    if before and after and before != after:
         return "__conflicting_units__"
-    unit = after or before
-    return aliases.get(unit, unit) if unit else None
+    return after or before
+
+
+@dataclass(frozen=True)
+class _Quantity:
+    raw: str
+    value: str | None
+    unit: str | None
+    scaled: bool  # écrit avec « mille », « millions »… ou en toutes lettres
+
+
+def _scaled(token: str, factor: int) -> str | None:
+    # Devant « millions », un séparateur unique est toujours décimal : « 2,125 millions ».
+    number = token.replace(",", ".") if re.fullmatch(r"[+-]?\d+[.,]\d+", token) else _canonical_number(token)
+    return _canonical_decimal(Decimal(number) * factor) if number is not None else None
+
+
+def _canonical_decimal(value: Decimal) -> str:
+    out = format(value, "f")
+    return (out.rstrip("0").rstrip(".") if "." in out else out) or "0"
+
+
+def _quantities(text: str) -> list[_Quantity]:
+    """Nombres en chiffres, avec leur ordre de grandeur éventuel, et nombres en toutes lettres."""
+    found = []
+    for m in _NUMBER.finditer(text):
+        start, end = m.span()
+        value, magnitude = _canonical_number(m.group()), MAGNITUDE_RE.match(text, end)
+        if magnitude:
+            end = magnitude.end()
+            value = _scaled(m.group(), MAGNITUDES[magnitude.group(1).lower()])
+        unit = _number_unit(text, start, end)
+        found.append(_Quantity(text[start:end].strip(), value, unit, bool(magnitude)))
+    for start, end, number in worded_numbers(text):
+        unit = _number_unit(text, start, end)
+        found.append(_Quantity(text[start:end], _canonical_decimal(number), unit, True))
+    return found
+
+
+def _date_supported(value: PartialDate, sources: list[PartialDate]) -> bool:
+    """Chaque partie écrite dans la réponse doit figurer dans une même date de la source."""
+    return any(all(part is None or part == known for part, known in zip(value, source, strict=True))
+               for source in sources)
 
 
 def grounding_issues(answer: str, hits: list[Hit]) -> list[str]:
@@ -344,7 +405,9 @@ def grounding_issues(answer: str, hits: list[Hit]) -> list[str]:
     - ``no_citation`` : aucune référence ``[n]`` vers une source fournie ;
     - ``invalid_citation`` : référence vers un numéro de source inexistant ;
     - ``unsupported_number:<n>`` : un nombre de la réponse n'apparaît dans aucune
-      source citée (montants, dates, pourcentages : les erreurs les plus coûteuses).
+      source citée (montants, pourcentages : les erreurs les plus coûteuses). L'ordre de
+      grandeur compte (« 5 millions » n'est pas « 8 millions »), en chiffres ou en lettres ;
+    - ``unsupported_date:<d>`` : une date de la réponse n'est écrite dans aucune source citée.
     """
     refs = [int(n) for n in re.findall(r"\[(\d{1,2})\]", answer)]
     issues = []
@@ -355,23 +418,18 @@ def grounding_issues(answer: str, hits: list[Hit]) -> list[str]:
         issues.append("invalid_citation")
     if not valid:
         return issues  # rien n'est sourcé : inutile de vérifier les nombres un par un
-    sources = " ".join(hits[r - 1].content for r in set(valid))
-    source_numbers = {
-        (_canonical_number(match.group()), _number_unit(sources, *match.span()))
-        for match in _NUMBER.finditer(sources)
-    }
-    body = re.sub(r"\[\d{1,2}\]", " ", answer)
-    for match in _NUMBER.finditer(body):
-        token = match.group()
-        unit = _number_unit(body, *match.span())
-        if len(_digits(token)) < 2 and unit is None:
+    sources = "\n".join(plain(hits[r - 1].content) for r in sorted(set(valid)))
+    known = _quantities(sources)
+    known_dates = [value for _, _, value in dates(sources)]
+    body = re.sub(r"\[\d{1,2}\]", " ", plain(answer))
+    for start, end, value in dates(body):
+        if not _date_supported(value, known_dates):
+            issues.append(f"unsupported_date:{body[start:end]}")
+        body = body[:start] + " " * (end - start) + body[end:]
+    for item in _quantities(body):
+        if len(_digits(item.raw)) < 2 and item.unit is None and not item.scaled:
             continue  # preserve the existing rule that ignores isolated one-digit values
-        number = _canonical_number(token)
-        supported = number is not None and any(
-            source_number is not None and source_number == number
-            and (unit is None or source_unit == unit)
-            for source_number, source_unit in source_numbers
-        )
-        if not supported:
-            issues.append(f"unsupported_number:{token.strip()}")
+        if item.value is None or not any(
+                k.value == item.value and (item.unit is None or k.unit == item.unit) for k in known):
+            issues.append(f"unsupported_number:{item.raw}")
     return issues

@@ -26,6 +26,7 @@ from ..contracts import (
     OcrResult,
 )
 from ..contracts.documents import FieldName, FieldReading, OcrLineCheck, OcrPage
+from ..numerals import MAGNITUDE_RE, MAGNITUDES, worded_numbers
 
 MAX_LINES = 20_000
 MAX_EVIDENCE = 160
@@ -129,6 +130,11 @@ _AMOUNT_RE = re.compile(
     rf"(?<![\w.,/\u2212-])(?<!\d[ .,'])(?P<sign>[-\u2212] ?)?"
     rf"(\d{{1,3}}(?:{_SEP}\d{{3}})+|\d+)(?:[.,](\d{{1,2}}))?(?![\d/%-])(?!\s*%)"
 )
+_PERCENT = re.compile(r"\d+(?:[.,]\d+)?\s*%")
+# Lettre collee au montant, sauf une devise : « 500K », « 12O00 ».
+_GLUED = re.compile(r"(?!(?:GNF|FG|EUR|USD|XOF|F\s?CFA|F|TTC|HT)\b)[A-Za-z]", re.I)
+# Premier groupe de milliers mal lu : « S 823 » pour 5 823, « l 500 000 » pour 1 500 000.
+_MISREAD_HEAD = re.compile(r"(?<![\w'])[OoIlSsBZz|\]\[]{1,3}[ .,']?$")
 _ASIDE = re.compile(r"\([^()]*[A-Za-z][^()]*\)")
 # « 1,500 » : millier anglo-saxon ou 1,5 a la francaise ? Lu 1500, mais signale.
 _AMBIGUOUS_RE = re.compile(r"^\d{1,3},\d{3}$")
@@ -176,19 +182,34 @@ def _blank_dates(text: str) -> str:
 
 def _amounts(text: str) -> list[tuple[Decimal, bool]]:
     """Montants de la chaine, dans l'ordre : (valeur, ambigu). Negatif si signe
-    « - » ou entre parentheses comptables « (100 000) »."""
+    « - » ou entre parentheses comptables « (100 000) ». « 5 millions » vaut 5 000 000.
+    Un chiffre qui reste hors des montants lus (« 1 5O0 000 », « 500K ») rend tout douteux :
+    la partie lue n'est alors qu'un morceau du nombre ecrit."""
     out: list[tuple[Decimal, bool]] = []
-    text = _blank_dates(text)
+    text = _blank_dates(text).replace("\u2019", "'")
+    rest = _PERCENT.sub(lambda m: " " * len(m.group()), text)
     for m in _AMOUNT_RE.finditer(text):
         whole, cents = m.group(2), m.group(3)
         try:
             value = Decimal(re.sub(_SEP, "", whole)) + (Decimal(cents) / (10 ** len(cents)) if cents else 0)
         except InvalidOperation:
             continue
-        before, after = text[:m.start()].rstrip(), text[m.end():].lstrip()
+        end = m.end()
+        magnitude = MAGNITUDE_RE.match(text, end)
+        if magnitude:
+            if cents is None and _AMBIGUOUS_RE.match(whole):  # « 2,125 millions » : decimales
+                value = Decimal(whole.replace(",", "."))
+            value, end = value * MAGNITUDES[magnitude.group(1).lower()], magnitude.end()
+        rest = rest[:m.start()] + " " * (m.end() - m.start()) + rest[m.end():]
+        glued = _GLUED.match(text, end)
+        before, after = text[:m.start()].rstrip(), text[end:].lstrip()
         if m.group("sign") or (before.endswith("(") and after.startswith(")")):
             value = -value
-        out.append((value, cents is None and bool(_AMBIGUOUS_RE.match(whole))))
+        misread = len(re.split(_SEP, whole)[0]) == 3 and _MISREAD_HEAD.search(text[:m.start()])
+        out.append((value, bool(glued or misread) or (
+            cents is None and magnitude is None and bool(_AMBIGUOUS_RE.match(whole)))))
+    if any(char.isdigit() for char in rest):
+        out = [(value, True) for value, _ in out]
     return out
 
 
@@ -330,6 +351,35 @@ def _labeled_amount(name: str, lines: list[_Line]) -> tuple[ExtractedField | Non
     return None, False
 
 
+def _conflicting_amount(name: str, lines: list[_Line], expected: str) -> bool:
+    """Une autre ligne porte la meme etiquette forte (« net a payer »...) et une autre valeur."""
+    for rx in _AMOUNT_LABEL_RE[name][:4 if name == "montant_ttc" else 2]:
+        for line in lines:
+            tail = _after(rx, line)
+            if tail is None or (name == "montant_ttc" and re.search(r"\bht\b", line.low)):
+                continue
+            found = _amount_tail(tail)
+            if len(found) == 1 and format_amount(found[0][0]) != expected:
+                return True
+    return False
+
+
+_IN_WORDS = re.compile(r"\barretee?s?\b|\bla somme de\b|\ben (?:toutes )?lettres\b")
+
+
+def _words_disagree(lines: list[_Line], expected: str) -> bool:
+    """Le montant « arrete a la somme de ... » en toutes lettres contredit le montant en chiffres."""
+    for i, line in enumerate(lines):
+        mention = _IN_WORDS.search(line.low)
+        if mention is None:
+            continue
+        following = lines[i + 1].norm if i + 1 < len(lines) and lines[i + 1].page == line.page else ""
+        written = worded_numbers(line.norm[mention.start():] + " " + following)
+        if written and format_amount(written[0][2]) != expected:
+            return True
+    return False
+
+
 def _labeled_date(name: str, lines: list[_Line]) -> ExtractedField | None:
     for rx in _DATE_LABEL_RE[name]:
         for i, line in enumerate(lines):
@@ -461,7 +511,8 @@ def _field_verification(fields: dict[str, ExtractedField], lines: list[_Line],
         sources.setdefault((line.page, _evidence(line)), line)
     reasons: list[str] = []
     for name, field in fields.items():
-        if name in amounts and amounts[name][1]:
+        if name in amounts and (amounts[name][1] or _conflicting_amount(name, lines, field.value)
+                                or (name == "montant_ttc" and _words_disagree(lines, field.value))):
             field.review_reasons.append("montant_ambigu")
         if name in DATE_LABELS and _conflicting_labeled_date(name, lines, field.value):
             field.review_reasons.append("date_contradictoire")
