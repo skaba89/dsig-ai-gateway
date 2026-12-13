@@ -80,3 +80,15 @@ Les mesures en configuration V0.1 (Ollama limité à 1 CPU et 1 792 Mio)
 sous-estiment ce qu'obtiendrait la configuration cible (2 CPU) : le rapport
 indique la configuration réellement mesurée (`container.cpus`,
 `container.mem_limit_gib`).
+
+## Essai du 13 décembre 2026 : cache des invites plafonné (#106)
+
+Objectif : vérifier la stabilité mémoire de `qwen3:1.7b` sur 40 requêtes avec
+`LLAMA_ARG_CACHE_RAM=256`, conteneur jetable limité à 2 Gio et 2 CPU.
+
+**Résultat : non concluant, aucune requête terminée.** Le garde-fou a arrêté le
+conteneur pendant le premier chargement du modèle : pression mémoire de l'hôte
+`PSI full avg10 = 5,27` (seuil 5). La réserve était respectée (4 208 Mio
+disponibles pour 3 072 exigés) et aucun OOM n'a eu lieu dans le conteneur
+(886 Mio au plus). Cet essai ne dit donc rien sur l'effet du plafond de cache.
+Le swap de l'hôte, relevé une demi-minute plus tard environ, était plein.
