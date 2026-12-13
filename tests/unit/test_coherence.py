@@ -34,6 +34,14 @@ def test_default_model_is_the_same_everywhere():
     assert Settings.allowed_models == (DEFAULT,)
 
 
+def test_engine_prompt_cache_is_bounded_wherever_the_engine_is_qualified():
+    """Sans ce réglage, Ollama grossit à chaque requête différente jusqu'à être tué (mesuré en G04)."""
+    assert "LLAMA_ARG_CACHE_RAM: '256'" in read("compose.yaml")
+    for name in (".github/workflows/rag-eval.yml", ".github/workflows/model-bench.yml",
+                 "scripts/pilots/d08-scolaire-http.sh"):
+        assert "LLAMA_ARG_CACHE_RAM=256" in read(name), name
+
+
 @pytest.mark.skipif(sys.platform == "win32" or not shutil.which("bash"), reason="bash Linux requis")
 def test_fresh_bootstrap_does_not_pin_another_model(tmp_path):
     shutil.copytree(ROOT / "scripts", tmp_path / "scripts", ignore=shutil.ignore_patterns("__pycache__"))

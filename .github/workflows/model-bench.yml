@@ -7,6 +7,8 @@ on:
       - scripts/qualification/business_eval.py
       - scripts/qualification/injection_eval.py
       - scripts/qualification/invoice_baseline.py
+      - scripts/qualification/engine_endurance.py
+      - compose.yaml
       - .github/workflows/model-bench.yml
 permissions:
   contents: read
@@ -43,11 +45,15 @@ jobs:
           for attempt in 1 2 3; do docker pull -q ollama/ollama:0.40.21 && break; [[ "$attempt" -eq 3 ]] && exit 1; sleep $((attempt * 10)); done
           docker run -d --name bench-ollama --memory 4g --memory-swap 4g --cpus 2 -p 127.0.0.1:11434:11434 \
             -e OLLAMA_NO_CLOUD=1 -e OLLAMA_MAX_LOADED_MODELS=1 -e OLLAMA_NUM_PARALLEL=1 \
-            -e OLLAMA_CONTEXT_LENGTH=2048 ollama/ollama:0.40.21
+            -e LLAMA_ARG_CACHE_RAM=256 -e OLLAMA_CONTEXT_LENGTH=2048 ollama/ollama:0.40.21
           for _ in $(seq 1 60); do curl -sf "$OLLAMA/api/version" && break; sleep 1; done
           docker exec bench-ollama ollama pull "$MODEL" >/dev/null 2>&1
           docker exec bench-ollama ollama list | tee out/modele.txt
           nohup sh -c 'while true; do docker stats --no-stream --format "{{.MemUsage}}" bench-ollama >> out/memoire.txt; sleep 2; done' >/dev/null 2>&1 &
+      - name: endurance du moteur (40 requêtes toutes différentes, mémoire stable exigée)
+        run: >-
+          python scripts/qualification/engine_endurance.py --llm "$MODEL" --container bench-ollama
+          --ollama-url "$OLLAMA" --max-growth-mib 300 --out out/endurance-moteur.json
       - name: tâches métier
         run: >-
           python scripts/qualification/business_eval.py --tasks invoices,tenders,expenses,french
@@ -57,6 +63,8 @@ jobs:
       - name: aucune tâche en erreur, aucun OOM
         if: always()
         run: |
+          docker logs bench-ollama > out/ollama.log 2>&1 || true
+          docker exec bench-ollama grep -x "oom_kill 0" /sys/fs/cgroup/memory.events
           test "$(docker inspect -f '{{.State.OOMKilled}} {{.RestartCount}}' bench-ollama)" = "false 0"
           python - <<'PY'
           import json, pathlib
