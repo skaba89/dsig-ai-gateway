@@ -1,0 +1,42 @@
+# DSIG AI Dev Accelerator
+
+Extension facultative du dépôt Gateway. Pour une évaluation locale, réunir les quatre lots revus dans un worktree de validation sans secret. Utiliser Python 3.12, Git et ripgrep depuis la racine. Aucune modification du serveur ou du routeur n'est nécessaire.
+
+| Lot | Périmètre exclusif sous dev-accelerator | Dépendances d'usage |
+|---|---|---|
+| skills | catalogue, adapters, ASSISTANTS, test_skills | aucune |
+| engine | engine, ENGINE, test_engine | gh en lecture Actions pour ci seulement |
+| ops | scripts shell et PowerShell, setup_dev, test_setup, INSTALL | skills avant installation |
+| control | README, MEMORY, owners, lanes, test_lanes, benchmark, results | engine pour les mesures, tous les lots pour la qualification |
+
+La [matrice exhaustive](owners.json) complète docs/OWNERSHIP.md. Toute extension de périmètre demande une revue préalable. Les lots sont développables indépendamment, donc needs est vide. Ajouter dans needs les lots dont les commits doivent être ancêtres de la base avant revue, dans un ordre topologique.
+
+## Utilisation
+
+Consulter [les assistants et MCP](ASSISTANTS.md), [l'installation et le rollback](INSTALL.md) et [le moteur](ENGINE.md) dans leurs lots respectifs. Commencer sans installation.
+
+```sh
+python3 -B -m unittest discover -s dev-accelerator
+python3 dev-accelerator/setup_dev.py doctor
+python3 dev-accelerator/engine.py context QuotaExceeded --budget 1200
+python3 dev-accelerator/benchmark.py
+```
+
+Ne pas ajouter les copies installées au commit. Désinstaller avant revue. En cas de conflit, conserver les modifications locales et comparer avec la sauvegarde du worktree. Pour retirer le module après désinstallation, proposer une PR de revert limitée aux commits du module. Aucun changement de base de données.
+
+## Coordination
+
+Depuis le worktree control, avec les branches locales de la campagne et leur base commune, exécuter par exemple les commandes suivantes.
+
+```sh
+python3 dev-accelerator/lanes.py start engine
+python3 dev-accelerator/lanes.py review engine
+```
+
+Start crée le dossier frère engine ou affiche l'état du travail interrompu. Il ne réinitialise rien. Review exige la bonne branche, une base à jour, les dépendances, un état propre et un diff non vide limité aux fichiers attribués. Utiliser --base pour choisir une autre référence locale vérifiée. Après publication par API, comparer les arbres Git avant de contrôler une copie locale car les identifiants de commits peuvent différer.
+
+Les worktrees isolent les fichiers de travail et partagent les références Git. Chaque agent doit rester dans son répertoire. Cette vérification ne constitue pas un bac à sable de sécurité. Exiger une revue humaine des diffs, les tests du module, les contrôles du dépôt et la CI verte avant toute décision. Aucune fusion par cet outil.
+
+## Qualification
+
+Lire [la mémoire et la décision](MEMORY.md). Le tableau de bord opérationnel utilise les événements de engine.py. Le complément de qualité fonctionnelle figure dans [les observations du benchmark](results.json). Répéter sur une base propre et conserver les résultats hors des dossiers indexés.

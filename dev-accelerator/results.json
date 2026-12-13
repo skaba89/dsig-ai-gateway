@@ -1,0 +1,51 @@
+{
+  "head": "cc363bf0cba8ef0e20672276a11715a5208c7a9c",
+  "runs": 6,
+  "budget_bytes": 1200,
+  "tokens": null,
+  "cost": null,
+  "results": [
+    {
+      "query": "OllamaClient",
+      "mode": "selected",
+      "size_bytes": 383,
+      "median_ms": 73.41,
+      "found": true
+    },
+    {
+      "query": "OllamaClient",
+      "mode": "raw",
+      "size_bytes": 383,
+      "median_ms": 85.16,
+      "found": true
+    },
+    {
+      "query": "QuotaExceeded",
+      "mode": "selected",
+      "size_bytes": 1187,
+      "median_ms": 84.16,
+      "found": true
+    },
+    {
+      "query": "QuotaExceeded",
+      "mode": "raw",
+      "size_bytes": 2766,
+      "median_ms": 79.62,
+      "found": true
+    },
+    {
+      "query": "HybridConfig",
+      "mode": "selected",
+      "size_bytes": 865,
+      "median_ms": 85.61,
+      "found": true
+    },
+    {
+      "query": "HybridConfig",
+      "mode": "raw",
+      "size_bytes": 865,
+      "median_ms": 84.46,
+      "found": true
+    }
+  ]
+}
