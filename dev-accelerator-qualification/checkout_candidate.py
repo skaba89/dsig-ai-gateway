@@ -25,21 +25,19 @@ def git(*args: str, cwd: Path) -> str:
 
 
 def main() -> int:
-    target = Path(sys.argv[1])
-    origin = git("remote", "get-url", "origin", cwd=HERE)
-    manifest = json.loads((HERE / "CANDIDATE.json").read_text("utf-8"))
-    revisions = {k: v for k, v in manifest.items() if k != "comment"}
-    if not all(re.fullmatch("[0-9a-f]{40}", v) for v in revisions.values()):
+    name, target = sys.argv[1], Path(sys.argv[2])
+    revisions = json.loads((HERE / "CANDIDATE.json").read_text("utf-8"))[name]
+    if not all(re.fullmatch("[0-9a-f]{40}", r) for r in revisions):
         raise SystemExit("CANDIDATE.json : SHA complets attendus")
+    origin = git("remote", "get-url", "origin", cwd=HERE)
     target.mkdir(parents=True)
     git("init", "-q", cwd=target)
     git("remote", "add", "origin", origin, cwd=target)
-    git("fetch", "-q", "origin", *revisions.values(), cwd=target)
-    first, *others = revisions.values()
-    git("checkout", "-q", "--detach", first, cwd=target)
-    for revision in others:
+    git("fetch", "-q", "origin", *revisions, cwd=target)
+    git("checkout", "-q", "--detach", revisions[0], cwd=target)
+    for revision in revisions[1:]:
         git("merge", "-q", "--no-edit", revision, cwd=target)
-    print("candidat", git("rev-parse", "HEAD^{tree}", cwd=target), revisions)
+    print(name, git("rev-parse", "HEAD^{tree}", cwd=target), revisions)
     return 0
 
 

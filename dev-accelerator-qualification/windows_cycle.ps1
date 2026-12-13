@@ -1,6 +1,6 @@
 # Cycle reel de l'installeur candidat sous Windows PowerShell 5.1. ASCII uniquement.
 # Usage : powershell -File windows_cycle.ps1 -Repo <depot candidat>
-param([Parameter(Mandatory = $true)][string]$Repo)
+param([Parameter(Mandatory = $true)][string]$Repo, [ValidateSet('origine', 'corrige')][string]$Candidat = 'origine')
 $ErrorActionPreference = 'Stop'
 $failures = New-Object System.Collections.ArrayList
 $module = Join-Path $Repo 'dev-accelerator'
@@ -48,8 +48,20 @@ Run 'uninstall.ps1' @();              Check 'desinstallation finale' (($code -eq
 $claude = Join-Path $Repo 'CLAUDE.md'
 [IO.File]::WriteAllText($claude, 'regles existantes')
 Run 'install.ps1' @()
-Check 'CLAUDE.md existant preserve, installation refusee' (
-    ($code -ne 0) -and ([IO.File]::ReadAllText($claude) -eq 'regles existantes') -and ((Managed) -eq 1))
+$kept = [IO.File]::ReadAllText($claude) -eq 'regles existantes'
+if ($Candidat -eq 'origine') {
+    Check 'CLAUDE.md existant preserve, installation refusee' (($code -ne 0) -and $kept -and ((Managed) -eq 1))
+} else {
+    Check 'CLAUDE.md existant preserve, reste installe' (($code -eq 0) -and $kept -and ((Managed) -eq 43))
+    Run 'uninstall.ps1' @()
+    Check 'CLAUDE.md preserve apres desinstallation' (($code -eq 0) -and (Test-Path $claude) -and ((Managed) -eq 1))
+    $other = Join-Path $env:TEMP ('cible ' + [guid]::NewGuid())
+    git init -q $other
+    Run 'install.ps1' @('--target', $other)
+    $n = @(Get-ChildItem -LiteralPath $other -Recurse -File -Filter 'SKILL.md').Count
+    Check 'autre depot : 40 copies de skills, aucune consigne' (($code -eq 0) -and ($n -eq 40) -and
+        -not (Test-Path (Join-Path $other 'AGENTS.md')))
+}
 Remove-Item -LiteralPath $claude
 
 if ($failures.Count) { Write-Host "$($failures.Count) echec(s)"; exit 1 }

@@ -1,5 +1,10 @@
 {
-  "comment": "Candidat qualifié : combinaison de ces révisions, dans l'ordre. Changer un SHA impose de rejouer toutes les preuves.",
-  "integration": "61ea687f8131c1ae4d84ba50addc1a97b1b229a2",
-  "ops": "9b61bd2a769baae0c3e6ad90c8224bfca9c6f104"
+  "comment": "Révisions exactes jugées, fusionnées dans l'ordre. Changer un SHA impose de rejouer toutes les preuves.",
+  "origine": [
+    "61ea687f8131c1ae4d84ba50addc1a97b1b229a2",
+    "9b61bd2a769baae0c3e6ad90c8224bfca9c6f104"
+  ],
+  "corrige": [
+    "e5648e3e3c7758de4cf254cb4e425a913c329169"
+  ]
 }

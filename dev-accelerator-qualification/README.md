@@ -9,6 +9,7 @@ deux agents distincts. Rien ici n'est installé, déployé ou exécuté en perma
 | `checkout_candidate.py` | assemble ces SHA dans un clone jetable |
 | `bench/run.py` | avant/après sur quatre tâches réelles, oracles automatiques, compteurs du fournisseur |
 | `ci_eval.py`, `corpus/` | classement de 64 échecs GitHub Actions réels de ce dépôt |
+| `bench/analyse.py`, `bench/fixed_cost.sh` | résumé statistique, contexte fixe d'une session |
 | `windows_cycle.ps1` | cycle réel de l'installeur sous Windows PowerShell 5.1 |
 | `results/` | sorties brutes |
 | `RAPPORT.md` | constats, décision, score de maturité |
@@ -19,7 +20,7 @@ Ce workflow est un fichier nouveau. Il relève de la sécurité dans `docs/OWNER
 ## Rejouer
 
 ```bash
-python3 dev-accelerator-qualification/checkout_candidate.py /tmp/candidat
+python3 dev-accelerator-qualification/checkout_candidate.py origine /tmp/candidat
 python3 dev-accelerator-qualification/ci_eval.py --engine /tmp/candidat/dev-accelerator/engine.py
 
 # Consomme le quota de l'abonnement Claude. Prérequis : claude connecté, rg, venv de app/requirements-dev.txt
