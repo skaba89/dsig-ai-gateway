@@ -19,8 +19,11 @@ ou remplacer doctor par install, update ou uninstall. Conserver la politique d'e
 
 L'installation crée AGENTS.md, CLAUDE.md, .cursor/rules/dsig.mdc et les skills sous
 .agents (Codex et Cursor) et .claude. Vérifier la détection avant usage.
+Un AGENTS.md, CLAUDE.md ou dsig.mdc déjà présent est conservé tel quel et signalé.
+Pour un autre dépôt, ajouter `--target CHEMIN` : seules les skills sont installées, sans consignes Gateway.
+Employer le même `--target` pour update, uninstall et rollback.
 Ces fichiers locaux peuvent apparaître dans Git. Ajouter uniquement les sources suivies au commit.
-Aucun téléchargement. Une collision, un lien ou une modification locale bloque l'opération.
+Aucun téléchargement. Une skill de même nom, un lien ou une modification locale bloque l'opération.
 Consulter le diff et préserver les éditions tierces dans un worktree distinct.
 
 Le fichier dsig-dev-install.json du répertoire indiqué par `git rev-parse --absolute-git-dir`

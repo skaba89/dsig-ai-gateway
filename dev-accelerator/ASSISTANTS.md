@@ -33,3 +33,19 @@ environnement hérité, et limiter les outils à la lecture des symboles.
 Refuser l'activation si ces restrictions ne sont pas garanties.
 Pour [Cursor MCP](https://cursor.com/docs/context/mcp), contrôler la liste des
 outils actifs sur le poste et garder la confirmation manuelle.
+
+## Coût fixe des connecteurs
+
+Mesure du 13 décembre 2026 avec Claude Code 2.1.346, tokens d'entrée d'un appel minimal (Opus) :
+41 524 avec les connecteurs claude.ai du compte, 25 321 sans eux, soit 16 203 de moins à chaque appel.
+Le module en ajoute environ 600. Pour un dépôt de développement qui n'utilise pas ces connecteurs,
+créer `.claude/settings.local.json` (non versionné) avec le réglage officiel
+[disableClaudeAiConnectors](https://code.claude.com/docs/en/mcp) :
+
+```json
+{ "disableClaudeAiConnectors": true }
+```
+
+Ce réglage est un choix personnel. L'installeur ne le modifie jamais.
+Cursor lit aussi `.claude/skills` et `.codex/skills` : ne pas copier les skills dans `.cursor/skills`.
+Serena est distribué sous GPL-3.0-or-later depuis sa version 2 : outil externe facultatif, jamais embarqué ici.

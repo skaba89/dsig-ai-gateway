@@ -32,7 +32,7 @@ def safe_path(root, key):
     return path
 
 
-def sources(base):
+def sources(base, adapters=True):
     catalog = json.loads((base / "catalog.json").read_text("utf8"))
     data = {}
     if not catalog or not isinstance(catalog, dict):
@@ -42,12 +42,12 @@ def sources(base):
             raise ValueError("Skill invalide")
         for client in CLIENTS:
             data[f"{client}/skills/{slug}/SKILL.md"] = body
-    for name in ADAPTERS:
+    for name in ADAPTERS if adapters else ():
         data[name] = safe_path(base / "adapters", name).read_text("utf8")
     return data
 
 
-def apply(root, state, action, preview=False, base=BASE):
+def apply(root, state, action, preview=False, base=BASE, adapters=True):
     saved = json.loads(state.read_text("utf8")) if state.exists() else {"current": {}}
     current = saved["current"]
     if action == "rollback":
@@ -57,7 +57,11 @@ def apply(root, state, action, preview=False, base=BASE):
     elif action == "uninstall":
         target = {}
     else:
-        target = sources(base)
+        target = sources(base, adapters)
+        for key in sorted(ADAPTERS & target.keys() - current.keys()):
+            if os.path.lexists(root / key):  # consignes d'un autre agent ou de l'équipe : jamais touchées
+                del target[key]
+                print("= conservé", key, "(consignes existantes, rien n'y est ajouté)")
     changes = []
     for key in sorted(current.keys() | target.keys()):
         path = safe_path(root, key)
@@ -111,8 +115,10 @@ def main():
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--audit", action="store_true")
     parser.add_argument("--rollback", action="store_true")
+    parser.add_argument("--target", type=Path, help="autre dépôt Git : skills seules, sans consignes Gateway")
     args = parser.parse_args()
-    root = BASE.parent
+    root = args.target.resolve() if args.target else BASE.parent
+    same = root == BASE.parent
     if not (root / ".git").exists():
         parser.error("Worktree Git requis")
     git = shutil.which("git")
@@ -127,7 +133,8 @@ def main():
             print(tool, shutil.which(tool) or "absent")
     preview = args.dry_run or args.audit or args.action == "doctor"
     try:
-        count = apply(root, state, "rollback" if args.rollback else args.action, preview)
+        count = apply(root, state, "rollback" if args.rollback else args.action, preview,
+                      adapters=same)
     except (OSError, ValueError, KeyError) as error:
         parser.error(str(error))
     print("Changements prévus" if preview else "Changements appliqués", count)
