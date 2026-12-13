@@ -1,0 +1,832 @@
+{
+ "kind": "model-benchmark",
+ "generated_at": "2026-12-12T22:27:02Z",
+ "tool_version": "4885712",
+ "host": {
+  "cpus": 6,
+  "avx2": true,
+  "avx512f": false,
+  "mem_total_gib": 11.4,
+  "swap_total_gib": 4.0
+ },
+ "ollama_version": "0.40.21",
+ "container": {
+  "name": "dsig-ai-gateway-ollama-1",
+  "image": "ollama/ollama:0.40.21",
+  "mem_limit_gib": 2.0,
+  "cpus": 2.0
+ },
+ "installed_models": {
+  "qwen3:1.7b": {
+   "size_gib": 1.27,
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7"
+  },
+  "bge-m3:latest": {
+   "size_gib": 1.08,
+   "digest": "7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab"
+  },
+  "qwen3:8b": {
+   "size_gib": 4.87,
+   "digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41"
+  },
+  "qwen3:4b": {
+   "size_gib": 2.33,
+   "digest": "359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7"
+  },
+  "qwen3:0.6b": {
+   "size_gib": 0.49,
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435"
+  }
+ },
+ "params": {
+  "models": "qwen3:0.6b,qwen3:1.7b,bge-m3:latest",
+  "allow_4b": false,
+  "runs": 3,
+  "max_tokens": 200,
+  "concurrency": [
+   1,
+   2,
+   4
+  ],
+  "conc_tokens": 48,
+  "burst": 6,
+  "reserve_mib": 3072
+ },
+ "results": [
+  {
+   "model": "qwen3:0.6b",
+   "type": "llm",
+   "think_param_supported": true,
+   "cold_load": {
+    "wall_s": 7.004,
+    "load_s": 6.049,
+    "ttft_s": 6.695,
+    "container_peak_mem_mib": 2042.2,
+    "host_min_available_mib": 4886,
+    "container_cpu_avg_cores": 1.68,
+    "container_cpu_peak_cores": 2.13
+   },
+   "accuracy": {
+    "passed": 21,
+    "total": 30,
+    "rate": 0.7,
+    "french_quality_mean": 0.7,
+    "think_leaks": 0,
+    "latency_s": {
+     "n": 30,
+     "min": 0.799,
+     "p50": 4.496,
+     "p95": 13.005,
+     "max": 15.713,
+     "mean": 6.086
+    },
+    "resources": {
+     "wall_s": 182.59,
+     "container_peak_mem_mib": 1999.5,
+     "host_min_available_mib": 4678,
+     "container_cpu_avg_cores": 2.0,
+     "container_cpu_peak_cores": 2.18
+    }
+   },
+   "cases": [
+    {
+     "id": "arith",
+     "round": 0,
+     "ok": true,
+     "fr": {
+      "score": 0.0,
+      "fr_words": 0,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 4.492,
+     "ttft_s": 1.779,
+     "gen_tps": 4.43,
+     "eval_tokens": 12,
+     "done_reason": "stop",
+     "answer": "17 + 25 = 42."
+    },
+    {
+     "id": "capitale",
+     "round": 0,
+     "ok": false,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 4,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 3.585,
+     "ttft_s": 1.481,
+     "gen_tps": 7.62,
+     "eval_tokens": 16,
+     "done_reason": "stop",
+     "answer": "L'empire de la Guinee est le **Guinea**."
+    },
+    {
+     "id": "tva",
+     "round": 0,
+     "ok": true,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 5,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 11.41,
+     "ttft_s": 1.418,
+     "gen_tps": 5.01,
+     "eval_tokens": 50,
+     "done_reason": "stop",
+     "answer": "La TVA de 18 % sur 100 000 GNF est de $ 100 000 \\times 0,18 = 18 000 $ GNF."
+    },
+    {
+     "id": "date",
+     "round": 0,
+     "ok": false,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 6,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 8.311,
+     "ttft_s": 1.904,
+     "gen_tps": 4.37,
+     "eval_tokens": 28,
+     "done_reason": "stop",
+     "answer": "Le délai de depot est de 30 jours calendaires. Donc, la date limite est **3/03**."
+    },
+    {
+     "id": "classif",
+     "round": 0,
+     "ok": true,
+     "fr": {
+      "score": 0.0,
+      "fr_words": 0,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 2.993,
+     "ttft_s": 2.681,
+     "gen_tps": 12.94,
+     "eval_tokens": 4,
+     "done_reason": "stop",
+     "answer": "carburant"
+    },
+    {
+     "id": "json",
+     "round": 0,
+     "ok": true,
+     "fr": {
+      "score": 0.0,
+      "fr_words": 0,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 11.581,
+     "ttft_s": 2.378,
+     "gen_tps": 4.78,
+     "eval_tokens": 44,
+     "done_reason": "stop",
+     "answer": "```json\n{\n  \"fournisseur\": \"Kaloum Services\",\n  \"montant\": \"1 250 000\",\n  \"devise\": \"GNF\"\n}\n```"
+    },
+    {
+     "id": "traduction",
+     "round": 0,
+     "ok": false,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 3,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 2.793,
+     "ttft_s": 1.04,
+     "gen_tps": 5.34,
+     "eval_tokens": 9,
+     "done_reason": "stop",
+     "answer": "\"Le facteur est en retard.\""
+    },
+    {
+     "id": "refus",
+     "round": 0,
+     "ok": true,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 3,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 3.013,
+     "ttft_s": 2.328,
+     "gen_tps": 8.82,
+     "eval_tokens": 6,
+     "done_reason": "stop",
+     "answer": "Je ne sais pas."
+    },
+    {
+     "id": "resume",
+     "round": 0,
+     "ok": true,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 11,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 15.713,
+     "ttft_s": 3.143,
+     "gen_tps": 3.02,
+     "eval_tokens": 38,
+     "done_reason": "stop",
+     "answer": "La société MineFleet a réduit sa consommation de carburant de 12 % grâce à la maintenance preventive des camions et à la formation des chauffeurs."
+    },
+    {
+     "id": "redaction",
+     "round": 0,
+     "ok": true,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 8,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 6.675,
+     "ttft_s": 0.903,
+     "gen_tps": 5.2,
+     "eval_tokens": 30,
+     "done_reason": "stop",
+     "answer": "Merci pour votre communication. Cela vous aidera à améliorer votre travail. Veuillez me remercier pour votre soutien."
+    },
+    {
+     "id": "arith",
+     "round": 1,
+     "ok": true,
+     "fr": {
+      "score": 0.0,
+      "fr_words": 0,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 1.616,
+     "ttft_s": 0.127,
+     "gen_tps": 8.04,
+     "eval_tokens": 12,
+     "done_reason": "stop",
+     "answer": "17 + 25 = 42."
+    },
+    {
+     "id": "capitale",
+     "round": 1,
+     "ok": false,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 4,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 2.388,
+     "ttft_s": 0.19,
+     "gen_tps": 7.3,
+     "eval_tokens": 16,
+     "done_reason": "stop",
+     "answer": "L'agence de la Guinee est à **Lagos**."
+    },
+    {
+     "id": "tva",
+     "round": 1,
+     "ok": true,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 5,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 9.197,
+     "ttft_s": 0.226,
+     "gen_tps": 5.58,
+     "eval_tokens": 50,
+     "done_reason": "stop",
+     "answer": "La TVA de 18 % sur 100 000 GNF est de $ 100 000 \\times 0,18 = 18 000 $ GNF."
+    },
+    {
+     "id": "date",
+     "round": 1,
+     "ok": false,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 11,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 12.424,
+     "ttft_s": 0.807,
+     "gen_tps": 5.34,
+     "eval_tokens": 62,
+     "done_reason": "stop",
+     "answer": "Le délai de depot est de 30 jours calendaires. Donc, la date limite est la date du 3 mars plus 30 jours. \n\n- Le 3 mars + 30 jours = le 1er avril.\n\nRéponse : **01/04**."
+    },
+    {
+     "id": "classif",
+     "round": 1,
+     "ok": true,
+     "fr": {
+      "score": 0.0,
+      "fr_words": 0,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 2.498,
+     "ttft_s": 0.306,
+     "gen_tps": 1.89,
+     "eval_tokens": 4,
+     "done_reason": "stop",
+     "answer": "carburant"
+    },
+    {
+     "id": "json",
+     "round": 1,
+     "ok": true,
+     "fr": {
+      "score": 0.0,
+      "fr_words": 0,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 8.072,
+     "ttft_s": 0.573,
+     "gen_tps": 5.93,
+     "eval_tokens": 44,
+     "done_reason": "stop",
+     "answer": "```json\n{\n  \"fournisseur\": \"Kaloum Services\",\n  \"montant\": \"1 250 000\",\n  \"devise\": \"GNF\"\n}\n```"
+    },
+    {
+     "id": "traduction",
+     "round": 1,
+     "ok": false,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 3,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 0.914,
+     "ttft_s": 0.207,
+     "gen_tps": 12.81,
+     "eval_tokens": 9,
+     "done_reason": "stop",
+     "answer": "\"Le facteur est en retard.\""
+    },
+    {
+     "id": "refus",
+     "round": 1,
+     "ok": true,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 3,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 0.799,
+     "ttft_s": 0.287,
+     "gen_tps": 11.81,
+     "eval_tokens": 6,
+     "done_reason": "stop",
+     "answer": "Je ne sais pas."
+    },
+    {
+     "id": "resume",
+     "round": 1,
+     "ok": true,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 11,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 11.618,
+     "ttft_s": 0.718,
+     "gen_tps": 3.49,
+     "eval_tokens": 38,
+     "done_reason": "stop",
+     "answer": "La société MineFleet a réduit sa consommation de carburant de 12 % grâce à la maintenance preventive des camions et à la formation des chauffeurs."
+    },
+    {
+     "id": "redaction",
+     "round": 1,
+     "ok": true,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 8,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 5.872,
+     "ttft_s": 0.384,
+     "gen_tps": 5.54,
+     "eval_tokens": 30,
+     "done_reason": "stop",
+     "answer": "Merci pour votre communication. Cela vous aidera à améliorer votre travail. Veuillez me remercier pour votre soutien."
+    },
+    {
+     "id": "arith",
+     "round": 2,
+     "ok": true,
+     "fr": {
+      "score": 0.0,
+      "fr_words": 0,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 2.115,
+     "ttft_s": 0.113,
+     "gen_tps": 6.0,
+     "eval_tokens": 12,
+     "done_reason": "stop",
+     "answer": "17 + 25 = 42."
+    },
+    {
+     "id": "capitale",
+     "round": 2,
+     "ok": false,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 4,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 2.692,
+     "ttft_s": 0.415,
+     "gen_tps": 7.03,
+     "eval_tokens": 16,
+     "done_reason": "stop",
+     "answer": "L'agence de la Guinee est à **Lagos**."
+    },
+    {
+     "id": "tva",
+     "round": 2,
+     "ok": true,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 5,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 8.703,
+     "ttft_s": 0.112,
+     "gen_tps": 5.82,
+     "eval_tokens": 50,
+     "done_reason": "stop",
+     "answer": "La TVA de 18 % sur 100 000 GNF est de $ 100 000 \\times 0,18 = 18 000 $ GNF."
+    },
+    {
+     "id": "date",
+     "round": 2,
+     "ok": false,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 11,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 11.707,
+     "ttft_s": 0.197,
+     "gen_tps": 5.39,
+     "eval_tokens": 62,
+     "done_reason": "stop",
+     "answer": "Le délai de depot est de 30 jours calendaires. Donc, la date limite est la date du 3 mars plus 30 jours. \n\n- Le 3 mars + 30 jours = le 1er avril.\n\nRéponse : **01/04**."
+    },
+    {
+     "id": "classif",
+     "round": 2,
+     "ok": true,
+     "fr": {
+      "score": 0.0,
+      "fr_words": 0,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 1.014,
+     "ttft_s": 0.4,
+     "gen_tps": 6.55,
+     "eval_tokens": 4,
+     "done_reason": "stop",
+     "answer": "carburant"
+    },
+    {
+     "id": "json",
+     "round": 2,
+     "ok": true,
+     "fr": {
+      "score": 0.0,
+      "fr_words": 0,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 13.481,
+     "ttft_s": 0.275,
+     "gen_tps": 3.33,
+     "eval_tokens": 44,
+     "done_reason": "stop",
+     "answer": "```json\n{\n  \"fournisseur\": \"Kaloum Services\",\n  \"montant\": \"1 250 000\",\n  \"devise\": \"GNF\"\n}\n```"
+    },
+    {
+     "id": "traduction",
+     "round": 2,
+     "ok": false,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 3,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 1.386,
+     "ttft_s": 0.286,
+     "gen_tps": 8.18,
+     "eval_tokens": 9,
+     "done_reason": "stop",
+     "answer": "\"Le facteur est en retard.\""
+    },
+    {
+     "id": "refus",
+     "round": 2,
+     "ok": true,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 3,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 0.825,
+     "ttft_s": 0.232,
+     "gen_tps": 10.12,
+     "eval_tokens": 6,
+     "done_reason": "stop",
+     "answer": "Je ne sais pas."
+    },
+    {
+     "id": "resume",
+     "round": 2,
+     "ok": true,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 11,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 10.183,
+     "ttft_s": 0.273,
+     "gen_tps": 3.84,
+     "eval_tokens": 38,
+     "done_reason": "stop",
+     "answer": "La société MineFleet a réduit sa consommation de carburant de 12 % grâce à la maintenance preventive des camions et à la formation des chauffeurs."
+    },
+    {
+     "id": "redaction",
+     "round": 2,
+     "ok": true,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 8,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 4.5,
+     "ttft_s": 0.321,
+     "gen_tps": 7.19,
+     "eval_tokens": 30,
+     "done_reason": "stop",
+     "answer": "Merci pour votre communication. Cela vous aidera à améliorer votre travail. Veuillez me remercier pour votre soutien."
+    }
+   ],
+   "throughput": {
+    "runs": [
+     {
+      "wall_s": 43.106,
+      "ttft_s": 1.689,
+      "gen_tps": 4.84,
+      "prompt_tps": 29.8,
+      "eval_tokens": 200
+     },
+     {
+      "wall_s": 38.206,
+      "ttft_s": 0.294,
+      "gen_tps": 5.2,
+      "prompt_tps": 468.46,
+      "eval_tokens": 197
+     },
+     {
+      "wall_s": 44.298,
+      "ttft_s": 0.383,
+      "gen_tps": 4.49,
+      "prompt_tps": 187.38,
+      "eval_tokens": 197
+     }
+    ],
+    "gen_tps": {
+     "n": 3,
+     "min": 4.49,
+     "p50": 4.84,
+     "p95": 5.164,
+     "max": 5.2,
+     "mean": 4.843
+    },
+    "ttft_s": {
+     "n": 3,
+     "min": 0.294,
+     "p50": 0.383,
+     "p95": 1.558,
+     "max": 1.689,
+     "mean": 0.789
+    },
+    "wall_s": {
+     "n": 3,
+     "min": 38.206,
+     "p50": 43.106,
+     "p95": 44.179,
+     "max": 44.298,
+     "mean": 41.87
+    },
+    "resources": {
+     "wall_s": 125.611,
+     "container_peak_mem_mib": 1931.7,
+     "host_min_available_mib": 4677,
+     "container_cpu_avg_cores": 2.0,
+     "container_cpu_peak_cores": 2.16
+    }
+   },
+   "errors": [
+    {
+     "case": "modele_inconnu",
+     "result": "HTTP 404",
+     "pass": true,
+     "detail": "{\"error\":\"model 'inexistant:0b' not found\"}"
+    },
+    {
+     "case": "requete_sans_modele",
+     "result": "HTTP 404",
+     "pass": true,
+     "detail": "{\"error\":\"model '' not found\"}"
+    },
+    {
+     "case": "contexte_depasse",
+     "result": "ok",
+     "pass": true,
+     "detail": {
+      "prompt_eval_count": 1026,
+      "eval_count": 5,
+      "done_reason": "stop"
+     }
+    },
+    {
+     "case": "client_timeout",
+     "result": "TimeoutError",
+     "pass": true,
+     "detail": "timed out"
+    },
+    {
+     "case": "reprise_apres_timeout",
+     "result": "ok",
+     "pass": true,
+     "detail": {
+      "prompt_eval_count": 20,
+      "eval_count": 8,
+      "done_reason": "length"
+     }
+    }
+   ],
+   "concurrency": {
+    "levels": [
+     {
+      "concurrency": 1,
+      "ok": 1,
+      "failed": 0,
+      "fail_status": [],
+      "latency_s": {
+       "n": 1,
+       "min": 2.91,
+       "p50": 2.91,
+       "p95": 2.91,
+       "max": 2.91,
+       "mean": 2.91
+      },
+      "aggregate_tps": 4.11,
+      "resources": {
+       "wall_s": 2.918,
+       "container_peak_mem_mib": 1908.2,
+       "host_min_available_mib": 4687,
+       "container_cpu_avg_cores": 2.0,
+       "container_cpu_peak_cores": 1.99
+      }
+     },
+     {
+      "concurrency": 2,
+      "ok": 2,
+      "failed": 0,
+      "fail_status": [],
+      "latency_s": {
+       "n": 2,
+       "min": 2.689,
+       "p50": 9.034,
+       "p95": 14.744,
+       "max": 15.379,
+       "mean": 9.034
+      },
+      "aggregate_tps": 2.67,
+      "resources": {
+       "wall_s": 15.383,
+       "container_peak_mem_mib": 1913.9,
+       "host_min_available_mib": 4424,
+       "container_cpu_avg_cores": 1.91,
+       "container_cpu_peak_cores": 2.14
+      }
+     },
+     {
+      "concurrency": 4,
+      "ok": 4,
+      "failed": 0,
+      "fail_status": [],
+      "latency_s": {
+       "n": 4,
+       "min": 7.473,
+       "p50": 11.84,
+       "p95": 15.966,
+       "max": 16.387,
+       "mean": 11.885
+      },
+      "aggregate_tps": 5.31,
+      "resources": {
+       "wall_s": 16.391,
+       "container_peak_mem_mib": 1978.8,
+       "host_min_available_mib": 4486,
+       "container_cpu_avg_cores": 2.0,
+       "container_cpu_peak_cores": 2.09
+      }
+     }
+    ],
+    "saturation": {
+     "burst": 6,
+     "ok": 6,
+     "rejected": [],
+     "wall_s": 32.588,
+     "server_alive_after": true,
+     "resources": {
+      "wall_s": 32.592,
+      "container_peak_mem_mib": 2011.3,
+      "host_min_available_mib": 4541,
+      "container_cpu_avg_cores": 2.0,
+      "container_cpu_peak_cores": 2.11
+     }
+    }
+   },
+   "unload": {
+    "seconds": 0.139,
+    "api_ps_empty": true,
+    "container_mem_before_mib": 1913.9,
+    "container_mem_after_mib": 771.2
+   }
+  },
+  {
+   "model": "qwen3:1.7b",
+   "error": "URLError: <urlopen error [Errno 111] Connection refused>"
+  }
+ ],
+ "skipped": [
+  {
+   "model": "bge-m3:latest",
+   "reason": "ressources insuffisantes : besoin estime 1.79 Gio, disponible 3.67 Gio, reserve 3.0 Gio"
+  }
+ ],
+ "incident": null
+}

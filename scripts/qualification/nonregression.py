@@ -28,7 +28,8 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import qlib  # noqa: E402
 
-DEFAULT_APPS = Path(__file__).resolve().parents[2] / "tests" / "qualification" / "apps.vps.json"
+# URL reelles hors du depot (public) ; modele : tests/qualification/apps.example.json
+DEFAULT_APPS = Path(__file__).resolve().parents[2] / "state" / "qualification-apps.json"
 
 
 def probe(url: str, n: int, pause: float, timeout: float = 10.0) -> dict[str, Any]:

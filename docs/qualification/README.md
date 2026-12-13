@@ -12,12 +12,12 @@ conflit avec la campagne V11–V20 de la session 1. Budget API d'IA externe : 0 
 |---|---|---|
 | Q01 audit | [AUDIT-Q01.md](AUDIT-Q01.md) | **fait** (GitHub + VPS en lecture seule) |
 | Q01/Q08 sécurité | [SECURITE.md](SECURITE.md) | **fait** (constats S1–S8) |
-| Q02 modèles, Q03 protection | [BENCHMARK.md](BENCHMARK.md) | outillage prêt et testé ; **mesures d'inférence à exécuter** |
+| Q02 modèles, Q03 protection | [BENCHMARK.md](BENCHMARK.md) | **mesuré sur le VPS le 2026-12-12** : bge-m3 réussi, qwen3:0.6b et 1.7b sous les seuils |
 | Q04 migration | [MIGRATION.md](MIGRATION.md) | `plan` exécuté sur le VPS ; `apply`/`rollback` **non exécutés** (autorisation requise) |
 | Q05 sauvegarde | [RESTAURATION.md](RESTAURATION.md) | aller-retour chiffré testé en CI ; **pas encore lancé sur le VPS** (clé publique et bucket B2 requis) |
-| Q06 non-régression | [NON-REGRESSION.md](NON-REGRESSION.md) | **référence mesurée** (7 applications, 30 conteneurs) ; mesure pendant l'IA à faire |
+| Q06 non-régression | [NON-REGRESSION.md](NON-REGRESSION.md) | **référence mesurée** (7 applications, 30 conteneurs) ; 4 essais pendant l'IA, 2 PASS et 2 FAIL (latence) |
 | Q07 métier | [METIER.md](METIER.md) | 8 jeux synthétiques, évaluateurs ; références statistiques mesurées |
-| Q08 résultats, maturité, GO/NO-GO | [RESULTATS.md](RESULTATS.md) | généré à partir des preuves : **NO-GO, 51/100** tant que les mesures manquent |
+| Q08 résultats, maturité, GO/NO-GO | [RESULTATS.md](RESULTATS.md) | généré à partir des preuves : **NO-GO, 55/100** sur la grille initiale à 12 objectifs (score officiel : `docs/MATURITY.md`) |
 | Preuves brutes | [evidence/](evidence/) | audit, référence du garde-fou, référence des applications |
 
 ## Ce que vous devez exécuter (dans l'ordre)

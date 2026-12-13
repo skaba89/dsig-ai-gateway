@@ -1,10 +1,24 @@
 # Protocole de banc des modèles locaux (Q02) et protection du VPS (Q03)
 
-> **État : protocole et outillage prêts, testés en CI. Aucune mesure
-> d'inférence n'a encore été faite** : les services IA du VPS étaient arrêtés
-> (`Exited (0)` à 19:54 UTC) et leur démarrage demande votre accord. Les
-> résultats seront générés dans [RESULTATS.md](RESULTATS.md) à partir des
-> fichiers de preuve. Aucun chiffre n'est écrit à la main.
+> **État : mesuré sur le VPS le 2026-12-12**, conteneur installé (Ollama 0.40.21,
+> 2 Gio, 2 CPU, contexte 2048). Détail et preuves : [RESULTATS.md](RESULTATS.md).
+
+## Mesures du 2026-12-12
+
+| Modèle | Exactitude | Débit médian | p95 des cas | Stabilité |
+|---|---|---|---|---|
+| qwen3:0.6b | 21/30 | 4,84 tok/s (seuil 5) | 13,0 s | rafale de 6 acceptée |
+| qwen3:1.7b | 21/30 | 2,40 tok/s | 60,6 s (seuil 30) | arrêt sur pression mémoire en rafale de 6 ; moteur **tué** (OOM du conteneur) après environ 20 min de factures |
+| bge-m3 | 8/8 triplets, 1 024 dim. | 0,38 s par texte | — | aucun incident |
+
+- Réserve de 3 Gio tenue partout : minimum relevé 3 458 Mio.
+- Trois arrêts par le garde-fou : pic CPU isolé (seuil temporisé depuis à
+  5 relevés), pression mémoire, OOM du conteneur.
+- Erreurs répétées du 1.7B : capitale de la Guinée, délai de 30 jours, et
+  TVA de 18 % sur 100 000 GNF donnée à 180 000 au lieu de 18 000.
+- Le conteneur installé n'a pas `LLAMA_ARG_CACHE_RAM` (plafond ajouté par #106).
+  C'est la cause probable de l'OOM, **à confirmer** par un nouvel essai.
+- Q07 (métier) : interrompu deux fois, aucun résultat LLM exploitable.
 
 ## Politique des modèles sur le VPS actuel
 

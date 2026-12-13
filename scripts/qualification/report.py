@@ -417,7 +417,9 @@ def render(ev: dict[str, list[Evidence]]) -> tuple[str, dict[str, Any]]:
         "|---|---|---|---|",
     ]
     L += [
-        f"| {c['critere']} | **{c['statut']}** | {c['detail']} | `{'/'.join(Path(c['source']).parts[-2:])}` |" for c in crits
+        f"| {c['critere']} | **{c['statut']}** | {c['detail']} | "
+        f"`{'/'.join(Path(c['source']).parts[-2:])}` |"
+        for c in crits
     ]
     L += [
         "",

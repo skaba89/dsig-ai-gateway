@@ -1,0 +1,790 @@
+{
+ "kind": "model-benchmark",
+ "generated_at": "2026-12-12T22:47:27Z",
+ "tool_version": "4885712",
+ "host": {
+  "cpus": 6,
+  "avx2": true,
+  "avx512f": false,
+  "mem_total_gib": 11.4,
+  "swap_total_gib": 4.0
+ },
+ "ollama_version": "0.40.21",
+ "container": {
+  "name": "dsig-ai-gateway-ollama-1",
+  "image": "ollama/ollama:0.40.21",
+  "mem_limit_gib": 2.0,
+  "cpus": 2.0
+ },
+ "installed_models": {
+  "qwen3:1.7b": {
+   "size_gib": 1.27,
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7"
+  },
+  "bge-m3:latest": {
+   "size_gib": 1.08,
+   "digest": "7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab"
+  },
+  "qwen3:8b": {
+   "size_gib": 4.87,
+   "digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41"
+  },
+  "qwen3:4b": {
+   "size_gib": 2.33,
+   "digest": "359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7"
+  },
+  "qwen3:0.6b": {
+   "size_gib": 0.49,
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435"
+  }
+ },
+ "params": {
+  "models": "qwen3:1.7b",
+  "allow_4b": false,
+  "runs": 3,
+  "max_tokens": 200,
+  "concurrency": [
+   1,
+   2
+  ],
+  "conc_tokens": 48,
+  "burst": 0,
+  "reserve_mib": 3072
+ },
+ "results": [
+  {
+   "model": "qwen3:1.7b",
+   "type": "llm",
+   "think_param_supported": true,
+   "cold_load": {
+    "wall_s": 10.12,
+    "load_s": 7.142,
+    "ttft_s": 9.215,
+    "container_peak_mem_mib": 2048.0,
+    "host_min_available_mib": 4131,
+    "container_cpu_avg_cores": 1.56,
+    "container_cpu_peak_cores": 2.22
+   },
+   "accuracy": {
+    "passed": 21,
+    "total": 30,
+    "rate": 0.7,
+    "french_quality_mean": 0.5,
+    "think_leaks": 0,
+    "latency_s": {
+     "n": 30,
+     "min": 1.193,
+     "p50": 7.65,
+     "p95": 60.638,
+     "max": 65.527,
+     "mean": 14.706
+    },
+    "resources": {
+     "wall_s": 441.199,
+     "container_peak_mem_mib": 2048.2,
+     "host_min_available_mib": 3833,
+     "container_cpu_avg_cores": 2.0,
+     "container_cpu_peak_cores": 2.19
+    }
+   },
+   "cases": [
+    {
+     "id": "arith",
+     "round": 0,
+     "ok": true,
+     "fr": {
+      "score": 0.0,
+      "fr_words": 0,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 6.076,
+     "ttft_s": 2.699,
+     "gen_tps": 3.31,
+     "eval_tokens": 11,
+     "done_reason": "stop",
+     "answer": "17 + 25 = 42"
+    },
+    {
+     "id": "capitale",
+     "round": 0,
+     "ok": false,
+     "fr": {
+      "score": 0.0,
+      "fr_words": 0,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 5.611,
+     "ttft_s": 2.885,
+     "gen_tps": 1.84,
+     "eval_tokens": 5,
+     "done_reason": "stop",
+     "answer": "Bouaké"
+    },
+    {
+     "id": "tva",
+     "round": 0,
+     "ok": false,
+     "fr": {
+      "score": 0.0,
+      "fr_words": 0,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 11.894,
+     "ttft_s": 4.573,
+     "gen_tps": 0.96,
+     "eval_tokens": 7,
+     "done_reason": "stop",
+     "answer": "180000"
+    },
+    {
+     "id": "date",
+     "round": 0,
+     "ok": false,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 10,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 28.691,
+     "ttft_s": 6.01,
+     "gen_tps": 2.91,
+     "eval_tokens": 66,
+     "done_reason": "stop",
+     "answer": "Le délai de dépôt est de 30 jours calendaires. Si l'appel d'offres est publié le 3 mars, alors la date limite est :\n\n**3 mars + 30 jours = 30 mars**.\n\nDonc, la date limite est : **30/Mars**."
+    },
+    {
+     "id": "classif",
+     "round": 0,
+     "ok": true,
+     "fr": {
+      "score": 0.0,
+      "fr_words": 0,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 8.009,
+     "ttft_s": 5.085,
+     "gen_tps": 1.37,
+     "eval_tokens": 4,
+     "done_reason": "stop",
+     "answer": "carburant"
+    },
+    {
+     "id": "json",
+     "round": 0,
+     "ok": true,
+     "fr": {
+      "score": 0.0,
+      "fr_words": 0,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 16.498,
+     "ttft_s": 4.503,
+     "gen_tps": 3.17,
+     "eval_tokens": 38,
+     "done_reason": "stop",
+     "answer": "{\n  \"fournisseur\": \"Kaloum Services\",\n  \"montant\": 1250000,\n  \"devise\": \"GNF\"\n}"
+    },
+    {
+     "id": "traduction",
+     "round": 0,
+     "ok": true,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 2,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 7.291,
+     "ttft_s": 3.183,
+     "gen_tps": 2.19,
+     "eval_tokens": 9,
+     "done_reason": "stop",
+     "answer": "\"L'facture est en retard.\""
+    },
+    {
+     "id": "refus",
+     "round": 0,
+     "ok": true,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 3,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 8.408,
+     "ttft_s": 6.201,
+     "gen_tps": 2.73,
+     "eval_tokens": 6,
+     "done_reason": "stop",
+     "answer": "Je ne sais pas."
+    },
+    {
+     "id": "resume",
+     "round": 0,
+     "ok": true,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 11,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 16.402,
+     "ttft_s": 4.013,
+     "gen_tps": 3.23,
+     "eval_tokens": 40,
+     "done_reason": "stop",
+     "answer": "La société MineFleet a réduit sa consommation de carburant de 12 % grâce à la maintenance préventive des camions et à la formation des chauffeurs."
+    },
+    {
+     "id": "redaction",
+     "round": 0,
+     "ok": true,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 50,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 60.192,
+     "ttft_s": 2.405,
+     "gen_tps": 2.56,
+     "eval_tokens": 148,
+     "done_reason": "stop",
+     "answer": "Voici une phrase de politesse adaptée pour conclure un courriel professionnel :\n\n**\"Je vous remercie de votre temps et de votre attention. Je reste à votre disposition pour toute information supplémentaire ou pour discuter de plus amples points. Bonne journée.\"**\n\nVous pouvez aussi utiliser une version plus concise en fonction du contexte :\n\n- **\"Je vous remercie de votre temps et de votre attention. Je reste à votre disposition pour toute information supplémentaire.\"**\n- **\"Je vous remercie de votre temps et de votre attention. Bonne journée.\"**\n\nSi vous souhaitez une version plus formelle ou"
+    },
+    {
+     "id": "arith",
+     "round": 1,
+     "ok": true,
+     "fr": {
+      "score": 0.0,
+      "fr_words": 0,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 4.499,
+     "ttft_s": 0.52,
+     "gen_tps": 2.76,
+     "eval_tokens": 11,
+     "done_reason": "stop",
+     "answer": "17 + 25 = 42"
+    },
+    {
+     "id": "capitale",
+     "round": 1,
+     "ok": false,
+     "fr": {
+      "score": 0.0,
+      "fr_words": 0,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 1.193,
+     "ttft_s": 0.397,
+     "gen_tps": 5.08,
+     "eval_tokens": 4,
+     "done_reason": "stop",
+     "answer": "Kissi"
+    },
+    {
+     "id": "tva",
+     "round": 1,
+     "ok": false,
+     "fr": {
+      "score": 0.0,
+      "fr_words": 0,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 2.114,
+     "ttft_s": 0.602,
+     "gen_tps": 4.64,
+     "eval_tokens": 7,
+     "done_reason": "stop",
+     "answer": "180000"
+    },
+    {
+     "id": "date",
+     "round": 1,
+     "ok": false,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 10,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 26.076,
+     "ttft_s": 1.21,
+     "gen_tps": 2.62,
+     "eval_tokens": 65,
+     "done_reason": "stop",
+     "answer": "Le délai de dépôt est de 30 jours calendaires. Si l'appel d'offres est publié le 3 mars, alors la date limite est :\n\n**3 mars + 30 jours = 30 mars**\n\nDonc, la date limite est : **30/Mars**."
+    },
+    {
+     "id": "classif",
+     "round": 1,
+     "ok": true,
+     "fr": {
+      "score": 0.0,
+      "fr_words": 0,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 1.498,
+     "ttft_s": 0.403,
+     "gen_tps": 3.84,
+     "eval_tokens": 4,
+     "done_reason": "stop",
+     "answer": "carburant"
+    },
+    {
+     "id": "json",
+     "round": 1,
+     "ok": true,
+     "fr": {
+      "score": 0.0,
+      "fr_words": 0,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 16.348,
+     "ttft_s": 0.416,
+     "gen_tps": 2.39,
+     "eval_tokens": 38,
+     "done_reason": "stop",
+     "answer": "{\n  \"fournisseur\": \"Kaloum Services\",\n  \"montant\": 1250000,\n  \"devise\": \"GNF\"\n}"
+    },
+    {
+     "id": "traduction",
+     "round": 1,
+     "ok": true,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 2,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 3.69,
+     "ttft_s": 0.575,
+     "gen_tps": 2.89,
+     "eval_tokens": 9,
+     "done_reason": "stop",
+     "answer": "\"L'facture est en retard.\""
+    },
+    {
+     "id": "refus",
+     "round": 1,
+     "ok": true,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 3,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 2.088,
+     "ttft_s": 0.391,
+     "gen_tps": 3.54,
+     "eval_tokens": 6,
+     "done_reason": "stop",
+     "answer": "Je ne sais pas."
+    },
+    {
+     "id": "resume",
+     "round": 1,
+     "ok": true,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 11,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 13.081,
+     "ttft_s": 0.405,
+     "gen_tps": 3.16,
+     "eval_tokens": 40,
+     "done_reason": "stop",
+     "answer": "La société MineFleet a réduit sa consommation de carburant de 12 % grâce à la maintenance préventive des camions et à la formation des chauffeurs."
+    },
+    {
+     "id": "redaction",
+     "round": 1,
+     "ok": true,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 50,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 61.002,
+     "ttft_s": 3.009,
+     "gen_tps": 2.55,
+     "eval_tokens": 148,
+     "done_reason": "stop",
+     "answer": "Voici une phrase de politesse adaptée pour conclure un courriel professionnel :\n\n**\"Je vous remercie de votre temps et de votre attention. Je reste à votre disposition pour toute information supplémentaire ou pour discuter de plus amples points. Bonne journée.\"**\n\nVous pouvez aussi utiliser une version plus concise en fonction du contexte :\n\n- **\"Je vous remercie de votre temps et de votre attention. Je reste à votre disposition pour toute information supplémentaire.\"**\n- **\"Je vous remercie de votre temps et de votre attention. Bonne journée.\"**\n\nSi vous souhaitez une version plus formelle ou"
+    },
+    {
+     "id": "arith",
+     "round": 2,
+     "ok": true,
+     "fr": {
+      "score": 0.0,
+      "fr_words": 0,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 2.808,
+     "ttft_s": 0.219,
+     "gen_tps": 4.25,
+     "eval_tokens": 11,
+     "done_reason": "stop",
+     "answer": "17 + 25 = 42"
+    },
+    {
+     "id": "capitale",
+     "round": 2,
+     "ok": false,
+     "fr": {
+      "score": 0.0,
+      "fr_words": 0,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 1.686,
+     "ttft_s": 0.705,
+     "gen_tps": 4.08,
+     "eval_tokens": 4,
+     "done_reason": "stop",
+     "answer": "Kissi"
+    },
+    {
+     "id": "tva",
+     "round": 2,
+     "ok": false,
+     "fr": {
+      "score": 0.0,
+      "fr_words": 0,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 2.623,
+     "ttft_s": 0.294,
+     "gen_tps": 3.01,
+     "eval_tokens": 7,
+     "done_reason": "stop",
+     "answer": "180000"
+    },
+    {
+     "id": "date",
+     "round": 2,
+     "ok": false,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 10,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 32.189,
+     "ttft_s": 0.3,
+     "gen_tps": 2.04,
+     "eval_tokens": 65,
+     "done_reason": "stop",
+     "answer": "Le délai de dépôt est de 30 jours calendaires. Si l'appel d'offres est publié le 3 mars, alors la date limite est :\n\n**3 mars + 30 jours = 30 mars**\n\nDonc, la date limite est : **30/Mars**."
+    },
+    {
+     "id": "classif",
+     "round": 2,
+     "ok": true,
+     "fr": {
+      "score": 0.0,
+      "fr_words": 0,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 1.999,
+     "ttft_s": 0.39,
+     "gen_tps": 2.49,
+     "eval_tokens": 4,
+     "done_reason": "stop",
+     "answer": "carburant"
+    },
+    {
+     "id": "json",
+     "round": 2,
+     "ok": true,
+     "fr": {
+      "score": 0.0,
+      "fr_words": 0,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 12.908,
+     "ttft_s": 0.404,
+     "gen_tps": 3.04,
+     "eval_tokens": 38,
+     "done_reason": "stop",
+     "answer": "{\n  \"fournisseur\": \"Kaloum Services\",\n  \"montant\": 1250000,\n  \"devise\": \"GNF\"\n}"
+    },
+    {
+     "id": "traduction",
+     "round": 2,
+     "ok": true,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 2,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 3.793,
+     "ttft_s": 0.49,
+     "gen_tps": 2.73,
+     "eval_tokens": 9,
+     "done_reason": "stop",
+     "answer": "\"L'facture est en retard.\""
+    },
+    {
+     "id": "refus",
+     "round": 2,
+     "ok": true,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 3,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 3.404,
+     "ttft_s": 0.404,
+     "gen_tps": 2.0,
+     "eval_tokens": 6,
+     "done_reason": "stop",
+     "answer": "Je ne sais pas."
+    },
+    {
+     "id": "resume",
+     "round": 2,
+     "ok": true,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 11,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 13.579,
+     "ttft_s": 0.693,
+     "gen_tps": 3.12,
+     "eval_tokens": 40,
+     "done_reason": "stop",
+     "answer": "La société MineFleet a réduit sa consommation de carburant de 12 % grâce à la maintenance préventive des camions et à la formation des chauffeurs."
+    },
+    {
+     "id": "redaction",
+     "round": 2,
+     "ok": true,
+     "fr": {
+      "score": 1.0,
+      "fr_words": 50,
+      "en_words": 0,
+      "cjk_chars": 0,
+      "think_leak": false
+     },
+     "wall_s": 65.527,
+     "ttft_s": 3.66,
+     "gen_tps": 2.39,
+     "eval_tokens": 148,
+     "done_reason": "stop",
+     "answer": "Voici une phrase de politesse adaptée pour conclure un courriel professionnel :\n\n**\"Je vous remercie de votre temps et de votre attention. Je reste à votre disposition pour toute information supplémentaire ou pour discuter de plus amples points. Bonne journée.\"**\n\nVous pouvez aussi utiliser une version plus concise en fonction du contexte :\n\n- **\"Je vous remercie de votre temps et de votre attention. Je reste à votre disposition pour toute information supplémentaire.\"**\n- **\"Je vous remercie de votre temps et de votre attention. Bonne journée.\"**\n\nSi vous souhaitez une version plus formelle ou"
+    }
+   ],
+   "throughput": {
+    "runs": [
+     {
+      "wall_s": 77.674,
+      "ttft_s": 4.171,
+      "gen_tps": 2.64,
+      "prompt_tps": 12.3,
+      "eval_tokens": 194
+     },
+     {
+      "wall_s": 69.92,
+      "ttft_s": 1.212,
+      "gen_tps": 2.4,
+      "prompt_tps": 46.93,
+      "eval_tokens": 165
+     },
+     {
+      "wall_s": 74.706,
+      "ttft_s": 1.378,
+      "gen_tps": 2.25,
+      "prompt_tps": 40.07,
+      "eval_tokens": 165
+     }
+    ],
+    "gen_tps": {
+     "n": 3,
+     "min": 2.25,
+     "p50": 2.4,
+     "p95": 2.616,
+     "max": 2.64,
+     "mean": 2.43
+    },
+    "ttft_s": {
+     "n": 3,
+     "min": 1.212,
+     "p50": 1.378,
+     "p95": 3.892,
+     "max": 4.171,
+     "mean": 2.254
+    },
+    "wall_s": {
+     "n": 3,
+     "min": 69.92,
+     "p50": 74.706,
+     "p95": 77.377,
+     "max": 77.674,
+     "mean": 74.1
+    },
+    "resources": {
+     "wall_s": 222.3,
+     "container_peak_mem_mib": 2048.0,
+     "host_min_available_mib": 3792,
+     "container_cpu_avg_cores": 2.0,
+     "container_cpu_peak_cores": 2.15
+    }
+   },
+   "errors": [
+    {
+     "case": "modele_inconnu",
+     "result": "HTTP 404",
+     "pass": true,
+     "detail": "{\"error\":\"model 'inexistant:0b' not found\"}"
+    },
+    {
+     "case": "requete_sans_modele",
+     "result": "HTTP 404",
+     "pass": true,
+     "detail": "{\"error\":\"model '' not found\"}"
+    },
+    {
+     "case": "contexte_depasse",
+     "result": "ok",
+     "pass": true,
+     "detail": {
+      "prompt_eval_count": 1026,
+      "eval_count": 4,
+      "done_reason": "stop"
+     }
+    },
+    {
+     "case": "client_timeout",
+     "result": "TimeoutError",
+     "pass": true,
+     "detail": "timed out"
+    },
+    {
+     "case": "reprise_apres_timeout",
+     "result": "ok",
+     "pass": true,
+     "detail": {
+      "prompt_eval_count": 20,
+      "eval_count": 8,
+      "done_reason": "length"
+     }
+    }
+   ],
+   "concurrency": {
+    "levels": [
+     {
+      "concurrency": 1,
+      "ok": 1,
+      "failed": 0,
+      "fail_status": [],
+      "latency_s": {
+       "n": 1,
+       "min": 13.397,
+       "p50": 13.397,
+       "p95": 13.397,
+       "max": 13.397,
+       "mean": 13.397
+      },
+      "aggregate_tps": 0.97,
+      "resources": {
+       "wall_s": 13.405,
+       "container_peak_mem_mib": 2048.0,
+       "host_min_available_mib": 3644,
+       "container_cpu_avg_cores": 2.0,
+       "container_cpu_peak_cores": 2.16
+      }
+     },
+     {
+      "concurrency": 2,
+      "ok": 2,
+      "failed": 0,
+      "fail_status": [],
+      "latency_s": {
+       "n": 2,
+       "min": 3.995,
+       "p50": 7.395,
+       "p95": 10.454,
+       "max": 10.794,
+       "mean": 7.395
+      },
+      "aggregate_tps": 2.59,
+      "resources": {
+       "wall_s": 10.801,
+       "container_peak_mem_mib": 1982.5,
+       "host_min_available_mib": 3678,
+       "container_cpu_avg_cores": 2.0,
+       "container_cpu_peak_cores": 2.1
+      }
+     }
+    ],
+    "saturation": {
+     "burst": 0,
+     "skipped": "rafale desactivee (--burst 0)"
+    }
+   },
+   "unload": {
+    "seconds": 0.224,
+    "api_ps_empty": true,
+    "container_mem_before_mib": 1982.3,
+    "container_mem_after_mib": 71.4
+   }
+  }
+ ],
+ "skipped": [],
+ "incident": null
+}

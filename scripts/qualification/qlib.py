@@ -195,10 +195,9 @@ def list_containers(all_: bool = True) -> list[Container]:
 
 
 def find_ai_container(service: str) -> Container | None:
-    for c in list_containers():
-        if c.is_ai and c.service == service:
-            return c
-    return None
+    # Un conteneur d'essai peut coexister avec le conteneur installe, arrete : celui en marche prime.
+    found = [c for c in list_containers() if c.is_ai and c.service == service]
+    return min(found, key=lambda c: c.state != "running", default=None)
 
 
 def cgroup_dir(container_id: str) -> Path | None:
