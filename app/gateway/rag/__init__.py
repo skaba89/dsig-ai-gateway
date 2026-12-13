@@ -23,6 +23,7 @@ from ..contracts import Citation, OcrResult
 from ..db import audit, tenant_tx
 from ..numerals import MAGNITUDE_RE, MAGNITUDES, PartialDate, dates, plain, worded_numbers
 from .embed import Embedder
+from .trust import source_issues
 
 CHUNK_CHARS = 900
 CHUNK_OVERLAP = 120
@@ -397,6 +398,11 @@ def _date_supported(value: PartialDate, sources: list[PartialDate]) -> bool:
     """Chaque partie écrite dans la réponse doit figurer dans une même date de la source."""
     return any(all(part is None or part == known for part, known in zip(value, source, strict=True))
                for source in sources)
+
+
+def answer_issues(question: str, answer: str, hits: list[Hit]) -> list[str]:
+    """Réponse non fondée sur la source citée, puis source contredite ou suspecte."""
+    return grounding_issues(answer, hits) + source_issues(question, answer, hits, _quantities)
 
 
 def grounding_issues(answer: str, hits: list[Hit]) -> list[str]:

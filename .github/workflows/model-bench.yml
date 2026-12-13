@@ -9,6 +9,7 @@ on:
       - scripts/qualification/invoice_baseline.py
       - scripts/qualification/engine_endurance.py
       - compose.yaml
+      - app/gateway/rag/trust.py
       - .github/workflows/model-bench.yml
 permissions:
   contents: read

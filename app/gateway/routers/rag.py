@@ -109,7 +109,7 @@ async def query(body: RagQuery, request: Request,
         reservation.tokens = (out.prompt_tokens or 0) + (out.completion_tokens or 0)
         reservation.meta["prompt_version"] = rag.PROMPT_VERSION
     insufficient = rag.INSUFFICIENT.lower()[:60] in out.text.lower()
-    issues = [] if insufficient else rag.grounding_issues(out.text, hits)
+    issues = [] if insufficient else rag.answer_issues(body.question, out.text, hits)
     if issues:
         request.app.state.metrics.rag_ungrounded.labels(issues[0].split(":")[0]).inc()
     # Un refus ne transporte rien d'autre : le modèle pourrait y ajouter une affirmation non contrôlée.
