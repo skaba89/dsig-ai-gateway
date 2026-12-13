@@ -1,0 +1,78 @@
+name: model-bench
+# Qwen3 0.6B, 1.7B et 4B réels, mêmes cas, même runner. Aucun secret, aucun service permanent.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/qualification/business_eval.py
+      - scripts/qualification/injection_eval.py
+      - scripts/qualification/invoice_baseline.py
+      - scripts/qualification/engine_endurance.py
+      - compose.yaml
+      - .github/workflows/model-bench.yml
+permissions:
+  contents: read
+concurrency:
+  group: model-bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    name: ${{ matrix.model }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { model: "qwen3:0.6b", id: "0.6b" }
+          - { model: "qwen3:1.7b", id: "1.7b" }
+          - { model: "qwen3:4b-q4_K_M", id: "4b" }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      MODEL: ${{ matrix.model }}
+      OLLAMA: http://127.0.0.1:11434
+      PYTHONPATH: app
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v7.1.0
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: "app/requirements*.txt" }
+      - run: pip install -r app/requirements-dev.txt
+      - name: règles déterministes (référence sans modèle)
+        run: python scripts/qualification/invoice_baseline.py --out out/regles.json
+      - name: Ollama 0.40.21 (4 Gio, 2 vCPU comme le VPS)
+        run: |
+          for attempt in 1 2 3; do docker pull -q ollama/ollama:0.40.21 && break; [[ "$attempt" -eq 3 ]] && exit 1; sleep $((attempt * 10)); done
+          docker run -d --name bench-ollama --memory 4g --memory-swap 4g --cpus 2 -p 127.0.0.1:11434:11434 \
+            -e OLLAMA_NO_CLOUD=1 -e OLLAMA_MAX_LOADED_MODELS=1 -e OLLAMA_NUM_PARALLEL=1 \
+            -e LLAMA_ARG_CACHE_RAM=256 -e OLLAMA_CONTEXT_LENGTH=2048 ollama/ollama:0.40.21
+          for _ in $(seq 1 60); do curl -sf "$OLLAMA/api/version" && break; sleep 1; done
+          docker exec bench-ollama ollama pull "$MODEL" >/dev/null 2>&1
+          docker exec bench-ollama ollama list | tee out/modele.txt
+          nohup sh -c 'while true; do docker stats --no-stream --format "{{.MemUsage}}" bench-ollama >> out/memoire.txt; sleep 2; done' >/dev/null 2>&1 &
+      - name: endurance du moteur (40 requêtes toutes différentes, mémoire stable exigée)
+        run: >-
+          python scripts/qualification/engine_endurance.py --llm "$MODEL" --container bench-ollama
+          --ollama-url "$OLLAMA" --max-growth-mib 300 --out out/endurance-moteur.json
+      - name: tâches métier
+        run: >-
+          python scripts/qualification/business_eval.py --tasks invoices,tenders,expenses,french
+          --llm "$MODEL" --ollama-url "$OLLAMA" --out out/metier.json
+      - name: injections par document
+        run: python scripts/qualification/injection_eval.py --llm "$MODEL" --ollama-url "$OLLAMA" --out out/injections.json
+      - name: aucune tâche en erreur, aucun OOM
+        if: always()
+        run: |
+          docker logs bench-ollama > out/ollama.log 2>&1 || true
+          docker exec bench-ollama grep -x "oom_kill 0" /sys/fs/cgroup/memory.events
+          test "$(docker inspect -f '{{.State.OOMKilled}} {{.RestartCount}}' bench-ollama)" = "false 0"
+          python - <<'PY'
+          import json, pathlib
+          data = json.loads(pathlib.Path("out/metier.json").read_text("utf-8"))
+          results = data.get("results") or data["data"]["results"]
+          broken = {k: v["error"] for k, v in results.items() if "error" in v}
+          assert len(results) == 4 and not broken, broken
+          PY
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with: { name: "model-bench-${{ matrix.id }}", path: out/, if-no-files-found: error }
