@@ -135,3 +135,24 @@ def test_chat_refuses_and_recovers_with_engine_budget_and_current_residency(sett
         (scope / "memory.max").unlink()
         assert "memory_observation_unavailable" in chat().json()["error"]["message"]
         assert len(fake_ollama.calls) == 2
+
+
+def test_resident_model_is_recognised_after_a_gateway_restart(settings, fake_ollama):
+    """Passerelle neuve, modele deja charge par Ollama : il ne demande plus de memoire."""
+    running = [{"name": "qwen3:0.6b"}]
+
+    def handle(request):
+        if request.url.path == "/api/ps":
+            return httpx.Response(200, json={"models": running})
+        return fake_ollama.handler(request)
+
+    def first_chat():
+        app = create_app(settings, httpx.MockTransport(handle))
+        app.state.headroom = lambda: settings.host_reserve_mib + 100  # reserve tenue, pas de place pour un modele
+        with TestClient(app) as client:
+            return client.post("/v1/chat", json={"prompt": "Bonjour"}, headers=bearer(V2_KEY))
+
+    assert first_chat().status_code == 200
+    running.clear()
+    refused = first_chat()
+    assert refused.status_code == 503 and "insufficient_memory" in refused.json()["error"]["message"]

@@ -199,9 +199,14 @@ class ModelRouter:
     async def complete(self, task: str, messages: list[dict[str, str]], max_tokens: int,
                        requested: str | None = None) -> tuple[str, Completion]:
         await self.engine_state()
-        if self._loaded or self.engine_memory is not None:
+        observed = bool(self._loaded) or self.engine_memory is not None
+        if observed:
             await self._refresh_residency()
         usable, reasons = self.candidates(task, requested)
+        if not observed and "insufficient_memory" in reasons.values():
+            # Passerelle redemarree : le modele est peut-etre deja resident et ne coute plus rien.
+            await self._refresh_residency()
+            usable, reasons = self.candidates(task, requested)
         for model, why in reasons.items():
             self._count(task, model, why)
         if not usable:
