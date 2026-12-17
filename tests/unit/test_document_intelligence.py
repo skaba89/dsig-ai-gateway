@@ -64,6 +64,19 @@ def test_plusieurs_montants_apres_l_etiquette_ambigu_et_signale():
     assert "montant_ambigu:montant_ttc" in a.review_reasons
 
 
+@pytest.mark.parametrize(("line", "name", "expected"), [
+    ("TVA 18 %: 4950 000 GNF", "tva", "4950000"),
+    ("Total HT : 3635 000 GNF", "montant_ht", "3635000"),
+    ("Total TTC : 62540 000 GNF", "montant_ttc", "62540000"),
+    ("Total TTC : 4950 000,50 EUR", "montant_ttc", "4950000.50"),
+])
+def test_espace_de_milliers_perdu_par_l_ocr_lu_en_entier_et_signale(line, name, expected):
+    """Avant : 4950, soit mille fois moins que le montant imprime."""
+    a = intel.analyze(result(f"FACTURE N° F-1\nDate : 01/12/2026\n{line}", confidence=90))
+    assert fields(a)[name] == expected
+    assert f"montant_ambigu:{name}" in a.review_reasons
+
+
 def test_tva_illisible_ne_reprend_pas_le_total_qui_suit():
     ocr = result("FACTURE N° R-517\nTotal HT : 175 000 GNF\nTVA : O GNF\nTotal TTC : 175 000 GNF",
                  confidence=90)
