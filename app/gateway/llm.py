@@ -27,11 +27,13 @@ class OllamaClient:
         timeout_s: float,
         num_ctx: int,
         transport: httpx.AsyncBaseTransport | None = None,
+        num_thread: int | None = None,
     ) -> None:
         self._client = httpx.AsyncClient(
             base_url=base_url, timeout=timeout_s, trust_env=False, transport=transport
         )
         self._num_ctx = num_ctx
+        self._num_thread = num_thread
 
     async def aclose(self) -> None:
         await self._client.aclose()
@@ -47,6 +49,9 @@ class OllamaClient:
         return {model["name"] for model in res.json()["models"] if isinstance(model["name"], str)}
 
     async def chat(self, model: str, messages: list[dict[str, str]], max_tokens: int) -> Completion:
+        options = {"num_ctx": self._num_ctx, "num_predict": max_tokens}
+        if self._num_thread:
+            options["num_thread"] = self._num_thread
         started = time.monotonic()
         try:
             res = await self._client.post(
@@ -56,7 +61,7 @@ class OllamaClient:
                     "messages": messages,
                     "stream": False,
                     "think": False,
-                    "options": {"num_ctx": self._num_ctx, "num_predict": max_tokens},
+                    "options": options,
                 },
             )
             res.raise_for_status()
