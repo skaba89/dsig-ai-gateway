@@ -49,10 +49,16 @@ if command -v docker >/dev/null; then
   run 15-docker-stats.txt 60 docker stats --no-stream --format '{{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}'
   run 16-docker-daemon.txt 30 docker info --format '{{.ServerVersion}} {{.Driver}} {{json .DriverStatus}} logdriver={{.LoggingDriver}}'
 fi
+# Type de systeme de fichiers de chaque racine : un tmpfs (souvent /tmp) occupe la RAM
+# et le swap, pas le disque ; il est mesure a part et jamais compte dans le disque.
+for r in $ROOTS; do
+  [ -d "$r" ] && printf '%s\t%s\n' "$(findmnt -n -o FSTYPE --target "$r")" "$r"
+done > "$OUT/19-roots-fstype.txt"
 # Repertoires (un niveau), meme systeme de fichiers, du plus gros au plus petit.
 {
   for r in $ROOTS; do
     [ -d "$r" ] || continue
+    case "$(findmnt -n -o FSTYPE --target "$r")" in tmpfs|devtmpfs|ramfs) continue ;; esac
     timeout 600 $LOW $SUDO du -x --max-depth="$DEPTH" --block-size=1M "$r" 2>/dev/null || true
   done | sort -rn | head -150
 } > "$OUT/20-du.txt"
