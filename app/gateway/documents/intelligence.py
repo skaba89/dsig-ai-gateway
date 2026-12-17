@@ -124,12 +124,15 @@ def classify(lines: list[_Line]) -> tuple[str, int, list[str]]:
 # --- valeurs -------------------------------------------------------------------
 
 _SEP = r"[ .,']"
+# Premier espace de milliers perdu par l'OCR : « 4950 000 » pour 4 950 000. Lu en entier, toujours signale.
+_JOINED = r"\d{4,6}(?: \d{3})+(?!\d)"
 # Un montant ne commence jamais au milieu d'un groupe de milliers (« 100 000 » ne
 # donne pas « 000 ») ; signe « - » ou « − » accepte (avoirs).
 _AMOUNT_RE = re.compile(
     rf"(?<![\w.,/\u2212-])(?<!\d[ .,'])(?P<sign>[-\u2212] ?)?"
-    rf"(\d{{1,3}}(?:{_SEP}\d{{3}})+|\d+)(?:[.,](\d{{1,2}}))?(?![\d/%-])(?!\s*%)"
+    rf"(\d{{1,3}}(?:{_SEP}\d{{3}})+|{_JOINED}|\d+)(?:[.,](\d{{1,2}}))?(?![\d/%-])(?!\s*%)"
 )
+_JOINED_RE = re.compile(_JOINED)
 _PERCENT = re.compile(r"\d+(?:[.,]\d+)?\s*%")
 # Lettre collee au montant, sauf une devise : « 500K », « 12O00 ».
 _GLUED = re.compile(r"(?!(?:GNF|FG|EUR|USD|XOF|F\s?CFA|F|TTC|HT)\b)[A-Za-z]", re.I)
@@ -222,7 +225,7 @@ def _amounts(text: str) -> list[tuple[Decimal, bool]]:
         if m.group("sign") or (before.endswith("(") and after.startswith(")")):
             value = -value
         misread = len(re.split(_SEP, whole)[0]) == 3 and _MISREAD_HEAD.search(text[:m.start()])
-        out.append((value, bool(glued or misread) or (
+        out.append((value, bool(glued or misread or _JOINED_RE.fullmatch(whole)) or (
             cents is None and magnitude is None and bool(_AMBIGUOUS_RE.match(whole)))))
     if any(char.isdigit() for char in rest):
         out = [(value, True) for value, _ in out]
