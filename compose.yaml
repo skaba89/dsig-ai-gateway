@@ -43,6 +43,8 @@ services:
       # 0.6B requires qualification and an explicit operator allow-list change.
       AI_ALLOWED_MODELS: ${AI_ALLOWED_MODELS:-qwen3:4b-q4_K_M}
       OLLAMA_URL: http://ollama:11434
+      # A garder egal a OLLAMA_CPUS (arrondi). 0 : Ollama choisit, un fil par coeur de l'hote.
+      AI_NUM_THREAD: ${AI_NUM_THREAD:-2}
       HOST_RESERVE_MIB: ${HOST_RESERVE_MIB:-3072}
       INFERENCE_APP_PRIORITIES: ${INFERENCE_APP_PRIORITIES:-}
       # Profil VPS : un seul modèle résident, embedding déchargé avant génération.

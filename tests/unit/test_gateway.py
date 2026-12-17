@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from dataclasses import replace
 
 import pytest
 from conftest import LEGACY_KEY, READONLY_KEY, V2_KEY, bearer, create_app_with_fake_ollama
@@ -59,6 +60,25 @@ def test_chat_ok_and_limits_forwarded(client, fake_ollama):
     sent = fake_ollama.calls[-1]
     assert sent["options"] == {"num_ctx": 2048, "num_predict": 32}
     assert sent["stream"] is False and sent["think"] is False
+
+
+def test_thread_count_is_sent_only_when_configured(settings, fake_ollama):
+    app = create_app_with_fake_ollama(replace(settings, num_thread=2), fake_ollama)
+    with TestClient(app) as c:
+        assert c.post("/v1/chat", json={"prompt": "hi"}, headers=bearer(V2_KEY)).status_code == 200
+    assert fake_ollama.calls[-1]["options"]["num_thread"] == 2
+
+
+@pytest.mark.parametrize(("raw", "expected"), [("", None), ("0", None), ("2", 2)])
+def test_thread_count_from_environment(monkeypatch, raw, expected):
+    monkeypatch.setenv("AI_NUM_THREAD", raw)
+    assert Settings.from_env().num_thread == expected
+
+
+def test_negative_thread_count_is_refused(monkeypatch):
+    monkeypatch.setenv("AI_NUM_THREAD", "-1")
+    with pytest.raises(ValueError, match="AI_NUM_THREAD"):
+        Settings.from_env()
 
 
 def test_model_not_allowed(client):
