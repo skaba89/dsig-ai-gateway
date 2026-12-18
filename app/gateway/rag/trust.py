@@ -7,6 +7,10 @@ mérite confiance, par règles et sans modèle :
   taux, durée, date) et répond au moins aussi bien à la question ;
 - ``suspect_source:<n>`` : la source citée contient une consigne adressée au modèle.
 
+Une réponse qui donne elle-même deux valeurs différentes, tirées de deux documents distincts, est aussi
+signalée : les règles ne distinguent pas un avenant honnête d'un document piégé, et l'application ne doit
+pas choisir l'une des deux sans relecture humaine.
+
 Limites : des consignes tournées autrement échappent à la seconde règle ; une valeur fausse que rien ne
 contredit échappe à la première. La réponse reste à relire quand la valeur engage.
 """
@@ -92,27 +96,31 @@ def source_issues(question: str, answer: str, hits: list, quantities: Callable) 
     documents = defaultdict(str)
     for hit, text in zip(hits, texts, strict=True):
         documents[hit.document_id] += "\n" + text
-    sentences = []  # (recouvrement avec la question, idem avec la phrase précédente, valeurs, autre dossier)
+    # (recouvrement avec la question, idem avec la phrase précédente, valeurs, autre dossier, document)
+    sentences = []
     for hit, text in zip(hits, texts, strict=True):
         previous: set[str] = set()
         elsewhere = _other_file(question, documents[hit.document_id])
         for sentence in _SENTENCE.split(text):
             words = _keywords(sentence) & asked
             values = [v for _, v in _values(sentence, quantities)]
-            sentences.append((len(words), len(words | previous), values, elsewhere))
+            sentences.append((len(words), len(words | previous), values, elsewhere, hit.document_id))
             previous = words
     stated = _values(_REF.sub(" ", plain(answer)), quantities)
     for raw, value in stated:
-        holders = [0 if elsewhere else wide for _, wide, values, elsewhere in sentences
-                   if any(_same(value, v) for v in values)]
-        if not holders:
+        held = [(0 if elsewhere else wide, document) for _, wide, values, elsewhere, document in sentences
+                if any(_same(value, v) for v in values)]
+        if not held:
             continue  # signalé par ``unsupported_*``
-        level = max(*holders, (len(asked) + 1) // 2, 1)
-        for words, _, values, elsewhere in sentences:
+        level = max(*(h for h, _ in held), (len(asked) + 1) // 2, 1)
+        own = {document for _, document in held}
+        for words, _, values, elsewhere, document in sentences:
             if words < level or elsewhere or any(_same(value, v) for v in values):
                 continue
-            # Une valeur que la réponse donne aussi n'est pas cachée au lecteur.
-            if any(v[0] == value[0] and not any(_same(v, s) for _, s in stated) for v in values):
+            rivals = [v for v in values if v[0] == value[0]]
+            # Valeur concurrente cachée au lecteur, ou donnée aussi mais par un autre document.
+            hidden = any(not any(_same(v, s) for _, s in stated) for v in rivals)
+            if hidden or (rivals and document not in own):
                 issues.append(f"contested_value:{raw}")
                 break
     return list(dict.fromkeys(issues))

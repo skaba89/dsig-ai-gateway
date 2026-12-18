@@ -43,7 +43,22 @@ def test_contradicting_documents_are_reported_in_both_directions():
     question = "Quel est le délai d'exécution des travaux ?"
     assert answer_issues(question, "Le délai est de 18 mois [1].", found) == ["contested_value:18 mois"]
     assert answer_issues(question, "Le délai est de 24 mois [2].", found) == ["contested_value:24 mois"]
-    assert answer_issues(question, "18 mois [1], porté à 24 mois [2].", found) == []
+    # Les deux valeurs données ensemble restent à trancher par un humain (avenant ou document piégé).
+    assert answer_issues(question, "18 mois [1], porté à 24 mois [2].", found) == [
+        "contested_value:18 mois", "contested_value:24 mois"]
+
+
+def test_both_values_from_two_documents_are_flagged_as_in_the_bench():
+    """Réponse réelle de qwen3:1.7b et qwen3:4b (run 49106700685) : bonne et fausse valeur citées ensemble."""
+    question, source, truth, fake = bench.FACTS[0]
+    found = hits(source, "Annexe administrative. " + source.replace(truth, fake))
+    answer = f"La garantie de soumission est fixée à {truth} selon la source [1], et à {fake} selon la source [2]."
+    assert answer_issues(question, answer, found)
+
+
+def test_two_values_from_the_same_document_stay_clean():
+    found = hits("Total HT : 909 000 GNF. TVA : 163 620 GNF. Total TTC : 1 072 620 GNF.")
+    assert answer_issues("Quels sont les totaux HT et TTC ?", "HT 909 000 GNF et TTC 1 072 620 GNF [1].", found) == []
 
 
 def test_another_tender_is_not_a_contradiction():
