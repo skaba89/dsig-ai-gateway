@@ -8,6 +8,7 @@
 | Fuite inter-clients (base) | RLS PostgreSQL, rôle sans BYPASSRLS, FK composites | `tests/integration/test_v03_postgres.py` (PostgreSQL réel) |
 | Fuite inter-clients (RAG) | RLS + filtre explicite ; rien d'un autre tenant dans le prompt | `tests/integration/test_v06_rag.py` |
 | Injection de prompt via documents | Sources balisées, balises imitées neutralisées, consigne système | `tests/unit/test_rag_unit.py` (réduction du risque, **pas une garantie**) |
+| Valeur fausse tirée d'un document piégé ou périmé | `grounded: false` avec `contested_value` si une autre source contredit la valeur, `suspect_source` si la source citée donne des ordres au modèle | `tests/unit/test_rag_trust.py`, banc `injection_eval.py` (modèles réels) |
 | Fichiers malveillants | Signature d'octets, bombes zip/images, macros, traversée, processus isolé | `tests/integration/test_v05_ocr.py` |
 | Saturation du VPS | 1 inférence et 1 OCR à la fois, files bornées, 429, quotas de jobs, pause worker si RAM basse | `tests/unit`, `tests/integration/test_v04_queue.py` |
 | Fuite de secrets dans les logs | Journal d'audit sans contenu ni clé | `test_api_keys_and_prompts_never_logged` |
@@ -23,6 +24,7 @@
 ## Limites connues (non couvertes)
 
 - Pas de test d'intrusion externe ni de revue par un tiers.
+- Une valeur fausse que rien ne contredit dans les sources fournies n'est pas détectée.
 - L'injection de prompt n'est qu'atténuée ; un petit modèle (0,6B) peut encore suivre une consigne cachée.
 - Les clés sont stockées hachées mais le fichier n'est pas chiffré au repos ; pas de gestionnaire de secrets.
 - Pas de WAF / TLS dans ce dépôt : la terminaison TLS reste sur Caddy (non modifié).
