@@ -12,9 +12,11 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get inst
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt \
     && pip check \
-    && rm -rf /usr/local/lib/python3.12/site-packages/pip \
-              /usr/local/lib/python3.12/site-packages/pip-*.dist-info \
-              /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.12
+    # pip se retire lui-meme, quelle que soit la version de Python : il embarque
+    # setuptools 70.3.0 (CVE-2025-47273) et un chemin python3.12 ecrit en dur
+    # le laissait dans l'image des que l'image de base changeait (PR #120).
+    && python -m pip uninstall -y -q --root-user-action=ignore pip \
+    && ! python -c "import pip" 2>/dev/null
 COPY gateway ./gateway
 COPY alembic.ini ./alembic.ini
 COPY migrations ./migrations
