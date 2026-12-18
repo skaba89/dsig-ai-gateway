@@ -1,16 +1,8 @@
 name: model-bench
 # Qwen3 0.6B, 1.7B et 4B réels, mêmes cas, même runner. Aucun secret, aucun service permanent.
 on:
+  # Manuel : banc long, non exigé par scripts/review_gate.py (docs/CI-MINUTES.md).
   workflow_dispatch:
-  pull_request:
-    paths:
-      - scripts/qualification/business_eval.py
-      - scripts/qualification/injection_eval.py
-      - scripts/qualification/invoice_baseline.py
-      - scripts/qualification/engine_endurance.py
-      - compose.yaml
-      - app/gateway/rag/trust.py
-      - .github/workflows/model-bench.yml
 permissions:
   contents: read
 concurrency:

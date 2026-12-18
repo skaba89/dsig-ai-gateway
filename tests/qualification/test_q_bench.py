@@ -94,3 +94,11 @@ def test_bench_refuses_unsafe_parameters() -> None:
 def test_ollama_client_rejects_public_urls() -> None:
     with pytest.raises(ValueError):
         qlib.Ollama("https://api.example.com").get("/api/version")
+
+
+def test_preflight_uses_measured_peak(monkeypatch: pytest.MonkeyPatch) -> None:
+    _mem(monkeypatch, 6.0)
+    tags = {"qwen3:1.7b": {"size": int(1.27 * 2**30)}}
+    assert bm.preflight(None, "qwen3:1.7b", _args(), tags, None) is None
+    _mem(monkeypatch, 4.5)
+    assert "ressources insuffisantes" in bm.preflight(None, "qwen3:1.7b", _args(), tags, None)

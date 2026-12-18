@@ -167,7 +167,11 @@ def list_containers(all_: bool = True) -> list[Container]:
     ids = docker("ps", "-q", *(["-a"] if all_ else [])).split()
     if not ids:
         return []
-    raw = json.loads(docker("inspect", *ids))
+    # Un conteneur ephemere d'un autre projet peut disparaitre entre ps et inspect :
+    # docker renvoie alors une erreur, mais decrit bien tous les conteneurs restants.
+    raw = json.loads(docker("inspect", "--type", "container", *ids, check=False) or "[]")
+    if not raw:
+        raise RuntimeError("docker inspect : aucun conteneur lisible")
     out = []
     for c in raw:
         labels = c["Config"].get("Labels") or {}
@@ -191,10 +195,9 @@ def list_containers(all_: bool = True) -> list[Container]:
 
 
 def find_ai_container(service: str) -> Container | None:
-    for c in list_containers():
-        if c.is_ai and c.service == service:
-            return c
-    return None
+    # Un conteneur d'essai peut coexister avec le conteneur installe, arrete : celui en marche prime.
+    found = [c for c in list_containers() if c.is_ai and c.service == service]
+    return min(found, key=lambda c: c.state != "running", default=None)
 
 
 def cgroup_dir(container_id: str) -> Path | None:

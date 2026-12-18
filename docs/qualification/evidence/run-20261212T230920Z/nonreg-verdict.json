@@ -1,0 +1,47 @@
+{
+ "kind": "nonregression-verdict",
+ "generated_at": "2026-12-12T23:13:42Z",
+ "tool_version": "1f8a7fc",
+ "host": {
+  "cpus": 6,
+  "avx2": true,
+  "avx512f": false,
+  "mem_total_gib": 11.4,
+  "swap_total_gib": 4.0
+ },
+ "apps": {
+  "kora-finance": {
+   "pass": true,
+   "issues": []
+  },
+  "kora-demo": {
+   "pass": true,
+   "issues": []
+  },
+  "gestion-scolaire-pro": {
+   "pass": true,
+   "issues": []
+  },
+  "minefleet-360": {
+   "pass": true,
+   "issues": []
+  },
+  "coderoute-guinee": {
+   "pass": true,
+   "issues": []
+  },
+  "geovision": {
+   "pass": true,
+   "issues": []
+  },
+  "dsig-consulting": {
+   "pass": true,
+   "issues": []
+  },
+  "proxy-caddy": {
+   "pass": true,
+   "issues": []
+  }
+ },
+ "pass": true
+}

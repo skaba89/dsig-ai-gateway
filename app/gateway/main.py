@@ -53,7 +53,8 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.ollama = OllamaClient(
-            settings.ollama_url, settings.request_timeout_s, settings.num_ctx, ollama_transport
+            settings.ollama_url, settings.request_timeout_s, settings.num_ctx, ollama_transport,
+            num_thread=settings.num_thread,
         )
         app.state.router = ModelRouter(
             app.state.ollama,

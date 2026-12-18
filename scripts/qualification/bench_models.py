@@ -37,6 +37,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import qlib  # noqa: E402
 
 REFUSED = {"qwen3:8b": "desactive sur le VPS actuel (politique Q02)"}
+# Pics reels du conteneur Ollama mesures sur le VPS (docs/QUALIFICATION.md, 2026-12-09,
+# contexte 2048) : ils remplacent l'estimation quand ils existent.
+MEASURED_PEAK_MIB = {"qwen3:1.7b": 1912}
 EMBED_MODELS = {"bge-m3", "bge-m3:latest"}
 OPTIONS = {"temperature": 0, "seed": 42}
 
@@ -382,6 +385,8 @@ def preflight(
     if model not in tags:
         return "modele absent de /api/tags"
     need = tags[model]["size"] * 1.2 + 0.5 * qlib.GIB  # poids + contexte 2048 + runtime
+    if model in MEASURED_PEAK_MIB:
+        need = MEASURED_PEAK_MIB[model] * qlib.MIB
     avail = qlib.meminfo()["MemAvailable"]
     if avail - need < args.reserve_mib * qlib.MIB:
         return (
@@ -401,8 +406,16 @@ def guard(sampler: Sampler) -> None:
         raise ReserveBreach("RAM disponible de l'hote sous la reserve")
 
 
-def bench_llm(ol: qlib.Ollama, model: str, args: argparse.Namespace, s: Sampler) -> dict[str, Any]:
-    res: dict[str, Any] = {"model": model, "type": "llm"}
+def bench_llm(
+    ol: qlib.Ollama,
+    model: str,
+    args: argparse.Namespace,
+    s: Sampler,
+    res: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    # `res` est rempli au fil de l'eau : un arret en cours conserve les mesures faites.
+    res = {} if res is None else res
+    res.update({"model": model, "type": "llm"})
     ol.unload_all()
     s.phase()
     think = detect_think_support(ol, model)
@@ -615,6 +628,9 @@ def concurrency(
     # saturation : rafale courte au-dela de NUM_PARALLEL + MAX_QUEUE
     guard(s)
     burst = args.burst
+    if burst < 1:
+        out["saturation"] = {"burst": 0, "skipped": "rafale desactivee (--burst 0)"}
+        return out
     t0 = time.monotonic()
     with cf.ThreadPoolExecutor(burst) as ex:
         rs = list(ex.map(lambda i: one(1000 + i), range(burst)))
@@ -643,8 +659,16 @@ def cosine(a: list[float], b: list[float]) -> float:
     return dot / (na * nb) if na and nb else 0.0
 
 
-def bench_embed(ol: qlib.Ollama, model: str, args: argparse.Namespace, s: Sampler) -> dict[str, Any]:
-    res: dict[str, Any] = {"model": model, "type": "embedding"}
+def bench_embed(
+    ol: qlib.Ollama,
+    model: str,
+    args: argparse.Namespace,
+    s: Sampler,
+    res: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    # `res` est rempli au fil de l'eau : un arret en cours conserve les mesures faites.
+    res = {} if res is None else res
+    res.update({"model": model, "type": "embedding"})
     ol.unload_all()
     s.phase()
     t = time.monotonic()
@@ -768,11 +792,13 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"[SKIP] {model} : {why}", flush=True)
                 continue
             print(f"[RUN ] {model}", flush=True)
+            partial: dict[str, Any] = {"model": model}
             try:
                 fn = bench_embed if model in EMBED_MODELS or "embed" in model else bench_llm
-                evidence["results"].append(fn(ol, model, a, sampler))
+                evidence["results"].append(fn(ol, model, a, sampler, partial))
             except ReserveBreach as e:
                 evidence["incident"] = {"model": model, "reason": str(e), "at": qlib.utcnow()}
+                evidence["results"].append(partial | {"error": f"ReserveBreach: {e}"})
                 try:
                     ol.unload_all()
                 except (OSError, qlib.OllamaError, TimeoutError) as ue:
@@ -780,13 +806,15 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"[STOP] {model} : {e} - modele decharge, banc interrompu", flush=True)
                 break
             except (qlib.OllamaError, OSError, TimeoutError) as e:
-                evidence["results"].append({"model": model, "error": f"{type(e).__name__}: {e}"})
+                evidence["results"].append(partial | {"error": f"{type(e).__name__}: {e}"})
                 print(f"[FAIL] {model} : {e}", flush=True)
     finally:
         sampler.stop_evt.set()
         p = qlib.write_evidence(a.out, "model-benchmark", evidence)
         print(p)
-    return 2 if evidence["incident"] else 0
+    if evidence["incident"]:
+        return 2
+    return 1 if evidence["skipped"] or any("error" in x for x in evidence["results"]) else 0
 
 
 if __name__ == "__main__":

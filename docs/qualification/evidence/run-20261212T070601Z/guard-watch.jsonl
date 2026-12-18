@@ -1,0 +1,16 @@
+{"t": "2026-12-12T07:08:15Z", "level": 0, "mem_available_mib": 6358, "psi_full_avg10": 0.0, "cpu": 75.3, "findings": []}
+{"t": "2026-12-12T07:08:18Z", "level": 0, "mem_available_mib": 6159, "psi_full_avg10": 0.0, "cpu": 82.9, "findings": []}
+{"t": "2026-12-12T07:08:21Z", "level": 0, "mem_available_mib": 5614, "psi_full_avg10": 2.65, "cpu": 49.7, "findings": []}
+{"t": "2026-12-12T07:08:24Z", "level": 0, "mem_available_mib": 6191, "psi_full_avg10": 2.17, "cpu": 68.6, "findings": []}
+{"t": "2026-12-12T07:08:27Z", "level": 0, "mem_available_mib": 5577, "psi_full_avg10": 1.45, "cpu": 80.7, "findings": []}
+{"t": "2026-12-12T07:08:30Z", "level": 0, "mem_available_mib": 5483, "psi_full_avg10": 1.19, "cpu": 62.8, "findings": []}
+{"t": "2026-12-12T07:08:33Z", "level": 0, "mem_available_mib": 5529, "psi_full_avg10": 0.79, "cpu": 89.5, "findings": []}
+{"t": "2026-12-12T07:08:36Z", "level": 0, "mem_available_mib": 5490, "psi_full_avg10": 0.65, "cpu": 74.0, "findings": []}
+{"t": "2026-12-12T07:08:39Z", "level": 0, "mem_available_mib": 5495, "psi_full_avg10": 0.43, "cpu": 81.0, "findings": []}
+{"t": "2026-12-12T07:08:42Z", "level": 0, "mem_available_mib": 5412, "psi_full_avg10": 0.35, "cpu": 73.3, "findings": []}
+{"t": "2026-12-12T07:08:45Z", "level": 0, "mem_available_mib": 5532, "psi_full_avg10": 0.23, "cpu": 86.4, "findings": []}
+{"t": "2026-12-12T07:08:49Z", "level": 0, "mem_available_mib": 5461, "psi_full_avg10": 0.16, "cpu": 59.4, "findings": []}
+{"t": "2026-12-12T07:08:51Z", "level": 0, "mem_available_mib": 5479, "psi_full_avg10": 0.13, "cpu": 59.5, "findings": []}
+{"t": "2026-12-12T07:08:55Z", "level": 0, "mem_available_mib": 5471, "psi_full_avg10": 0.08, "cpu": 73.8, "findings": []}
+{"t": "2026-12-12T07:08:58Z", "level": 0, "mem_available_mib": 5535, "psi_full_avg10": 0.07, "cpu": 68.3, "findings": []}
+{"t": "2026-12-12T07:09:01Z", "level": 2, "mem_available_mib": 5512, "psi_full_avg10": 0.34, "cpu": 98.2, "findings": [{"level": "CRIT", "check": "cpu", "detail": "CPU hote 98.2%"}]}

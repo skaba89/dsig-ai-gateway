@@ -73,31 +73,43 @@ def latest(ev: dict[str, list[Evidence]], kind: str) -> Evidence | None:
     return ev[kind][-1] if ev.get(kind) else None
 
 
-def model_result(bench: Evidence | None, model: str) -> dict[str, Any] | None:
-    if not bench:
-        return None
-    return next(
-        (r for r in bench.doc.get("results", []) if r.get("model") == model and "error" not in r), None
-    )
+def model_result(ev: dict[str, list[Evidence]], model: str) -> tuple[dict[str, Any] | None, Evidence | None]:
+    """Derniere mesure complete du modele, tous bancs confondus (un banc peut ne tester qu'un modele)."""
+    for bench in reversed(ev.get("model-benchmark", [])):
+        for r in bench.doc.get("results", []):
+            if r.get("model") == model and "error" not in r:
+                return r, bench
+    return None, None
 
 
-def guard_max_level(bench: Evidence | None) -> int | None:
-    if not bench:
-        return None
-    log = bench.path.parent / "guard-watch.jsonl"
-    if not log.exists():
-        return None
-    levels = [json.loads(x)["level"] for x in log.read_text().splitlines() if x.strip()]
-    return max(levels) if levels else 0
+def guard_samples(ev: dict[str, list[Evidence]]) -> list[dict[str, Any]]:
+    """Releves du garde-fou de TOUS les essais : un essai reussi n'efface pas un arret precedent."""
+    logs = [b.path.parent / "guard-watch.jsonl" for b in ev.get("model-benchmark", [])]
+    logs += [b.path.with_name(b.path.stem + "-guard.jsonl") for b in ev.get("business-qualification", [])]
+    return [json.loads(x) for log in logs if log.exists() for x in log.read_text().splitlines() if x.strip()]
+
+
+def business_results(ev: dict[str, list[Evidence]]) -> dict[str, tuple[dict[str, Any], Evidence]]:
+    """Par tache : dernier resultat sans erreur, sinon derniere erreur."""
+    out: dict[str, tuple[dict[str, Any], Evidence]] = {}
+    for b in ev.get("business-qualification", []):
+        for task, res in b.doc["results"].items():
+            failed = isinstance(res, dict) and ("error" in res or "skipped" in res)
+            if task not in out or not failed:
+                out[task] = (res, b)
+    return out
+
+
+def nonreg_verdicts(ev: dict[str, list[Evidence]]) -> list[Evidence]:
+    """Verdicts valides : l'IA a reellement tourne (bench.json present dans le meme essai)."""
+    benches = {b.path.parent for b in ev.get("model-benchmark", [])}
+    return [v for v in ev.get("nonregression-verdict", []) if v.path.parent in benches]
 
 
 def criteria(ev: dict[str, list[Evidence]]) -> list[dict[str, Any]]:
     bench = latest(ev, "model-benchmark")
-    q06 = latest(ev, "model-benchmark") and latest(ev, "nonregression-verdict")
-    biz = latest(ev, "business-qualification")
     restore = latest(ev, "restore-test")
-    q = model_result(bench, "qwen3:0.6b")
-    e = model_result(bench, "bge-m3:latest") or model_result(bench, "bge-m3")
+    e, e_src = model_result(ev, "bge-m3:latest")
     out = []
 
     def add(name: str, status: str | None, detail: str, src: Evidence | None) -> None:
@@ -110,76 +122,88 @@ def criteria(ev: dict[str, list[Evidence]]) -> list[dict[str, Any]]:
             }
         )
 
-    if q:
+    for model, label in (("qwen3:0.6b", "Qwen3 0.6B"), ("qwen3:1.7b", "Qwen3 1.7B")):
+        q, src = model_result(ev, model)
+        if not q:
+            if model == "qwen3:0.6b":
+                add(f"{label} : mesures", None, "aucun banc reussi", bench)
+            continue
         acc = q["accuracy"]["rate"]
         tps = q["throughput"]["gen_tps"]["p50"]
         p95 = q["accuracy"]["latency_s"]["p95"]
         add(
-            "Qwen3 0.6B : exactitude",
+            f"{label} : exactitude",
             "PASS" if acc >= CRIT["accuracy_min"] else "FAIL",
             f"{acc:.0%} (seuil {CRIT['accuracy_min']:.0%})",
-            bench,
+            src,
         )
         add(
-            "Qwen3 0.6B : debit generation",
+            f"{label} : debit generation",
             "PASS" if tps and tps >= CRIT["gen_tps_min"] else "FAIL",
             f"p50 {tps} tok/s (seuil {CRIT['gen_tps_min']})",
-            bench,
+            src,
         )
         add(
-            "Qwen3 0.6B : latence p95 des cas",
+            f"{label} : latence p95 des cas",
             "PASS" if p95 is not None and p95 <= CRIT["case_p95_max_s"] else "FAIL",
             f"{p95} s (seuil {CRIT['case_p95_max_s']} s)",
-            bench,
+            src,
         )
-    else:
-        add("Qwen3 0.6B : mesures", None, "aucun banc reussi", bench)
     if e:
         sem = e["semantic"]["correct"]
         add(
             "BGE-M3 : coherence semantique",
             "PASS" if sem >= CRIT["embed_semantic_min"] else "FAIL",
             f"{sem}/{e['semantic']['triplets']} triplets",
-            bench,
+            e_src,
         )
     else:
         add("BGE-M3 : mesures", None, "aucun banc reussi", bench)
-    if bench:
-        inc = bench.doc.get("incident")
-        lvl = guard_max_level(bench)
-        mins = [r.get("cold_load", {}).get("host_min_available_mib") for r in bench.doc.get("results", [])]
-        mins = [x for x in mins if x is not None]
-        ok = not inc and lvl is not None and lvl < 2
+    samples = guard_samples(ev)
+    incs = [b.doc["incident"] for b in ev.get("model-benchmark", []) if b.doc.get("incident")]
+    if bench and (samples or incs):
+        mems = [x["mem_available_mib"] for x in samples if "mem_available_mib" in x]
         add(
             "Reserve 3 Gio preservee (garde-fou)",
-            "PASS" if ok else "FAIL",
-            f"incident={inc or 'aucun'} ; niveau max garde-fou={lvl} ; "
-            f"RAM min au chargement={min(mins) if mins else '?'} Mio",
+            "PASS" if not incs and all(x >= CRIT["reserve_mib"] for x in mems) else "FAIL",
+            f"incidents={incs or 'aucun'} ; RAM min relevee={min(mems) if mems else '?'} Mio",
+            bench,
+        )
+        stops = [x for x in samples if x["level"] >= 2]
+        why = "; ".join(f["detail"] for x in stops for f in x.get("findings", []) if f["level"] == "CRIT")
+        add(
+            "Stabilite : aucun arret par le garde-fou",
+            "FAIL" if stops else "PASS",
+            f"{len(stops)} arret(s)" + (f" : {why}" if why else ""),
             bench,
         )
     else:
-        add("Reserve 3 Gio preservee (garde-fou)", None, "pas de banc", None)
-    v = latest(ev, "nonregression-verdict")
-    if q06 and v:
-        bad = [k for k, x in v.doc["apps"].items() if not x["pass"]]
+        add("Reserve 3 Gio preservee (garde-fou)", None, "pas de banc surveille", bench)
+        add("Stabilite : aucun arret par le garde-fou", None, "pas de banc surveille", bench)
+    verdicts = nonreg_verdicts(ev)
+    if verdicts:
+        ko = [(v, [k for k, x in v.doc["apps"].items() if not x["pass"]]) for v in verdicts]
+        ko = [(v, b) for v, b in ko if not v.doc["pass"]]
         add(
             "Non-regression applications DSIG",
-            "PASS" if v.doc["pass"] else "FAIL",
-            "toutes PASS" if not bad else "FAIL : " + ", ".join(bad),
-            v,
+            "FAIL" if ko else "PASS",
+            f"{len(verdicts) - len(ko)}/{len(verdicts)} essais PASS"
+            + "".join(f" ; {v.path.parent.name} : {', '.join(b)}" for v, b in ko),
+            verdicts[-1],
         )
     else:
-        add("Non-regression applications DSIG", None, "pas de mesure pendant l'IA", v)
-    if biz and "rag" in biz.doc["results"] and "recall_at_3" in biz.doc["results"]["rag"]:
-        r3 = biz.doc["results"]["rag"]["recall_at_3"]
+        add("Non-regression applications DSIG", None, "pas de mesure pendant l'IA", None)
+    rag, rag_src = business_results(ev).get("rag", ({}, None))
+    if "recall_at_3" in rag:
+        r3 = rag["recall_at_3"]
         add(
             "RAG : rappel@3 (bge-m3)",
             "PASS" if r3 >= CRIT["rag_recall3_min"] else "FAIL",
             f"{r3:.0%} (seuil {CRIT['rag_recall3_min']:.0%})",
-            biz,
+            rag_src,
         )
     else:
-        add("RAG : rappel@3 (bge-m3)", None, "evaluation metier non executee", biz)
+        add("RAG : rappel@3 (bge-m3)", None, "evaluation metier non executee", rag_src)
     if restore:
         add(
             "Sauvegarde chiffree + restauration isolee",
@@ -205,6 +229,7 @@ def maturity(ev: dict[str, list[Evidence]], crits: list[dict[str, Any]]) -> list
         q_keys
         and all(st[k] == "PASS" for k in q_keys)
         and st.get("Reserve 3 Gio preservee (garde-fou)") == "PASS"
+        and st.get("Stabilite : aucun arret par le garde-fou") == "PASS"
         and st.get("Non-regression applications DSIG") == "PASS"
     ):
         row(
@@ -224,15 +249,15 @@ def maturity(ev: dict[str, list[Evidence]], crits: list[dict[str, Any]]) -> list
         if rag == "PASS"
         else "pas d'evaluation rappel@k reussie",
     )
-    biz = latest(ev, "business-qualification")
-    ocr = (biz.doc["results"].get("ocr") if biz else None) or {}
+    biz = business_results(ev)
+    ocr = biz["ocr"][0] if "ocr" in biz else {}
     cer50 = (ocr.get("cer") or {}).get("p50")
     row(
         "V05 Documents / OCR",
         70 if cer50 is not None and cer50 <= 0.05 else BASELINE["V05 Documents / OCR"],
         f"CER p50={cer50}" if cer50 is not None else "OCR non mesure sur le VPS",
     )
-    fc = (biz.doc["results"].get("forecast") if biz else None) or {}
+    fc = biz["forecast"][0] if "forecast" in biz else {}
     ml_ok = bool(fc.get("series")) and all(
         "dsig_ml_mae" in s and s["dsig_ml_mae"] <= s["naive_mae"] for s in fc["series"]
     )
@@ -281,11 +306,10 @@ def render(ev: dict[str, list[Evidence]]) -> tuple[str, dict[str, Any]]:
         "Ne pas editer a la main.",
         "",
     ]
-    bench = latest(ev, "model-benchmark")
-    if bench:
+    for bench in ev.get("model-benchmark", []):
         d = bench.doc
         L += [
-            "## Banc des modeles",
+            f"## Banc des modeles - {bench.path.parent.name}",
             "",
             f"Source : `{bench.path}` ({d['generated_at']}, Ollama {d.get('ollama_version')})",
             f"Conteneur : {d.get('container')}",
@@ -321,7 +345,7 @@ def render(ev: dict[str, list[Evidence]]) -> tuple[str, dict[str, Any]]:
                     f"{r['resources'].get('host_min_available_mib')} | {r['unload']['seconds']} |"
                 )
         for r in d.get("results", []):
-            if r.get("type") == "llm":
+            if r.get("type") == "llm" and "concurrency" in r:
                 L += [
                     "",
                     f"### Concurrence et saturation - {r['model']}",
@@ -335,10 +359,13 @@ def render(ev: dict[str, list[Evidence]]) -> tuple[str, dict[str, Any]]:
                         f"{lv['latency_s']['p50']} | {lv['latency_s']['p95']} | {lv['aggregate_tps']} |"
                     )
                 sat = r["concurrency"]["saturation"]
-                L.append(
-                    f"\nRafale de {sat['burst']} : {sat['ok']} OK, rejets {sat['rejected']}, "
-                    f"serveur vivant apres : {sat['server_alive_after']}."
-                )
+                if "skipped" in sat:
+                    L.append(f"\n{sat['skipped']}.")
+                else:
+                    L.append(
+                        f"\nRafale de {sat['burst']} : {sat['ok']} OK, rejets {sat['rejected']}, "
+                        f"serveur vivant apres : {sat['server_alive_after']}."
+                    )
                 L += [
                     "",
                     "Gestion des erreurs : "
@@ -348,33 +375,40 @@ def render(ev: dict[str, list[Evidence]]) -> tuple[str, dict[str, Any]]:
                 ]
         if d.get("incident"):
             L += ["", f"**INCIDENT** : {d['incident']}"]
-    v = latest(ev, "nonregression-verdict")
-    if v:
-        L += ["", "## Non-regression des applications", "", f"Source : `{v.path}`", ""]
+    for v in nonreg_verdicts(ev):
+        L += [
+            "",
+            f"## Non-regression des applications - {v.path.parent.name}",
+            "",
+            f"Source : `{v.path}`",
+            "",
+        ]
         for app, r in v.doc["apps"].items():
             L.append(
                 f"- {'PASS' if r['pass'] else 'FAIL'} **{app}**"
                 + ("" if r["pass"] else " : " + "; ".join(r["issues"]))
             )
-    biz = latest(ev, "business-qualification")
+    biz = business_results(ev)
     if biz:
+        L += ["", "## Qualification metier (donnees synthetiques)", ""]
+    for task, (res, src) in biz.items():
+        slim = {k: v for k, v in res.items() if k != "detail"}
         L += [
-            "",
-            "## Qualification metier (donnees synthetiques)",
-            "",
-            f"Source : `{biz.path}` (LLM {biz.doc['llm']})",
+            f"### {task} (`{src.path.name}`, LLM {src.doc['llm']})",
             "",
             "```json",
-            json.dumps(
-                {
-                    k: {kk: vv for kk, vv in v.items() if kk not in ("detail",)} if isinstance(v, dict) else v
-                    for k, v in biz.doc["results"].items()
-                },
-                indent=1,
-                ensure_ascii=False,
-            )[:6000],
+            json.dumps(slim, indent=1, ensure_ascii=False)[:2500],
             "```",
+            "",
         ]
+    errs = [
+        f"- `{b.path.name}` (LLM {b.doc['llm']}) : {t} - {x['error']}"
+        for b in ev.get("business-qualification", [])
+        for t, x in b.doc["results"].items()
+        if "error" in x
+    ]
+    if errs:
+        L += ["### Echecs d'execution", "", *errs]
     L += [
         "",
         "## GO / NO-GO - activation IA sur le VPS (profil Ultra-Lite)",
@@ -383,7 +417,9 @@ def render(ev: dict[str, list[Evidence]]) -> tuple[str, dict[str, Any]]:
         "|---|---|---|---|",
     ]
     L += [
-        f"| {c['critere']} | **{c['statut']}** | {c['detail']} | `{Path(c['source']).name}` |" for c in crits
+        f"| {c['critere']} | **{c['statut']}** | {c['detail']} | "
+        f"`{'/'.join(Path(c['source']).parts[-2:])}` |"
+        for c in crits
     ]
     L += [
         "",

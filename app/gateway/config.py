@@ -72,6 +72,9 @@ class Settings:
     allowed_models: tuple[str, ...] = ("qwen3:4b-q4_K_M",)
     keys_file: Path = Path("/run/dsig/keys.json")
     num_ctx: int = 2048
+    # Fils de calcul du moteur. Sans valeur, Ollama en lance un par coeur de l'hote, meme si son
+    # conteneur a moins de processeurs : il passe alors son temps bride par le quota.
+    num_thread: int | None = None
     max_tokens_cap: int = 256
     request_timeout_s: float = 180.0
     # Minimum seconds between two inference calls from the same credential.
@@ -114,12 +117,15 @@ class Settings:
         quality_access = os.getenv("QUALITY_ACCESS_FILE")
         if host_reserve < MIN_HOST_RESERVE_MIB:
             raise ValueError("HOST_RESERVE_MIB must be at least 3072")
+        if _int("AI_NUM_THREAD", 0) < 0:
+            raise ValueError("AI_NUM_THREAD must be positive, or 0 to let the engine choose")
         return cls(
             ollama_url=os.getenv("OLLAMA_URL", cls.ollama_url).rstrip("/"),
             model=model,
             allowed_models=allowed,
             keys_file=Path(os.getenv("DSIG_KEYS_FILE", str(cls.keys_file))),
             num_ctx=_int("AI_NUM_CTX", cls.num_ctx),
+            num_thread=_int("AI_NUM_THREAD", 0) or None,
             max_tokens_cap=_int("AI_MAX_TOKENS_CAP", cls.max_tokens_cap),
             request_timeout_s=_float("AI_TIMEOUT_S", cls.request_timeout_s),
             min_interval_s=_float("RATE_MIN_INTERVAL_S", cls.min_interval_s),
