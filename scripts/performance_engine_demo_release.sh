@@ -44,7 +44,8 @@ docker image inspect "$candidate" >/dev/null
 printf 'Hôte=%s projet=%s service=%s mode=%s\nActuelle=%s candidate=%s\n' "$host" "$project" "$service" "$mode" "$previous" "$candidate"
 [[ $mode != plan ]] || { echo 'Plan uniquement : aucun changement'; exit 0; }
 [[ ${DSIG_CONFIRM_DEMO_RELEASE:-} == I_CONFIRM_SYNTHETIC_DEMO ]] || { echo 'Confirmation DEMO synthétique obligatoire : refus' >&2; exit 2; }
-mkdir -p -m 700 "$state"
+# umask 077 is set above: all newly created directories are private.
+mkdir -p "$state"
 [[ -d $state && ! -L $state ]] || exit 2
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 # Tag local immuable référencé par ID exact ; aucune suppression et aucun pull.

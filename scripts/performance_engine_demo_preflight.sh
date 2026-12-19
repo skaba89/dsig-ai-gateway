@@ -29,4 +29,4 @@ for id in $("${args[@]}" ps -q); do
 done
 printf 'Hôte: %s | CPU: %s\n' "$(hostname -s)" "$(nproc)"
 free -m
-printf 'Audit DEMO terminé. Aucun déploiement. Vérifier tunnel et isolation de l’instance via l’exploitant.\n'
+printf 'Audit DEMO terminé. Aucun déploiement. Vérifier le tunnel et les garanties de cloisonnement avec le responsable exploitation.\n'
