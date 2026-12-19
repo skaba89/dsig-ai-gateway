@@ -24,3 +24,22 @@ Le mode ci nécessite gh authentifié en lecture Actions au dépôt courant ou �
 Tree-sitter apporterait une sélection syntaxique des symboles homonymes mais impose des grammaires par langage. Serena MCP ajouterait un processus et des outils d’accès au dépôt. Aucune installation ni mesure comparative. Reconsidérer après mesure des ambiguïtés de recherche, revue des sources et limitation des droits.
 
 Pour Ollama, privilégier les compteurs déterministes pour logs et classification. Pour documentation, extraction et préparation de contexte, tester ultérieurement sur corpus public avec vérification humaine des références et des omissions. Passer par POST /v1/chat avec le scope chat, limites et quotas existants, jamais directement par le client interne. Aucune requête, capacité réservée ou économie démontrée. La qualification locale reste ouverte.
+
+## Performance Engine V1 — phase 2 (P07)
+
+Le diagnostic local de CI reste un outil développeur : aucune instance permanente,
+aucun appel à Ollama et aucune clé de fournisseur ne sont nécessaires. En cas d'échec
+mixte, une erreur de sécurité, de lint ou de test attestée prime sur une simple
+mention d'un registre de conteneurs. Une URL présente dans un journal n'est pas
+une preuve de panne réseau ; ne relancer automatiquement ni les contrôles ni une PR
+sur cette seule base.
+
+Preuves locales du candidat : 31 tests unitaires (dont 2 régressions reproduites
+avant correction), corpus historique de qualification 40/40 + 24/24 sans perte
+par rapport au commit de référence. Ce corpus a déjà servi à des réglages : ce
+n'est pas un holdout indépendant. Aucun gain de temps chatbot, de tokens Ollama,
+ni de coût fournisseur n'est démontré par ces tests.
+
+Utilisation : en cas de CI rouge, lancer le diagnostic local sur un journal
+autorisé, reproduire la cible affichée, corriger la cause et relancer les tests.
+Ne pas publier le contenu brut des logs, même en cas d'erreur.

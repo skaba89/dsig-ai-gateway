@@ -65,6 +65,20 @@ class TestEngine(unittest.TestCase):
         self.assertNotIn("abc", result["excerpt"])
         self.assertFalse(engine.diagnose(["all good"])["failed"])
 
+    def test_successful_registry_mention_does_not_hide_lint_failure(self):
+        log = ["Pull completed from registry-1.docker.io/v2/",
+               "In scripts/release.sh line 47:", "SC2174 (warning)",
+               "##[error]Process completed with exit code 1."]
+        self.assertEqual(engine.diagnose(log)["cause"], "lint")
+
+    def test_successful_registry_mention_does_not_hide_test_failure(self):
+        log = ["Image cached at registry-1.docker.io/v2/",
+               "FAILED tests/unit/test_stream.py::test_cancel",
+               "##[error]Process completed with exit code 1."]
+        result = engine.diagnose(log)
+        self.assertEqual(result["cause"], "test")
+        self.assertEqual(result["targets"], ["tests/unit/test_stream.py"])
+
     def test_dashboard(self):
         entry = '{"task":"test","exit":1,"tools":1,"ms":3,"bytes":0}'
         stats = engine.dashboard([entry, entry])
