@@ -8,7 +8,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from qualify import CASES, judge
+from qualify import CASES, judge, local_open
 
 MODEL = "qwen3:4b-q4_K_M"
 URL = "http://127.0.0.1:11434/api/chat"
@@ -38,7 +38,7 @@ def main() -> None:
                 )
                 start = time.monotonic()
                 try:
-                    with urllib.request.urlopen(request, timeout=180) as response:  # noqa: S310 - fixed loopback
+                    with local_open(request, timeout=180) as response:
                         body = json.load(response)
                     answer = body["message"]["content"]
                 except (urllib.error.URLError, TimeoutError, ValueError, KeyError) as exc:
