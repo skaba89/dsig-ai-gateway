@@ -23,16 +23,17 @@ SENSITIVE = re.compile(
     r"(?i)password|passwd|secret|credential|authorization|bearer|private key|"
     r"(api[_-]?key|token|cookie|dsn)[\"']?\s*[:=]|://[^ /]+@|gh[pousr]_|github_pat_|sk-|[\w-]{36,}"
 )
-# Première règle satisfaite. Chaque cause porte l'action utile, pas une simple étiquette.
+# Priorité aux erreurs attestées : une URL de registre peut figurer dans une étape réussie.
+# Première règle satisfaite. Chaque cause porte une action utile, pas une simple étiquette.
 CAUSES = [
-    ("reseau", r"registry-1\.docker\.io|auth\.docker\.io|Failed to fetch https?://|toomanyrequests",
-     "Service externe indisponible : relancer le job. Aucun code à modifier si la relance passe."),
     ("securite", r"leaks found: [1-9]|\bCVE-\d{4}-\d+",
      "Corriger la dépendance ou retirer le secret. Ne pas ajouter d'exception sans revue."),
     ("lint", r"\bSC\d{4}\b|^Found \d+ errors?\.$|Total issues \(by (?:severity|confidence)\)",
      "Corriger l'analyse statique signalée."),
     ("test", r"^=+ .*\b[1-9]\d* (?:failed|errors?)\b|^# fail [1-9]|^\s*[1-9]\d* failed\b|^FAILED tests?/",
      "Reproduire avec les cibles indiquées avant de corriger."),
+    ("reseau", r"registry-1\.docker\.io|auth\.docker\.io|Failed to fetch https?://|toomanyrequests",
+     "Indice réseau : confirmer la panne externe avant de relancer. Ne pas modifier le code sans preuve."),
     ("seuil", r"\bPARTIAL\b|\"failures\": \[|\bNO-GO\b",
      "Mesure sous le minimum exigé : améliorer le résultat, ne pas abaisser le seuil."),
 ]
