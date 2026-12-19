@@ -1,6 +1,8 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["app", "tests"]
+# Pin implicit async fixture loop scope to the current function-scoped policy.
+asyncio_default_fixture_loop_scope = "function"
 markers = [
   "integration: needs real PostgreSQL/Valkey services (CI service containers)",
 ]
