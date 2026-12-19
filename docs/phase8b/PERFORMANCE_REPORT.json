@@ -1,0 +1,20 @@
+{
+  "status": "historical_baseline_only",
+  "date": "2026-12-19",
+  "source": "user-supplied VPS benchmark summary",
+  "model": "gsp-qwen3:1.7b",
+  "cpu": 2,
+  "cases": 50,
+  "passed": 44,
+  "failed": 6,
+  "score_percent": 88,
+  "median_seconds": 3.4435,
+  "p95_seconds": 4.757,
+  "max_seconds": 13.263,
+  "timeouts": 0,
+  "cold_warm_separately_measured": false,
+  "concurrency_qualification": "NOT_EXECUTED",
+  "hybrid_replay": "NOT_EXECUTED",
+  "holdout_50": "NOT_EXECUTED",
+  "go_no_go": "NO_GO_ENTERPRISE"
+}
