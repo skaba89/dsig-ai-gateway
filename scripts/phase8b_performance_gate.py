@@ -24,6 +24,8 @@ CID = re.compile(r"[a-f0-9]{64}\Z")
 MODEL = "gsp-qwen3:1.7b"
 RESERVE_MIB = 3072
 GIB = 1024**3
+# This literal matches a Docker mount destination; it is never opened on the host.
+CONTAINER_TMPFS_DESTINATION = "/tmp"  # noqa: S108
 THRESHOLDS = {
     "cold": {"latency_s": 45, "ttft_s": None},
     "warm_1": {"latency_s": 15, "ttft_s": 8},
@@ -141,7 +143,8 @@ def verify_isolation(project: str, target: str) -> dict[str, dict]:
             "dedicated_model_volume_required")
     require(not any(x.get("RW") for x in mounts if x is not mount),
             "unexpected_writable_ollama_mount")
-    require(not any(x.get("RW") and not (x.get("Type") == "tmpfs" and x.get("Destination") == "/tmp")
+    require(not any(x.get("RW") and not (x.get("Type") == "tmpfs"
+                                        and x.get("Destination") == CONTAINER_TMPFS_DESTINATION)
                     for x in gw["mounts"]), "unexpected_writable_gateway_mount")
     return {"gateway": gw, "ollama": ol}
 
