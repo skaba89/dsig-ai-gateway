@@ -34,17 +34,25 @@ generate a document, record an absence, register a pupil or authorize a refund.
 ## Candidate checks
 
 ```bash
-ruff check app/gateway/quality/gsp_hybrid.py tests/unit/test_gsp_hybrid.py
+ruff check app/gateway/quality/gsp_hybrid.py app/gateway/quality/school_balance.py tests/unit/test_gsp_hybrid.py
 python -m pytest -q tests/unit/test_gsp_hybrid.py tests/unit/test_school_balance.py tests/unit/test_gsp_intents.py
 ```
 
 The test backend is synthetic and deliberately simulates authorization failures,
 cross-tenant and cross-pupil data, invalid ledgers and model mistakes. These
 tests do not establish the real GSP application's authorization or transaction
-semantics. The 17 adapter unit tests passed in a local minimal Python 3.12
-workspace with the three unchanged quality helpers from main at
-`0350e9bd1e260430d89d51dbedc332c5b01f4136`; this did not execute project-wide
+semantics. The 18 adapter unit tests passed in a local minimal Python 3.12
+workspace with the quality helpers from main at
+`0350e9bd1e260430d89d51dbedc332c5b01f4136` and the canonical minor-unit fix;
+this did not execute project-wide
 Pytest/Ruff or the real service. Full repository CI must still establish those
 results. No endpoint, production configuration, data, credentials, Docker
 service or model is changed here. A real GSP backend bridge, authenticated E2E,
 real Ollama replay and load qualification remain explicit release gates.
+
+The Phase 8B.6 deterministic replay found EUR/USD zero values were formatted
+as `0` rather than the documented currency-specific `0.00` whenever the
+balance or credit was floored at zero. The shared helper now floors using a
+zero quantized to the currency scale. New regression subtests cover partial,
+full and excess payments in both currencies. Arithmetic is unchanged;
+zero formatting now consistently implements the documented representation.
