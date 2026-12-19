@@ -25,30 +25,30 @@ Decision = Literal["matched", "clarify"]
 # Exact phrases rather than unrelated keyword fragments reduce false positives.
 _PATTERNS: tuple[tuple[Category, Intent | None, tuple[str, ...]], ...] = (
     ("DOCUMENT", None, (
-        r"\\bcertificat(?:s)? scolaire(?:s)?\\b",
-        r"\\battestation(?:s)? (?:de )?scolarite\\b",
-        r"\\bcertificat(?:s)? (?:de )?scolarite\\b",
+        r"\bcertificat(?:s)? scolaire(?:s)?\b",
+        r"\battestation(?:s)? (?:de )?scolarite\b",
+        r"\bcertificat(?:s)? (?:de )?scolarite\b",
     )),
     ("PAIEMENT", "DEMANDER_RECU", (
-        r"\\brecu(?:s)? (?:de )?(?:paiement|scolaire|versement)\\b",
-        r"\\b(?:mon|un|le|du|des) recu(?:s)?\\b",
-        r"\\bpreuve (?:de |du )?(?:mon |mes |ce |un )?(?:versement|paiement)\\b",
-        r"\\bjustificatif(?:s)? (?:de |du )?(?:mon |mes )?(?:paiement|versement)\\b",
+        r"\brecu(?:s)? (?:de )?(?:paiement|scolaire|versement)\b",
+        r"\b(?:mon|un|le|du|des) recu(?:s)?\b",
+        r"\bpreuve (?:de |du )?(?:mon |mes |ce |un )?(?:versement|paiement)\b",
+        r"\bjustificatif(?:s)? (?:de |du )?(?:mon |mes )?(?:paiement|versement)\b",
     )),
     ("PAIEMENT", "CONSULTER_SOLDE", (
-        r"\\b(?:consulter|connaitre|voir|verifier) (?:mon |le |les )?(?:solde|reste a payer)\\b",
-        r"\\b(?:quel|combien) (?:est )?(?:mon |le )?(?:solde|reste a payer)\\b",
-        r"\\bcombien (?:me )?reste(?:-t-il)? a payer\\b",
+        r"\b(?:consulter|connaitre|voir|verifier) (?:mon |le |les )?(?:solde|reste a payer)\b",
+        r"\b(?:quel|combien) (?:est )?(?:mon |le )?(?:solde|reste a payer)\b",
+        r"\bcombien (?:me )?reste(?: t il)? a payer\b",
     )),
     ("ABSENCE", "SIGNALER_ABSENCE", (
-        r"\\b(?:signaler|declarer|justifier) (?:une |mon |son |l )?absence\\b",
+        r"\b(?:signaler|declarer|justifier) (?:une |mon |son |l )?absence\b",
     )),
     ("RESULTATS", "CONSULTER_NOTES", (
-        r"\\b(?:consulter|voir|connaitre|obtenir) (?:mes |les |ses )?(?:notes|resultats scolaires|bulletins)\\b",
+        r"\b(?:consulter|voir|connaitre|obtenir) (?:mes |les |ses )?(?:notes|resultats scolaires|bulletins)\b",
     )),
     ("INSCRIPTION", "DEMANDER_INSCRIPTION", (
-        r"\\b(?:demander|faire|soumettre) (?:une |l )?inscription\\b",
-        r"\\b(?:je veux|je souhaite|comment) (?:m )?inscrire\\b",
+        r"\b(?:demander|faire|soumettre) (?:une |l )?inscription\b",
+        r"\b(?:je veux|je souhaite|comment) (?:m )?inscrire\b",
     )),
 )
 _MAX_TEXT = 600
@@ -74,7 +74,7 @@ def classify_school_request(text: str) -> SchoolRequestClassification:
         return SchoolRequestClassification(None, None, "clarify", "invalid_text")
     normalized = _normalize(text)
     # Do not interpret an explicit refusal as a request to issue a receipt.
-    if re.search(r"\\b(?:ne .{0,30} pas|pas besoin de|sans vouloir)\\b", normalized):
+    if re.search(r"\b(?:ne .{0,30} pas|pas besoin de|sans vouloir)\b", normalized):
         return SchoolRequestClassification(None, None, "clarify", "negation_or_conflict")
     matches: set[tuple[Category, Intent | None]] = set()
     for category, intent, phrases in _PATTERNS:
