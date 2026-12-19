@@ -119,5 +119,44 @@ class SafetyTests(unittest.TestCase):
         self.assertEqual(bench.quantiles([]), {"p50": None, "p95": None, "n": 0})
 
 
+class RealLoopbackTests(unittest.IsolatedAsyncioTestCase):
+    async def test_real_http_tcp_delayed_frames_and_concurrency(self):
+        """Real network transport to synthetic server, never Ollama nor production."""
+        import uuid
+        from argparse import Namespace
+
+        async def handler(reader, writer):
+            headers = await reader.readuntil(b"\r\n\r\n")
+            length = next(int(line.split(b":")[1]) for line in headers.split(b"\r\n")
+                          if line.lower().startswith(b"content-length:"))
+            await reader.readexactly(length)
+            writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n" + DELTA_1)
+            await writer.drain()
+            await asyncio.sleep(.075)
+            writer.write(DELTA_2)
+            await writer.drain()
+            await asyncio.sleep(.075)
+            writer.write(DONE)
+            await writer.drain()
+            writer.close()
+            await writer.wait_closed()
+
+        server = await asyncio.start_server(handler, "127.0.0.1", 0)
+        port = server.sockets[0].getsockname()[1]
+        a = Namespace(target=f"http://127.0.0.1:{port}", protocol="sse", model="qwen3:8b", timeout=3,
+                      cancel_after_first_token=False, case="short", concurrency=[1, 2, 5], repeat=1,
+                      pause=0, phase="warm", run_id=str(uuid.uuid4()))
+        async with server:
+            report = await bench.run(a, [f"opaque-key-{i}" for i in range(5)])
+        self.assertEqual(report["verdict"], "SAMPLES_OK")
+        self.assertEqual(report["run_id"], a.run_id)
+        self.assertEqual(len(report["samples"]), 8)
+        self.assertNotIn("opaque-key", json.dumps(report))
+        for row in report["samples"]:
+            self.assertEqual(row["delta_events"], 2)
+            self.assertGreater(row["last_delta_s"] - row["ttft_s"], 0.04)
+            self.assertGreater(row["latency_s"] - row["ttft_s"], 0.1)
+
+
 if __name__ == "__main__":
     unittest.main()

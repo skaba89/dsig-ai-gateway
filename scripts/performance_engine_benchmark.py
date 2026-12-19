@@ -23,6 +23,7 @@ import math
 import os
 import re
 import time
+import uuid
 from collections import Counter
 from collections.abc import AsyncIterator, Sequence
 from datetime import UTC, datetime
@@ -38,6 +39,13 @@ CASES = {
 }
 MODEL_NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9./:_-]{0,63}\Z")
 MAX_EVENT_CHARS = 100_000
+
+
+def evidence_id(value: str) -> str:
+    try:
+        return str(uuid.UUID(value))
+    except ValueError:
+        raise argparse.ArgumentTypeError("run-id UUID requis") from None
 
 
 class ProtocolError(Exception):
@@ -203,6 +211,7 @@ def summarize(rows: list[dict]) -> list[dict]:
 
 
 async def run(args: argparse.Namespace, keys: list[str]) -> dict:
+    started_utc = datetime.now(UTC).isoformat()
     rows = []
     cases = list(CASES) if args.case == "all" else [args.case]
     waves = [(case, concurrency, rep) for case in cases for concurrency in args.concurrency
@@ -220,6 +229,7 @@ async def run(args: argparse.Namespace, keys: list[str]) -> dict:
                 rows.append({**row, "concurrency": concurrency, "repeat": rep, "virtual_user": i + 1})
     expected = "client_cancelled" if args.cancel_after_first_token else "ok"
     return {"schema": "dsig_performance_benchmark_v1", "timestamp_utc": datetime.now(UTC).isoformat(),
+            "run_id": args.run_id, "started_utc": started_utc,
             "execution": "isolated_demo_operator_attested", "protocol": args.protocol,
             "residency_declared": args.phase, "residency_verified": False,
             "model_requested": args.model, "timeout_s": args.timeout, "pause_s": args.pause,
@@ -236,6 +246,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--target", required=True, type=loopback_target)
     ap.add_argument("--confirm-demo", required=True, choices=["ISOLATED_SYNTHETIC_DEMO"],
                     help="confirme que le port pointe sur une recette isolée et des clés temporaires")
+    ap.add_argument("--run-id", type=evidence_id, default=str(uuid.uuid4()),
+                    help="UUID partagé avec le rapport runtime côté Contabo")
     ap.add_argument("--phase", required=True, choices=["cold", "warm"])
     ap.add_argument("--protocol", required=True, choices=["legacy", "sse"])
     ap.add_argument("--case", choices=["short", "long", "all"], default="all")
