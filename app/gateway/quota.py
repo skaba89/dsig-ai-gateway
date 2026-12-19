@@ -33,6 +33,7 @@ class Reservation:
     units: int = 1
     tokens: int = 0
     meta: dict[str, str] = field(default_factory=dict)
+    charge_on_failure: bool = False  # Streamed partial content cannot be refunded.
 
 
 class QuotaBackend(Protocol):

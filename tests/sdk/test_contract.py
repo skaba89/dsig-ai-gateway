@@ -35,6 +35,7 @@ VIEWER = "view-" + "v" * 44
 SCHOOL = "school-" + "s" * 44
 # Chaque opération /v1 de l'OpenAPI doit être couverte par une méthode du SDK.
 COVERAGE = {
+    ("POST", "/v1/chat/stream"): "chat_stream",
     ("POST", "/v1/chat"): "chat", ("GET", "/v1/models"): "models", ("GET", "/v1/usage"): "usage",
     ("POST", "/v1/jobs"): "submit_job", ("GET", "/v1/jobs/{job_id}"): "job",
     ("DELETE", "/v1/jobs/{job_id}"): "cancel_job", ("POST", "/v1/documents/extract"): "extract",
@@ -169,3 +170,18 @@ def test_admin_read_round_trip(gw):
         c.admin_audit(limit=10)
     with pytest.raises(PermissionDeniedError):
         sdk(tc, VIEWER).admin_organization()
+
+
+def test_chat_stream_sdk_parses_terminal_without_retry():
+    import httpx
+
+    def reply(request):
+        assert request.url.path == "/v1/chat/stream"
+        return httpx.Response(200, headers={"Content-Type": "text/event-stream"}, content=(
+            'event: delta\ndata: {"text":"Bonjour"}\n\n'
+            'event: done\ndata: {"model":"qwen3:8b","usage":{}}\n\n'
+        ))
+    with GatewayClient("http://testserver", FULL, transport=httpx.MockTransport(reply)) as client:
+        events = list(client.chat_stream("Bonjour"))
+    assert [event["event"] for event in events] == ["delta", "done"]
+    assert events[0]["data"]["text"] == "Bonjour"

@@ -2,7 +2,9 @@
 API, no commercial fallback, no external secret (Phase 4)."""
 from __future__ import annotations
 
+import json
 import time
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 
 import httpx
@@ -18,6 +20,15 @@ class Completion:
     prompt_tokens: int | None
     completion_tokens: int | None
     duration_ms: int
+
+
+@dataclass(frozen=True)
+class StreamChunk:
+    text: str = ""
+    completion: Completion | None = None
+    finish_reason: str | None = None
+    load_seconds: float | None = None
+    tokens_per_second: float | None = None
 
 
 class OllamaClient:
@@ -75,3 +86,48 @@ class OllamaClient:
             completion_tokens=data.get("eval_count"),
             duration_ms=int((time.monotonic() - started) * 1000),
         )
+
+    async def stream_chat(self, model: str, messages: list[dict[str, str]],
+                          max_tokens: int) -> AsyncIterator[StreamChunk]:
+        """Forward genuine Ollama NDJSON content, not thinking or buffered text."""
+        options = {"num_ctx": self._num_ctx, "num_predict": max_tokens}
+        if self._num_thread:
+            options["num_thread"] = self._num_thread
+        started = time.monotonic()
+        try:
+            async with self._client.stream("POST", "/api/chat", json={
+                "model": model, "messages": messages, "stream": True,
+                "think": False, "options": options,
+            }) as res:
+                res.raise_for_status()
+                async for line in res.aiter_lines():
+                    if not line.strip():
+                        continue
+                    data = json.loads(line)
+                    if not isinstance(data, dict) or "error" in data:
+                        raise ModelUnavailable("invalid_stream")
+                    text = data.get("message", {}).get("content", "")
+                    if not isinstance(text, str):
+                        raise ModelUnavailable("invalid_stream")
+                    if text:
+                        yield StreamChunk(text=text)
+                    if data.get("done") is True:
+                        prompt, tokens = data.get("prompt_eval_count"), data.get("eval_count")
+                        if any(v is not None and (type(v) is not int or v < 0) for v in (prompt, tokens)):
+                            raise ModelUnavailable("invalid_usage")
+                        duration = data.get("eval_duration")
+                        load = data.get("load_duration")
+                        reason = data.get("done_reason")
+                        yield StreamChunk(
+                            completion=Completion(
+                                "", prompt, tokens, int((time.monotonic() - started) * 1000)),
+                            finish_reason=reason if reason in ("stop", "length") else None,
+                            load_seconds=load / 1e9 if type(load) is int and load >= 0 else None,
+                            tokens_per_second=(tokens * 1e9 / duration
+                                               if tokens is not None and type(duration) is int
+                                               and duration > 0 else None),
+                        )
+                        return
+        except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError) as exc:
+            raise ModelUnavailable("stream_unavailable") from exc
+        raise ModelUnavailable("incomplete_stream")

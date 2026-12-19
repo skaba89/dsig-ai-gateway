@@ -39,3 +39,15 @@ class Metrics:
             registry=r)
         self.queue_depth = Gauge(
             "dsig_queue_depth", "Travaux par état", ["state"], registry=r)
+        self.stream_ttft = Histogram(
+            "dsig_stream_ttft_seconds", "Premier contenu streamé, attente incluse", ["model"],
+            buckets=LATENCY_BUCKETS, registry=r)
+        self.stream_queue = Histogram(
+            "dsig_stream_queue_seconds", "Attente admission streaming", [],
+            buckets=LATENCY_BUCKETS, registry=r)
+        self.stream_load = Histogram(
+            "dsig_stream_model_load_seconds", "Chargement Ollama", ["model"],
+            buckets=LATENCY_BUCKETS, registry=r)
+        self.stream_speed = Histogram(
+            "dsig_stream_tokens_per_second", "Vitesse de génération Ollama", ["model"],
+            buckets=(1, 2, 4, 6, 8, 12, 20, 40, 100), registry=r)

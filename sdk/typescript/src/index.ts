@@ -221,6 +221,65 @@ export class GatewayClient {
     return this.call("POST", "/v1/chat", { idempotent: false, requestId: o.requestId, json });
   }
 
+  /** Server-side SSE, no retries. Abort or close the iterator to stop generation. */
+  async *chatStream(prompt: string, o: { maxTokens?: number; model?: string; requestId?: string;
+    signal?: AbortSignal } = {}): AsyncGenerator<{ event: "delta" | "done" | "error"; data: Record<string, unknown> }> {
+    const controller = new AbortController();
+    const abort = () => controller.abort(o.signal?.reason);
+    if (o.signal?.aborted) abort();
+    o.signal?.addEventListener("abort", abort, { once: true });
+    const timer = setTimeout(() => controller.abort(new DeadlineExceededError("POST /v1/chat/stream")), this.timeoutMs);
+    const headers: Record<string, string> = { Authorization: `Bearer ${this.apiKey}`,
+      "Content-Type": "application/json", Accept: "text/event-stream" };
+    if (o.requestId) headers["X-Request-ID"] = o.requestId;
+    let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+    try {
+      const r = await this.fetchImpl(this.baseUrl + "/v1/chat/stream", { method: "POST", headers,
+        body: JSON.stringify({ prompt, max_tokens: o.maxTokens ?? 128, ...(o.model ? { model: o.model } : {}) }),
+        redirect: "manual", signal: controller.signal });
+      if (!r.ok) throw await toError(r);
+      if (!r.body || !r.headers.get("content-type")?.startsWith("text/event-stream")) {
+        throw new UnavailableError(503, "invalid_stream", "");
+      }
+      reader = r.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      for (;;) {
+        const { value, done } = await reader.read();
+        buffer += decoder.decode(value, { stream: !done });
+        let match = /\r?\n\r?\n/.exec(buffer);
+        while (match) {
+          const frame = buffer.slice(0, match.index);
+          buffer = buffer.slice(match.index + match[0].length);
+          let event = "";
+          const lines: string[] = [];
+          for (const line of frame.split(/\r?\n/)) {
+            if (line.startsWith("event:")) event = line.slice(6).trim();
+            if (line.startsWith("data:")) lines.push(line.slice(5).trimStart());
+          }
+          if (lines.length) {
+            if (event !== "delta" && event !== "done" && event !== "error") {
+              throw new UnavailableError(503, "invalid_stream", "");
+            }
+            const data = JSON.parse(lines.join("\n"));
+            if (!data || typeof data !== "object" || Array.isArray(data)) {
+              throw new UnavailableError(503, "invalid_stream", "");
+            }
+            yield { event, data };
+            if (event !== "delta") return;
+          }
+          match = /\r?\n\r?\n/.exec(buffer);
+        }
+        if (done) throw new UnavailableError(503, "incomplete_stream", "");
+      }
+    } finally {
+      clearTimeout(timer);
+      o.signal?.removeEventListener("abort", abort);
+      controller.abort();
+      await reader?.cancel().catch(() => undefined);
+    }
+  }
+
   models(): Promise<ModelList> {
     return this.call("GET", "/v1/models", { idempotent: true });
   }
@@ -348,7 +407,7 @@ export class GatewayClient {
 
 /** Opérations couvertes, comparées à docs/openapi.json par le test de contrat. */
 export const OPERATIONS: Record<string, keyof GatewayClient> = {
-  "POST /v1/chat": "chat", "GET /v1/models": "models", "GET /v1/usage": "usage",
+  "POST /v1/chat": "chat", "POST /v1/chat/stream": "chatStream", "GET /v1/models": "models", "GET /v1/usage": "usage",
   "POST /v1/jobs": "submitJob", "GET /v1/jobs/{job_id}": "job", "DELETE /v1/jobs/{job_id}": "cancelJob",
   "POST /v1/documents/extract": "extract", "POST /v1/documents/analyze": "analyze", "POST /v1/rag/documents": "ragIngest", "POST /v1/rag/query": "ragQuery", "DELETE /v1/rag/documents/{document_id}": "ragDelete",
   "GET /v1/admin/organization": "adminOrganization", "GET /v1/admin/security": "adminSecurity",

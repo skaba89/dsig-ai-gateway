@@ -17,10 +17,12 @@ Politique de nouvelle tentative (bornée, jamais de doublon facturé) :
 """
 from __future__ import annotations
 
+import json
 import math
 import os
 import time
 import uuid
+from collections.abc import Iterator
 from email.utils import parsedate_to_datetime
 from typing import Any, cast
 from urllib.parse import quote
@@ -240,6 +242,41 @@ class GatewayClient:
             body["model"] = model
         return cast(ChatResponse, self._request("POST", "/v1/chat", idempotent=False, request_id=request_id,
                                                 json=body))
+
+    def chat_stream(self, prompt: str, *, max_tokens: int = 128, model: str | None = None,
+                    request_id: str | None = None) -> Iterator[dict[str, Any]]:
+        """SSE server-only. Close the iterator to abort; no automatic retry."""
+        body: dict[str, Any] = {"prompt": prompt, "max_tokens": max_tokens}
+        if model:
+            body["model"] = model
+        headers = {**self._headers, "Accept": "text/event-stream"}
+        if request_id:
+            headers["X-Request-ID"] = request_id
+        deadline = time.monotonic() + self._timeout_s
+        with self._http.stream("POST", "/v1/chat/stream", headers=headers, json=body,
+                               auth=None, follow_redirects=False,
+                               timeout=self._attempt_timeout(self._timeout_s)) as response:
+            if not response.is_success:
+                response.read()
+                raise _error(response)
+            if not response.headers.get("content-type", "").startswith("text/event-stream"):
+                raise UnavailableError(503, "invalid_stream")
+            event, lines = "", []
+            for line in response.iter_lines():
+                _remaining(deadline, "POST /v1/chat/stream")
+                if line.startswith("event:"):
+                    event = line[6:].strip()
+                elif line.startswith("data:"):
+                    lines.append(line[5:].lstrip())
+                elif not line and lines:
+                    data = json.loads("\n".join(lines))
+                    if not isinstance(data, dict) or event not in {"delta", "done", "error"}:
+                        raise UnavailableError(503, "invalid_stream")
+                    yield {"event": event, "data": data}
+                    if event in {"done", "error"}:
+                        return
+                    event, lines = "", []
+            raise UnavailableError(503, "incomplete_stream")
 
     def models(self) -> ModelList:
         return cast(ModelList, self._request("GET", "/v1/models", idempotent=True))

@@ -17,14 +17,15 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import aclosing
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import httpx
 
 from ..contracts.admin import BreakerState, EngineState, ModelInfo, ModelList
-from ..llm import Completion, ModelUnavailable, OllamaClient
+from ..llm import Completion, ModelUnavailable, OllamaClient, StreamChunk
 from ..resources import EngineMemory
 
 DEFAULT_REGISTRY = Path(__file__).with_name("models.json")
@@ -196,8 +197,7 @@ class ModelRouter:
         if self.metrics is not None:
             self.metrics.route_decisions.labels(task, model, reason).inc()
 
-    async def complete(self, task: str, messages: list[dict[str, str]], max_tokens: int,
-                       requested: str | None = None) -> tuple[str, Completion]:
+    async def _eligible(self, task: str, requested: str | None) -> list[str]:
         await self.engine_state()
         observed = bool(self._loaded) or self.engine_memory is not None
         if observed:
@@ -211,6 +211,31 @@ class ModelRouter:
             self._count(task, model, why)
         if not usable:
             raise NoRoute(task, reasons)
+        return usable
+
+    async def stream(self, task: str, messages: list[dict[str, str]], max_tokens: int,
+                     requested: str | None = None) -> AsyncIterator[tuple[str, StreamChunk]]:
+        """Never retry a streamed response: a retry could duplicate partial output."""
+        model = (await self._eligible(task, requested))[0]
+        breaker = self.breakers[model]
+        try:
+            async with aclosing(self.ollama.stream_chat(model, messages, max_tokens)) as chunks:
+                async for chunk in chunks:
+                    if chunk.completion is not None:
+                        breaker.success()
+                        self._loaded = {model}
+                        self._gauge(model)
+                        self._count(task, model, "primary")
+                    yield model, chunk
+        except ModelUnavailable:
+            breaker.failure()
+            self._gauge(model)
+            self._count(task, model, "failed")
+            raise
+
+    async def complete(self, task: str, messages: list[dict[str, str]], max_tokens: int,
+                       requested: str | None = None) -> tuple[str, Completion]:
+        usable = await self._eligible(task, requested)
         last: Exception | None = None
         for i, model in enumerate(usable):
             if i:
