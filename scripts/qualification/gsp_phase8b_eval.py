@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT / "tests" / "qualification" / "datasets" / "gsp_phase8b_100.jsonl"
+DATA = ROOT / "tests" / "qualification" / "gsp_cases" / "gsp_phase8b_100.jsonl"
 FIELDS = {
     "finance": {"remaining", "credit", "currency"},
     "classification": {"category"},
