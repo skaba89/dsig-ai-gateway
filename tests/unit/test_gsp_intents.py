@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import pytest
-
 from gateway.quality.gsp_intents import classify_school_request
 
 
