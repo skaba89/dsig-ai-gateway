@@ -8,7 +8,6 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
-
 from gateway.quality.school_balance import (
     SchoolBalanceError,
     calculate_school_balance,
