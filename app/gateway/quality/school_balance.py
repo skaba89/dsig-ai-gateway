@@ -66,8 +66,10 @@ def calculate_school_balance(
     # here produces a stable, currency-specific external representation.
     total = total.quantize(scale)
     paid = paid.quantize(scale)
-    outstanding = max(total - paid, Decimal(0))
-    credit = max(paid - total, Decimal(0))
+    # Keep the canonical minor-unit scale even when a value is floored at zero.
+    zero = Decimal(0).quantize(scale)
+    outstanding = max(total - paid, zero)
+    credit = max(paid - total, zero)
     return SchoolBalance(
         montant_total=format(total, "f"),
         montant_paye=format(paid, "f"),
@@ -100,3 +102,4 @@ def check_school_balance(
     if reported.value != Decimal(expected.montant_restant):
         return BalanceCheck(False, "wrong_amount", expected, format(reported.value, "f"))
     return BalanceCheck(True, "verified", expected, format(reported.value, "f"))
+
