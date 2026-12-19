@@ -44,7 +44,8 @@ _PATTERNS: tuple[tuple[Category, Intent | None, tuple[str, ...]], ...] = (
         r"\b(?:signaler|declarer|justifier) (?:une |mon |son |l )?absence\b",
     )),
     ("RESULTATS", "CONSULTER_NOTES", (
-        r"\b(?:consulter|voir|connaitre|obtenir) (?:mes |les |ses )?(?:notes|resultats scolaires|bulletins)\b",
+        r"\b(?:consulter|voir|connaitre|obtenir) (?:mes |les |ses )?"
+        r"(?:notes|resultats scolaires|bulletins)\b",
     )),
     ("INSCRIPTION", "DEMANDER_INSCRIPTION", (
         r"\b(?:demander|faire|soumettre) (?:une |l )?inscription\b",
