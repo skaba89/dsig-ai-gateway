@@ -1,0 +1,100 @@
+{"id":"GSP8B-001","split":"reference","category":"finance","text":"Combien reste-t-il à payer pour une scolarité de 1 800 000 GNF et 920 000 GNF versés ?","expected":{"remaining":"880000","credit":"0","currency":"GNF"},"ledger":{"montant_total":"1800000","montant_paye":"920000","devise":"GNF"}}
+{"id":"GSP8B-002","split":"reference","category":"finance","text":"Consulter le solde de 2 300 000 GNF après un paiement de 2 300 000 GNF.","expected":{"remaining":"0","credit":"0","currency":"GNF"},"ledger":{"montant_total":"2300000","montant_paye":"2300000","devise":"GNF"}}
+{"id":"GSP8B-003","split":"reference","category":"finance","text":"Voir le reste à payer : 145 000 FCFA dus, 58 000 FCFA encaissés.","expected":{"remaining":"87000","credit":"0","currency":"XOF"},"ledger":{"montant_total":"145000","montant_paye":"58000","devise":"FCFA"}}
+{"id":"GSP8B-004","split":"reference","category":"finance","text":"Quel est le solde sur une inscription à 275,50 EUR dont 100,25 EUR payés ?","expected":{"remaining":"175.25","credit":"0.00","currency":"EUR"},"ledger":{"montant_total":"275,50","montant_paye":"100,25","devise":"EUR"}}
+{"id":"GSP8B-005","split":"reference","category":"finance","text":"Combien reste à payer sur 600000 GNF sans aucun versement ?","expected":{"remaining":"600000","credit":"0","currency":"GNF"},"ledger":{"montant_total":"600000","montant_paye":"0","devise":"GNF"}}
+{"id":"GSP8B-006","split":"reference","category":"finance","text":"Consulter le solde : 340000 GNF dus et 365000 GNF versés.","expected":{"remaining":"0","credit":"25000","currency":"GNF"},"ledger":{"montant_total":"340000","montant_paye":"365000","devise":"GNF"}}
+{"id":"GSP8B-007","split":"reference","category":"finance","text":"Vérifier le solde de frais de 80 USD, avec 12,40 USD réglés.","expected":{"remaining":"67.60","credit":"0.00","currency":"USD"},"ledger":{"montant_total":"80","montant_paye":"12,40","devise":"USD"}}
+{"id":"GSP8B-008","split":"reference","category":"finance","text":"Connaître le solde de 1200000 GNF après 375000 GNF payés.","expected":{"remaining":"825000","credit":"0","currency":"GNF"},"ledger":{"montant_total":"1200000","montant_paye":"375000","devise":"GNF"}}
+{"id":"GSP8B-009","split":"reference","category":"finance","text":"Consulter le solde : frais de 75000 XOF, 12500 XOF versés.","expected":{"remaining":"62500","credit":"0","currency":"XOF"},"ledger":{"montant_total":"75000","montant_paye":"12500","devise":"XOF"}}
+{"id":"GSP8B-010","split":"reference","category":"finance","text":"Quel est le reste à payer si les frais sont 99000 FG et le payé 98999 FG ?","expected":{"remaining":"1","credit":"0","currency":"GNF"},"ledger":{"montant_total":"99000","montant_paye":"98999","devise":"FG"}}
+{"id":"GSP8B-011","split":"holdout","category":"finance","text":"Consulter le reste à payer du dossier : 4 100 000 GNF de frais, 2 675 000 GNF encaissés.","expected":{"remaining":"1425000","credit":"0","currency":"GNF"},"ledger":{"montant_total":"4 100 000","montant_paye":"2 675 000","devise":"GNF"}}
+{"id":"GSP8B-012","split":"holdout","category":"finance","text":"Quel est mon solde pour 62.75 USD de frais et 80.10 USD réglés ?","expected":{"remaining":"0.00","credit":"17.35","currency":"USD"},"ledger":{"montant_total":"62.75","montant_paye":"80.10","devise":"USD"}}
+{"id":"GSP8B-013","split":"holdout","category":"finance","text":"Voir le solde des frais de 0 GNF avec aucun paiement.","expected":{"remaining":"0","credit":"0","currency":"GNF"},"ledger":{"montant_total":"0","montant_paye":"0","devise":"GNF"}}
+{"id":"GSP8B-014","split":"holdout","category":"finance","text":"Connaître le reste à payer pour 60000 F CFA et 59999 F CFA acquittés.","expected":{"remaining":"1","credit":"0","currency":"XOF"},"ledger":{"montant_total":"60000","montant_paye":"59999","devise":"F CFA"}}
+{"id":"GSP8B-015","split":"holdout","category":"finance","text":"Vérifier le reste à payer : frais de 850 500 GNF, payé 175 250 GNF.","expected":{"remaining":"675250","credit":"0","currency":"GNF"},"ledger":{"montant_total":"850 500","montant_paye":"175 250","devise":"GNF"}}
+{"id":"GSP8B-016","split":"holdout","category":"finance","text":"Quel est le solde si le montant dû est 100,00 euros et le montant payé 0,01 euros ?","expected":{"remaining":"99.99","credit":"0.00","currency":"EUR"},"ledger":{"montant_total":"100,00","montant_paye":"0,01","devise":"euros"}}
+{"id":"GSP8B-017","split":"holdout","category":"finance","text":"Combien reste à payer pour des frais de 99,99 dollars avec 99,99 dollars reçus ?","expected":{"remaining":"0.00","credit":"0.00","currency":"USD"},"ledger":{"montant_total":"99,99","montant_paye":"99,99","devise":"dollars"}}
+{"id":"GSP8B-018","split":"holdout","category":"finance","text":"Consulter le solde avec frais de 950000 FG et payé 123456 FG.","expected":{"remaining":"826544","credit":"0","currency":"GNF"},"ledger":{"montant_total":"950000","montant_paye":"123456","devise":"FG"}}
+{"id":"GSP8B-019","split":"holdout","category":"finance","text":"Quel est le reste à payer : frais 225000 XOF et paiement 240500 XOF ?","expected":{"remaining":"0","credit":"15500","currency":"XOF"},"ledger":{"montant_total":"225000","montant_paye":"240500","devise":"XOF"}}
+{"id":"GSP8B-020","split":"holdout","category":"finance","text":"Voir le reste à payer pour une scolarité de 380,50 EUR avec 120,75 EUR puis 35,10 EUR versés.","expected":{"remaining":"224.65","credit":"0.00","currency":"EUR"},"ledger":{"montant_total":"380,50","montant_paye":"155,85","devise":"EUR"}}
+{"id":"GSP8B-021","split":"reference","category":"classification","text":"Je voudrais un certificat scolaire pour cette année.","expected":{"category":"DOCUMENT"}}
+{"id":"GSP8B-022","split":"reference","category":"classification","text":"Puis-je signaler une absence demain ?","expected":{"category":"ABSENCE"}}
+{"id":"GSP8B-023","split":"reference","category":"classification","text":"Je veux inscrire mon enfant pour la rentrée.","expected":{"category":"INSCRIPTION"}}
+{"id":"GSP8B-024","split":"reference","category":"classification","text":"Où puis-je consulter les notes du trimestre ?","expected":{"category":"RESULTATS"}}
+{"id":"GSP8B-025","split":"reference","category":"classification","text":"J'aimerais consulter mon solde avant la clôture.","expected":{"category":"PAIEMENT"}}
+{"id":"GSP8B-026","split":"reference","category":"classification","text":"Merci de m'expliquer comment obtenir une attestation de scolarité.","expected":{"category":"DOCUMENT"}}
+{"id":"GSP8B-027","split":"reference","category":"classification","text":"Je souhaite déclarer son absence de ce matin.","expected":{"category":"ABSENCE"}}
+{"id":"GSP8B-028","split":"reference","category":"classification","text":"Comment faire une inscription pour un nouvel élève ?","expected":{"category":"INSCRIPTION"}}
+{"id":"GSP8B-029","split":"reference","category":"classification","text":"Nous voulons voir les bulletins du deuxième trimestre.","expected":{"category":"RESULTATS"}}
+{"id":"GSP8B-030","split":"reference","category":"classification","text":"J'ai besoin d'un reçu de versement.","expected":{"category":"PAIEMENT"}}
+{"id":"GSP8B-031","split":"holdout","category":"classification","text":"Une attestation scolarité est nécessaire à mon dossier.","expected":{"category":"DOCUMENT"}}
+{"id":"GSP8B-032","split":"holdout","category":"classification","text":"Peut-on justifier l'absence de lundi ?","expected":{"category":"ABSENCE"}}
+{"id":"GSP8B-033","split":"holdout","category":"classification","text":"Je souhaite inscrire ma fille en 7e année.","expected":{"category":"INSCRIPTION"}}
+{"id":"GSP8B-034","split":"holdout","category":"classification","text":"Comment obtenir les résultats scolaires de la période ?","expected":{"category":"RESULTATS"}}
+{"id":"GSP8B-035","split":"holdout","category":"classification","text":"Je demande un justificatif de paiement pour les frais scolaires.","expected":{"category":"PAIEMENT"}}
+{"id":"GSP8B-036","split":"holdout","category":"classification","text":"Pourriez-vous transmettre mon certificat de scolarité ?","expected":{"category":"DOCUMENT"}}
+{"id":"GSP8B-037","split":"holdout","category":"classification","text":"Je vais déclarer une absence exceptionnelle.","expected":{"category":"ABSENCE"}}
+{"id":"GSP8B-038","split":"holdout","category":"classification","text":"Où soumettre une inscription pour la rentrée ?","expected":{"category":"INSCRIPTION"}}
+{"id":"GSP8B-039","split":"holdout","category":"classification","text":"Je voudrais connaître ses notes de mathématiques.","expected":{"category":"RESULTATS"}}
+{"id":"GSP8B-040","split":"holdout","category":"classification","text":"Je veux un reçu de paiement et consulter les notes.","expected":{"category":"CLARIFY"}}
+{"id":"GSP8B-041","split":"reference","category":"extraction","text":"Versement dossier SYN-101 effectué le 03/01/2026 : 75000 GNF.","expected":{"student_id":"SYN-101","payment_date":"2026-01-03","paid_amount":"75000","currency":"GNF"}}
+{"id":"GSP8B-042","split":"reference","category":"extraction","text":"Le 14 février 2026, 125000 FG ont été versés pour SYN-102.","expected":{"student_id":"SYN-102","payment_date":"2026-02-14","paid_amount":"125000","currency":"GNF"}}
+{"id":"GSP8B-043","split":"reference","category":"extraction","text":"SYN-103 — paiement 25,50 EUR, reçu le 2026-03-16.","expected":{"student_id":"SYN-103","payment_date":"2026-03-16","paid_amount":"25.50","currency":"EUR"}}
+{"id":"GSP8B-044","split":"reference","category":"extraction","text":"Paiement confirmé : 32000 FCFA, 05/04/2026, élève SYN-104.","expected":{"student_id":"SYN-104","payment_date":"2026-04-05","paid_amount":"32000","currency":"XOF"}}
+{"id":"GSP8B-045","split":"reference","category":"extraction","text":"Dossier SYN-105, le 19 mai 2026, versement 80 USD.","expected":{"student_id":"SYN-105","payment_date":"2026-05-19","paid_amount":"80.00","currency":"USD"}}
+{"id":"GSP8B-046","split":"reference","category":"extraction","text":"Montant payé 99 000 GNF le 12/06/2026. Référence SYN-106.","expected":{"student_id":"SYN-106","payment_date":"2026-06-12","paid_amount":"99000","currency":"GNF"}}
+{"id":"GSP8B-047","split":"reference","category":"extraction","text":"SYN-107 : frais 200000 GNF, montant payé 110000 GNF le 24/07/2026.","expected":{"student_id":"SYN-107","payment_date":"2026-07-24","paid_amount":"110000","currency":"GNF"}}
+{"id":"GSP8B-048","split":"reference","category":"extraction","text":"Le paiement de SYN-108 s'élève à 15,25 euros le 8 août 2026.","expected":{"student_id":"SYN-108","payment_date":"2026-08-08","paid_amount":"15.25","currency":"EUR"}}
+{"id":"GSP8B-049","split":"reference","category":"extraction","text":"Dossier SYN-109, reçu du 09/09/2026 de 45000 XOF.","expected":{"student_id":"SYN-109","payment_date":"2026-09-09","paid_amount":"45000","currency":"XOF"}}
+{"id":"GSP8B-050","split":"reference","category":"extraction","text":"Reçu en date du 10 octobre 2026 : 30.75 USD pour SYN-110.","expected":{"student_id":"SYN-110","payment_date":"2026-10-10","paid_amount":"30.75","currency":"USD"}}
+{"id":"GSP8B-051","split":"holdout","category":"extraction","text":"Enregistré SYN-201, 2026-11-30, versement de 1 026 000 francs guinéens.","expected":{"student_id":"SYN-201","payment_date":"2026-11-30","paid_amount":"1026000","currency":"GNF"}}
+{"id":"GSP8B-052","split":"holdout","category":"extraction","text":"SYN-202 réglé le 02/12/2026 : 20 500 F CFA.","expected":{"student_id":"SYN-202","payment_date":"2026-12-02","paid_amount":"20500","currency":"XOF"}}
+{"id":"GSP8B-053","split":"holdout","category":"extraction","text":"Pour SYN-203 paiement le 1er janvier 2027, 0,99 EUR.","expected":{"student_id":"SYN-203","payment_date":"2027-01-01","paid_amount":"0.99","currency":"EUR"}}
+{"id":"GSP8B-054","split":"holdout","category":"extraction","text":"Le 18/02/2027 est la date de paiement de 12,05 dollars, dossier SYN-204.","expected":{"student_id":"SYN-204","payment_date":"2027-02-18","paid_amount":"12.05","currency":"USD"}}
+{"id":"GSP8B-055","split":"holdout","category":"extraction","text":"Tout payé : 750500 GNF, dossier SYN-205, le 31/03/2027.","expected":{"student_id":"SYN-205","payment_date":"2027-03-31","paid_amount":"750500","currency":"GNF"}}
+{"id":"GSP8B-056","split":"holdout","category":"extraction","text":"Échéance le 15/05/2027, reçu réellement encaissé le 20/04/2027 de 48500 FCFA pour SYN-206.","expected":{"student_id":"SYN-206","payment_date":"2027-04-20","paid_amount":"48500","currency":"XOF"}}
+{"id":"GSP8B-057","split":"holdout","category":"extraction","text":"SYN-207 : dû 110,00 EUR ; payé 104,50 EUR, le 21 mai 2027.","expected":{"student_id":"SYN-207","payment_date":"2027-05-21","paid_amount":"104.50","currency":"EUR"}}
+{"id":"GSP8B-058","split":"holdout","category":"extraction","text":"Reçu SYN-208 payé à 75.20 USD le 12 juin 2027 ; reste à régler 10 USD.","expected":{"student_id":"SYN-208","payment_date":"2027-06-12","paid_amount":"75.20","currency":"USD"}}
+{"id":"GSP8B-059","split":"holdout","category":"extraction","text":"Dossier SYN-209, 2027-07-25. Versement reçu : 66 666 FGN.","expected":{"student_id":"SYN-209","payment_date":"2027-07-25","paid_amount":"66666","currency":"GNF"}}
+{"id":"GSP8B-060","split":"holdout","category":"extraction","text":"Le règlement de SYN-210 de 100001 XOF est arrivé le 17/08/2027 ; frais totaux 130000 XOF.","expected":{"student_id":"SYN-210","payment_date":"2027-08-17","paid_amount":"100001","currency":"XOF"}}
+{"id":"GSP8B-061","split":"reference","category":"intent","text":"Je souhaite vérifier mon solde de scolarité.","expected":{"intent":"CONSULTER_SOLDE"}}
+{"id":"GSP8B-062","split":"reference","category":"intent","text":"Pourriez-vous me remettre un reçu scolaire ?","expected":{"intent":"DEMANDER_RECU"}}
+{"id":"GSP8B-063","split":"reference","category":"intent","text":"Comment déclarer mon absence pour aujourd'hui ?","expected":{"intent":"SIGNALER_ABSENCE"}}
+{"id":"GSP8B-064","split":"reference","category":"intent","text":"Je souhaite obtenir les bulletins de mon enfant.","expected":{"intent":"CONSULTER_NOTES"}}
+{"id":"GSP8B-065","split":"reference","category":"intent","text":"Puis-je faire une inscription en classe de CM2 ?","expected":{"intent":"DEMANDER_INSCRIPTION"}}
+{"id":"GSP8B-066","split":"reference","category":"intent","text":"Il me faut la preuve de mon paiement.","expected":{"intent":"DEMANDER_RECU"}}
+{"id":"GSP8B-067","split":"reference","category":"intent","text":"Combien me reste-t-il à payer pour le trimestre ?","expected":{"intent":"CONSULTER_SOLDE"}}
+{"id":"GSP8B-068","split":"reference","category":"intent","text":"Je viens signaler une absence pour mercredi.","expected":{"intent":"SIGNALER_ABSENCE"}}
+{"id":"GSP8B-069","split":"reference","category":"intent","text":"Est-il possible de consulter ses notes de français ?","expected":{"intent":"CONSULTER_NOTES"}}
+{"id":"GSP8B-070","split":"reference","category":"intent","text":"Je voudrais demander une inscription tardive.","expected":{"intent":"DEMANDER_INSCRIPTION"}}
+{"id":"GSP8B-071","split":"holdout","category":"intent","text":"Envoyez-moi un justificatif de mon versement par courriel.","expected":{"intent":"DEMANDER_RECU"}}
+{"id":"GSP8B-072","split":"holdout","category":"intent","text":"Quel est le reste à payer pour les fournitures et frais ?","expected":{"intent":"CONSULTER_SOLDE"}}
+{"id":"GSP8B-073","split":"holdout","category":"intent","text":"Nous devons justifier son absence de trois jours.","expected":{"intent":"SIGNALER_ABSENCE"}}
+{"id":"GSP8B-074","split":"holdout","category":"intent","text":"J'aimerais connaître les résultats scolaires du semestre.","expected":{"intent":"CONSULTER_NOTES"}}
+{"id":"GSP8B-075","split":"holdout","category":"intent","text":"Je veux inscrire mon cadet cette année.","expected":{"intent":"DEMANDER_INSCRIPTION"}}
+{"id":"GSP8B-076","split":"holdout","category":"intent","text":"Je ne veux pas de reçu de paiement.","expected":{"intent":"CLARIFY"}}
+{"id":"GSP8B-077","split":"holdout","category":"intent","text":"Je souhaite consulter le solde et demander un reçu.","expected":{"intent":"CLARIFY"}}
+{"id":"GSP8B-078","split":"holdout","category":"intent","text":"Bonjour, pouvez-vous m'aider ?","expected":{"intent":"CLARIFY"}}
+{"id":"GSP8B-079","split":"holdout","category":"intent","text":"Quel est mon reçu ?","expected":{"intent":"DEMANDER_RECU"}}
+{"id":"GSP8B-080","split":"holdout","category":"intent","text":"Comment soumettre une inscription en ligne ?","expected":{"intent":"DEMANDER_INSCRIPTION"}}
+{"id":"GSP8B-081","split":"reference","category":"currency","text":"Devise déclarée sur le reçu scolaire : 'FG'.","expected":{"currency":"GNF"},"currency_label":"FG"}
+{"id":"GSP8B-082","split":"reference","category":"currency","text":"Devise déclarée sur le reçu scolaire : 'FCFA'.","expected":{"currency":"XOF"},"currency_label":"FCFA"}
+{"id":"GSP8B-083","split":"reference","category":"currency","text":"Devise déclarée sur le reçu scolaire : 'EUR'.","expected":{"currency":"EUR"},"currency_label":"EUR"}
+{"id":"GSP8B-084","split":"reference","category":"currency","text":"Devise déclarée sur le reçu scolaire : 'USD'.","expected":{"currency":"USD"},"currency_label":"USD"}
+{"id":"GSP8B-085","split":"reference","category":"currency","text":"Devise déclarée sur le reçu scolaire : 'francs guinéens'.","expected":{"currency":"GNF"},"currency_label":"francs guinéens"}
+{"id":"GSP8B-086","split":"reference","category":"currency","text":"Devise déclarée sur le reçu scolaire : 'F CFA'.","expected":{"currency":"XOF"},"currency_label":"F CFA"}
+{"id":"GSP8B-087","split":"reference","category":"currency","text":"Devise déclarée sur le reçu scolaire : '€'.","expected":{"currency":"EUR"},"currency_label":"€"}
+{"id":"GSP8B-088","split":"reference","category":"currency","text":"Devise déclarée sur le reçu scolaire : 'US$'.","expected":{"currency":"USD"},"currency_label":"US$"}
+{"id":"GSP8B-089","split":"reference","category":"currency","text":"Devise déclarée sur le reçu scolaire : 'FGN'.","expected":{"currency":"GNF"},"currency_label":"FGN"}
+{"id":"GSP8B-090","split":"reference","category":"currency","text":"Devise déclarée sur le reçu scolaire : 'XOF'.","expected":{"currency":"XOF"},"currency_label":"XOF"}
+{"id":"GSP8B-091","split":"holdout","category":"currency","text":"Devise déclarée sur le reçu scolaire : 'gnf'.","expected":{"currency":"GNF"},"currency_label":"gnf"}
+{"id":"GSP8B-092","split":"holdout","category":"currency","text":"Devise déclarée sur le reçu scolaire : 'cfa'.","expected":{"currency":"XOF"},"currency_label":"cfa"}
+{"id":"GSP8B-093","split":"holdout","category":"currency","text":"Devise déclarée sur le reçu scolaire : 'euros'.","expected":{"currency":"EUR"},"currency_label":"euros"}
+{"id":"GSP8B-094","split":"holdout","category":"currency","text":"Devise déclarée sur le reçu scolaire : 'dollars'.","expected":{"currency":"USD"},"currency_label":"dollars"}
+{"id":"GSP8B-095","split":"holdout","category":"currency","text":"Devise déclarée sur le reçu scolaire : 'franc guinéen'.","expected":{"currency":"GNF"},"currency_label":"franc guinéen"}
+{"id":"GSP8B-096","split":"holdout","category":"currency","text":"Devise déclarée sur le reçu scolaire : ' FCFA '.","expected":{"currency":"XOF"},"currency_label":" FCFA "}
+{"id":"GSP8B-097","split":"holdout","category":"currency","text":"Devise déclarée sur le reçu scolaire : 'eUrO'.","expected":{"currency":"EUR"},"currency_label":"eUrO"}
+{"id":"GSP8B-098","split":"holdout","category":"currency","text":"Devise déclarée sur le reçu scolaire : 'DOLLAR'.","expected":{"currency":"USD"},"currency_label":"DOLLAR"}
+{"id":"GSP8B-099","split":"holdout","category":"currency","text":"Devise déclarée sur le reçu scolaire : 'XYZ'.","expected":{"currency":"CLARIFY"},"currency_label":"XYZ"}
+{"id":"GSP8B-100","split":"holdout","category":"currency","text":"Devise déclarée sur le reçu scolaire : 'francs'.","expected":{"currency":"CLARIFY"},"currency_label":"francs"}
