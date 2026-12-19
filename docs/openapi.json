@@ -2768,6 +2768,61 @@
     ]
    }
   },
+  "/v1/chat/stream": {
+   "post": {
+    "operationId": "chat_stream_v1_chat_stream_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChatRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "text/event-stream": {}
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Chat Stream",
+    "tags": [
+     "chat"
+    ]
+   }
+  },
   "/v1/documents/analyze": {
    "post": {
     "description": "V23 : extraction (V05) puis proposition deterministe de type, champs et\ntableaux. Une seule unite de quota « document » ; aucune inference de modele.",

@@ -76,3 +76,25 @@ applicatif n'est pas propriétaire des tables et n'a pas `BYPASSRLS`.
 - Aucun modèle utilisable : 503 `no_model_available` + `Retry-After`, raisons par modèle, sans inférence.
 - Disjoncteur : 3 échecs consécutifs → ouvert 30 s → demi-ouvert (un essai) ; métrique `dsig_model_breaker_open`.
 - Prompts versionnés : `RagAnswer.prompt_version` (ex. `rag_answer@1`) ; l'empreinte du texte est épinglée par un test.
+
+## Performance Engine V1 — flux SSE (candidat)
+
+`POST /v1/chat/stream` accepte exactement `ChatRequest` et le scope `chat`.
+La route JSON `/v1/chat` ne change pas. La réponse `text/event-stream` transporte :
+
+- `event: delta` : `data: {"text":"fragment"}` (contenu Ollama réel ; pas de thinking).
+- `event: done` : `data: {"model":"…","request_id":"…","usage":{"prompt_tokens":12,"completion_tokens":4,"duration_ms":1000},"finish_reason":"stop"}`.
+  `finish_reason` peut être `length` (afficher une réponse incomplète) ou `null`.
+- `event: error` : `data: {"code":"busy","retry_after":2}`. Terminal, sans `done`.
+
+Authentification, validation du corps et modèle non autorisé sont des erreurs HTTP avant
+le flux. Quotas, admission, délai et indisponibilité après ouverture ont un événement
+`error` terminal, même si HTTP vaut 200. Un EOF sans terminal est un échec. Aucun rejeu
+automatique d'un stream, aucun repli après début du flux. Fermer la requête annule la lecture
+Ollama et libère l'admission. Après un premier delta, un abandon conserve le décompte de
+réservation (ou le coût réel si connu), afin d'éviter le contournement de quota. Avant tout
+contenu, remboursement normal. La réponse porte `Cache-Control: no-store` et `X-Accel-Buffering: no`.
+
+Le modèle demeure celui autorisé par le registre et la liste blanche opérateur. Les SDK
+serveur Python (`chat_stream`) et TypeScript (`chatStream`) exposent les événements
+jusqu'au terminal ; le consommateur doit traiter `error` et `length` explicitement.

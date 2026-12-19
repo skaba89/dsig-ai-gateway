@@ -236,3 +236,20 @@ test("réponse reçue à la limite de l'échéance : rendue, jamais transformée
     Object.defineProperty(performance, "now", { value: realNow, configurable: true });
   }
 });
+
+test("stream: delta fractionné et événement terminal", async () => {
+  const c = client((url, init) => {
+    assert.equal(url, "http://gw/v1/chat/stream");
+    assert.equal((init.headers as Record<string, string>).Authorization, `Bearer ${KEY}`);
+    const enc = new TextEncoder();
+    return new Response(new ReadableStream({ start(ctrl) {
+      ctrl.enqueue(enc.encode('event: delta\ndata: {"te'));
+      ctrl.enqueue(enc.encode('xt":"Bonjour"}\n\nevent: done\ndata: {"model":"qwen3:8b"}\n\n'));
+      ctrl.close();
+    } }), { headers: { "Content-Type": "text/event-stream" } });
+  });
+  const events = [];
+  for await (const event of c.chatStream("Bonjour")) events.push(event);
+  assert.deepEqual(events, [{ event: "delta", data: { text: "Bonjour" } },
+    { event: "done", data: { model: "qwen3:8b" } }]);
+});

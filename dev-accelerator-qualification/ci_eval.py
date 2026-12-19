@@ -69,7 +69,15 @@ def candidate(engine_path: Path):
     spec.loader.exec_module(module)
 
     def classify(text: str) -> str:
-        signals = module.diagnose(text.splitlines())["signals"]
+        result = module.diagnose(text.splitlines())
+        # Le moteur actuel expose une cause canonique ; conserver la lecture
+        # historique des signaux pour les candidats antérieurs.
+        if "cause" in result:
+            cause = result["cause"]
+            if cause not in CATEGORIES:
+                raise ValueError("cause non reconnue dans le résultat candidat")
+            return cause
+        signals = result["signals"]
         specific = {k: v for k, v in signals.items() if k != "failure"}
         best = max(specific or signals or {"failure": 0}, key=(specific or signals or {"failure": 0}).get)
         return CANDIDATE_MAP.get(best, "autre")

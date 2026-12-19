@@ -259,8 +259,16 @@ class ValkeyQuotas:
         try:
             yield res
         except BaseException:
-            # Échec : tout est rendu, y compris la clé d'idempotence.
-            await self._finish(self._release, principal, lines, lease, idem)
+            # Une réponse partielle a déjà livré du contenu : décompte prudent.
+            # Les autres échecs conservent le remboursement historique.
+            if res.charge_on_failure:
+                try:
+                    await self._finish(
+                        self._commit, principal, lines, lease, idem, res, units, estimate_tokens)
+                except RedisError:
+                    log.warning("quota_partial_commit_unavailable")
+            else:
+                await self._finish(self._release, principal, lines, lease, idem)
             raise
         try:
             await self._finish(self._commit, principal, lines, lease, idem, res, units, estimate_tokens)
