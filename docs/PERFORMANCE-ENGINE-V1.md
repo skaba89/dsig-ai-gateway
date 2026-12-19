@@ -82,3 +82,26 @@ Vérifier readiness, latence, authentification, quotas, flux complet, annulation
 JSON, et tunnel avant et après. Lorsque flux SSE traverse Caddy vérifier `curl -N` sur parcours
 DEMO complet ; n'ajouter `flush_interval -1` que si buffering effectivement observé et après
 validation du proxy (pas de changement automatique). Jamais `down -v`, purge, ou exposition Ollama.
+
+Script candidat `scripts/performance_engine_demo_release.sh` : `plan` (lecture seule),
+`apply` ou `rollback` (exigent `DSIG_CONFIRM_DEMO_RELEASE=I_CONFIRM_SYNTHETIC_DEMO`, rôle,
+hôte exact, projet suffixé `-demo`, service strictement autorisé, image déjà locale et
+épinglée par digest). Le fichier snapshot de rollback contient uniquement hôte, projet,
+service, rôle et ID d'image. Syntaxe Bash et refus d'un projet non DEMO testés localement ;
+aucune exécution Docker/VPS. L'exploitant doit valider au préalable le projet et les ports
+réellement isolés. Le script ne qualifie pas la disponibilité et ne lance pas de rollback
+automatique : les preuves de readiness et génération réelle sont obligatoires.
+
+## Preuves locales (exécutées, non terrain)
+
+- Gateway : 832 tests réussis, 2 échecs, 12 ignorés, 23 désélectionnés (suite hors intégration/ML/RAG).
+  Les deux échecs (`test_backup_restore_roundtrip_and_tamper_detection` : GPG ;
+  `test_offline_tasks_run_without_ollama` : statsmodels absent) reproduits sur le commit de référence intact.
+  Ils ne sont pas déclarés verts. Sept tests streaming réussis, dont HTTP TCP loopback réel avec
+  Ollama simulé : premier delta avant libération du générateur amont, fermeture à déconnexion.
+- 10 tests banc de mesure réussis ; lint Ruff vert, SAST Bandit sans constat affiché.
+- SDK TypeScript : build réussi, 25 tests réussis, 1 ignoré (E2E réel non connecté).
+- GSP : 83 tests backend ciblés et 1543 frontend sur 226 fichiers, build et TypeScript valides.
+  Réduction statique prompt système 707 à 361 caractères (48,9 %) ; gain de temps non mesuré.
+- P07 : test `ci_eval.py` corrigé, 40/40 conception et 24/24 contrôle après adaptation sur corpus réutilisé.
+- PRs brouillon : Gateway #131, GSP #850. Aucune fusion, aucune preuve de CI verte complète au moment de ce rapport.
