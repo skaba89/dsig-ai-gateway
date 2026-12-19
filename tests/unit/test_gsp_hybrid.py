@@ -170,3 +170,19 @@ class TestGspHybrid(unittest.TestCase):
         result = self.route()
         self.assertEqual(result.balance.montant_restant, "0")
         self.assertEqual(result.balance.trop_percu, "100000")
+
+    def test_fractional_currency_zero_keeps_canonical_minor_units(self) -> None:
+        for currency in ("EUR", "USD"):
+            for paid, outstanding, credit in (
+                ("75.50", "24.50", "0.00"),
+                ("100.00", "0.00", "0.00"),
+                ("120.50", "0.00", "20.50"),
+            ):
+                with self.subTest(currency=currency, paid=paid):
+                    self.backend.ledger = replace(
+                        _LEDGER, montant_total="100.00", montant_paye=paid, devise=currency,
+                    )
+                    result = self.route()
+                    self.assertEqual(result.status, "balance")
+                    self.assertEqual(result.balance.montant_restant, outstanding)
+                    self.assertEqual(result.balance.trop_percu, credit)
