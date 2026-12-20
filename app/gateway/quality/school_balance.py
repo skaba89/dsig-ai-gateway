@@ -102,4 +102,3 @@ def check_school_balance(
     if reported.value != Decimal(expected.montant_restant):
         return BalanceCheck(False, "wrong_amount", expected, format(reported.value, "f"))
     return BalanceCheck(True, "verified", expected, format(reported.value, "f"))
-
