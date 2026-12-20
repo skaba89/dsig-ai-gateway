@@ -99,6 +99,9 @@ def parse_amount(raw: str, currency: str | None) -> Amount | Problem:
         return Problem("missing_value", "montant absent")
     if len(text) > MAX_RAW:
         return Problem("invalid_amount", "montant trop long")
+    # NFKD converts superscripts and circled digits into ordinary amount digits.
+    if any(c.isnumeric() and not c.isdecimal() for c in text):
+        return Problem("invalid_amount", "chiffres non décimaux dans le montant")
     stripped = _strip_currency(text)
     if isinstance(stripped, Problem):
         return stripped
