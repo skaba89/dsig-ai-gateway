@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 from urllib.request import ProxyHandler, Request, build_opener
 
+import v75_embedding_eval
 from gsp_phase8b_eval import DATA, ROOT, NoRedirect, decode_answer, load_dataset, prompt, score
 from v7_model_store import (
     DIGEST,
@@ -39,6 +40,7 @@ from v7_model_store import (
     source_models_path,
 )
 
+ALL_MODEL_LIMITS_GIB = {**MODEL_LIMITS_GIB, v75_embedding_eval.MODEL: 4}
 CPU_LIMIT = 2
 RESERVE = 3 * GIB
 CONFIG = {"temperature": 0, "seed": 42, "num_predict": 192, "num_ctx": 2048, "num_thread": CPU_LIMIT}
@@ -73,7 +75,7 @@ class Api:
         self.opener = build_opener(ProxyHandler({}), NoRedirect())
 
     def request(self, path: str, body: dict[str, Any] | None = None) -> Any:
-        require(path in {"/api/tags", "/api/ps", "/api/generate"}, "unsupported_ollama_api")
+        require(path in {"/api/tags", "/api/ps", "/api/generate", "/api/embed"}, "unsupported_ollama_api")
         request = Request(  # noqa: S310 - fixed loopback in network-none namespace
             "http://127.0.0.1:11434" + path,
             data=json.dumps(body).encode() if body else None,
@@ -86,6 +88,14 @@ class Api:
             raw = response.read(2_000_001)
         require(len(raw) <= 2_000_000, "ollama_response_too_large")
         return decode_answer(raw.decode())
+
+    def embedding(self, model: str, texts: list[str]) -> dict[str, Any]:
+        with self.request("/api/embed", {"model": model, "input": texts, "keep_alive": "2m"}) as response:
+            raw = response.read(2_000_001)
+        require(len(raw) <= 2_000_000, "ollama_response_too_large")
+        result = decode_answer(raw.decode())
+        require(result.get("model") in {model, model.removesuffix(":latest")}, "embedding_model_mismatch")
+        return result
 
     def run(self, model: str, row: dict[str, Any]) -> dict[str, Any]:
         start = time.monotonic()
@@ -208,7 +218,7 @@ def summarize_accuracy(rows: list[dict[str, Any]], expected: int) -> dict[str, A
 
 def worker(model: str, digest: str, repeat: int, expected_namespace: int) -> int:
     require(
-        model in MODEL_LIMITS_GIB and DIGEST.fullmatch(digest) is not None and 3 <= repeat <= 10,
+        model in ALL_MODEL_LIMITS_GIB and DIGEST.fullmatch(digest) is not None and 3 <= repeat <= 10,
         "invalid_worker_parameters",
     )
     require(
@@ -232,6 +242,9 @@ def worker(model: str, digest: str, repeat: int, expected_namespace: int) -> int
         "model_identity_mismatch",
     )
     require(api.info("/api/ps").get("models") == [], "cold_residency_not_verified")
+    if model == v75_embedding_eval.MODEL:
+        print(json.dumps(v75_embedding_eval.evaluate(api, repeat)))
+        return 0
     rows = load_dataset()
     # Cold request and warm fixed-prompt load measure transport/inference, not business coverage.
     performance = []
@@ -360,7 +373,7 @@ def run_candidate(
     before: list[dict[str, Any]],
     result: dict[str, Any],
 ) -> None:
-    limit = MODEL_LIMITS_GIB[model] * GIB
+    limit = ALL_MODEL_LIMITS_GIB[model] * GIB
     if mem_available() < RESERVE + limit:
         raise SafetyStop("insufficient_model_load_memory_headroom")
     label = "dsig-v72-" + uuid.uuid4().hex
@@ -554,7 +567,7 @@ def run(args: argparse.Namespace) -> int:
     report = {
         "schema_version": 1,
         "started_at": stamp(),
-        "scope": "raw synthetic; no production traffic",
+        "scope": "raw synthetic generation and embedding retrieval; no production traffic",
         "corpus_role": "historical_known_regression_not_independent_holdout",
         "verdict": "NO-GO",
         "dataset_sha256": sha256(DATA),
@@ -612,7 +625,9 @@ def run(args: argparse.Namespace) -> int:
                 report_checkpoint(destination, report)
             print(f"{model}: {result['status']}; raw correctness: {result.get('accuracy', {})}", flush=True)
         if all(m["status"] == "PASS" for m in report["models"]):
-            report["verdict"] = "MEASURED" if set(args.models) == set(MODEL_LIMITS_GIB) else "MEASURED_SUBSET"
+            report["verdict"] = (
+                "MEASURED" if set(args.models) == set(ALL_MODEL_LIMITS_GIB) else "MEASURED_SUBSET"
+            )
     except (Refused, OSError, ValueError, KeyboardInterrupt, subprocess.SubprocessError) as exc:
         report["verdict"] = "NO-GO"
         report["incident"] = str(exc) if isinstance(exc, Refused) else type(exc).__name__
@@ -639,14 +654,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", choices=[SOURCE], default=SOURCE)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--models", default=",".join(MODEL_LIMITS_GIB))
+    parser.add_argument("--models", default=",".join(ALL_MODEL_LIMITS_GIB))
     parser.add_argument("--repeat", type=int, default=3)
     args = parser.parse_args(argv)
     args.models = args.models.split(",")
     if (
         not args.models
         or len(set(args.models)) != len(args.models)
-        or any(m not in MODEL_LIMITS_GIB for m in args.models)
+        or any(m not in ALL_MODEL_LIMITS_GIB for m in args.models)
     ):
         parser.error("only distinct installed model identifiers from the qualification allowlist")
     if not 3 <= args.repeat <= 10:
