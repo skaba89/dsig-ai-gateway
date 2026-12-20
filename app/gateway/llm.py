@@ -46,6 +46,10 @@ class OllamaClient:
         self._num_ctx = num_ctx
         self._num_thread = num_thread
 
+    @property
+    def context_tokens(self) -> int:
+        return self._num_ctx
+
     async def aclose(self) -> None:
         await self._client.aclose()
 
@@ -53,6 +57,24 @@ class OllamaClient:
         res = await self._client.get("/api/tags", timeout=5)
         res.raise_for_status()
         return {m["name"] for m in res.json().get("models", [])}
+
+    async def installed_model_digests(self) -> dict[str, str]:
+        """Fresh local manifest identity for strict opt-in business routing.
+
+        No optimistic tag-only match, malformed/duplicate entry or cached result.
+        """
+        res = await self._client.get("/api/tags", timeout=5)
+        res.raise_for_status()
+        digests: dict[str, str] = {}
+        for item in res.json()["models"]:
+            name, digest = item["name"], item["digest"]
+            if not isinstance(name, str) or not isinstance(digest, str) or name in digests:
+                raise ValueError("invalid model inventory")
+            digest = digest.removeprefix("sha256:").removeprefix("sha256-")
+            if len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
+                raise ValueError("invalid model digest")
+            digests[name] = digest
+        return digests
 
     async def loaded_models(self) -> set[str]:
         res = await self._client.get("/api/ps", timeout=2)
