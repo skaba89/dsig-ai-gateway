@@ -42,7 +42,10 @@ def require(condition: bool, code: str) -> None:
 def docker_environment() -> dict[str, str]:
     """Pin the local daemon without inheriting conflicting CLI overrides."""
     return {key: value for key, value in os.environ.items()
-            if key not in {"DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_API_VERSION"}}
+            if key not in {
+                "DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_API_VERSION",
+                "ALL_PROXY", "all_proxy", "HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy",
+            }}
 
 
 def docker(*args: str, timeout: int = 20) -> str:
