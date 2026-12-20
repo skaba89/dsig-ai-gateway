@@ -242,3 +242,12 @@ def test_tender_collection_names_match_gateway_pattern():
     assert collection_for("AO-2026/014") == "dao-ao-2026-014"
     with pytest.raises(ValueError):
         collection_for("///")
+
+
+def test_tender_rejects_inconsistent_grounding(monkeypatch):
+    monkeypatch.setenv("DSIG_AI_GUINEA_TENDER_IA", "1")
+    answer = {"answer": "Le 15 janvier.", "insufficient_information": False, "grounded": True,
+              "grounding_issues": ["suspect_source:1"], "citations": [
+                  {"document_id": "d", "chunk_id": "c", "score": 0.8, "excerpt": "date limite : 15 janvier"}]}
+    f, _ = feature("guinea-tender-ia", rag(answer))
+    assert GuineaTenderAI(f).ask("AO-2026/014", "Date limite ?").reason == "unverified_answer"
