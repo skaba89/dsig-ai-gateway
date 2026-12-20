@@ -681,6 +681,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         need(args.confirm_isolated_synthetic, "synthetic_confirmation_required")
         need(args.expected_model not in {LOCAL_MODEL, "dsig", ""}, "explicit_model_required")
+        report["contract_verdict"] = "FAIL"
         school_url, offline_url = isolated_url(args.school_url), isolated_url(args.offline_url)
         fixture, digest = load_fixture(args.fixture)
         report["fixture_sha256"] = digest
