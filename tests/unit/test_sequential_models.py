@@ -58,7 +58,7 @@ class Engine:
             self.embed_payloads.append(body)
             if body.get("keep_alive") != "0":
                 self.resident.add(BGE)
-            return httpx.Response(200, json={"embeddings": [[0.0] * 4 for _ in body["input"]]})
+            return httpx.Response(200, json={"embeddings": [[1.0, 0.0, 0.0, 0.0] for _ in body["input"]]})
         if path == "/api/chat":
             model = json.loads(request.content)["model"]
             self.chat_models.append(model)
