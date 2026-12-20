@@ -28,11 +28,16 @@ class TenantCache:
         self.secret = secret
         self.p = prefix
 
+    def _tenant_prefix(self, tenant: str) -> str:
+        if not tenant.strip() or ":" in tenant or any(c in self.p + tenant for c in "*?[]\\"):
+            raise ValueError("invalid cache scope")
+        return f"{self.p}{tenant}:"
+
     def _key(self, tenant: str, namespace: str, material: str) -> str:
         if not namespace.isidentifier():
             raise ValueError("namespace must be an identifier")
         digest = hashlib.sha256(f"{tenant}\x00{namespace}\x00{material}".encode()).hexdigest()
-        return f"{self.p}{tenant}:{namespace}:{digest}"
+        return f"{self._tenant_prefix(tenant)}{namespace}:{digest}"
 
     def _sign(self, key: str, body: bytes) -> str:
         return hmac.new(self.secret, key.encode() + b"\x00" + body, hashlib.sha256).hexdigest()
@@ -53,13 +58,13 @@ class TenantCache:
         if raw is None:
             return None
         sig, _, body = raw.partition(b".")
-        if not hmac.compare_digest(sig.decode(), self._sign(key, body)):
+        if len(body) > MAX_VALUE_BYTES or not hmac.compare_digest(sig, self._sign(key, body).encode()):
             self.r.delete(key)
             return None
         return json.loads(body)
 
     def purge_tenant(self, tenant: str) -> int:
         n = 0
-        for key in self.r.scan_iter(match=f"{self.p}{tenant}:*", count=500):
+        for key in self.r.scan_iter(match=self._tenant_prefix(tenant) + "*", count=500):
             n += self.r.delete(key)
         return n
