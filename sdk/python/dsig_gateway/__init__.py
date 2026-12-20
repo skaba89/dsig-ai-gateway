@@ -245,7 +245,12 @@ class GatewayClient:
 
     def chat_stream(self, prompt: str, *, max_tokens: int = 128, model: str | None = None,
                     request_id: str | None = None) -> Iterator[dict[str, Any]]:
-        """SSE server-only. Close the iterator to abort; no automatic retry."""
+        """Close the iterator to abort. A broken stream may already be billed.
+
+        An incomplete_stream or invalid_stream error carries the available
+        request ID for reconciliation. Never replay the POST automatically.
+        A new call starts a separate generation, even with the same ID.
+        """
         body: dict[str, Any] = {"prompt": prompt, "max_tokens": max_tokens}
         if model:
             body["model"] = model
@@ -253,30 +258,38 @@ class GatewayClient:
         if request_id:
             headers["X-Request-ID"] = request_id
         deadline = time.monotonic() + self._timeout_s
-        with self._http.stream("POST", "/v1/chat/stream", headers=headers, json=body,
-                               auth=None, follow_redirects=False,
-                               timeout=self._attempt_timeout(self._timeout_s)) as response:
-            if not response.is_success:
-                response.read()
-                raise _error(response)
-            if not response.headers.get("content-type", "").startswith("text/event-stream"):
-                raise UnavailableError(503, "invalid_stream")
-            event, lines = "", []
-            for line in response.iter_lines():
-                _remaining(deadline, "POST /v1/chat/stream")
-                if line.startswith("event:"):
-                    event = line[6:].strip()
-                elif line.startswith("data:"):
-                    lines.append(line[5:].lstrip())
-                elif not line and lines:
-                    data = json.loads("\n".join(lines))
-                    if not isinstance(data, dict) or event not in {"delta", "done", "error"}:
-                        raise UnavailableError(503, "invalid_stream")
-                    yield {"event": event, "data": data}
-                    if event in {"done", "error"}:
-                        return
-                    event, lines = "", []
-            raise UnavailableError(503, "incomplete_stream")
+        try:
+            with self._http.stream("POST", "/v1/chat/stream", headers=headers, json=body,
+                                   auth=None, follow_redirects=False,
+                                   timeout=self._attempt_timeout(self._timeout_s)) as response:
+                request_id = response.headers.get("X-Request-ID") or request_id
+                if not response.is_success:
+                    response.read()
+                    raise _error(response)
+                if not response.headers.get("content-type", "").startswith("text/event-stream"):
+                    raise UnavailableError(503, "invalid_stream", request_id=request_id)
+                event, lines = "", []
+                for line in response.iter_lines():
+                    _remaining(deadline, "POST /v1/chat/stream")
+                    if line.startswith("event:"):
+                        event = line[6:].strip()
+                    elif line.startswith("data:"):
+                        lines.append(line[5:].lstrip())
+                    elif not line and not lines:
+                        event = ""
+                    elif not line:
+                        data = json.loads("\n".join(lines))
+                        if not isinstance(data, dict) or event not in {"delta", "done", "error"}:
+                            raise UnavailableError(503, "invalid_stream", request_id=request_id)
+                        yield {"event": event, "data": data}
+                        if event in {"done", "error"}:
+                            return
+                        event, lines = "", []
+                raise UnavailableError(503, "incomplete_stream", request_id=request_id)
+        except httpx.TransportError:
+            raise UnavailableError(503, "incomplete_stream", request_id=request_id) from None
+        except json.JSONDecodeError:
+            raise UnavailableError(503, "invalid_stream", request_id=request_id) from None
 
     def models(self) -> ModelList:
         return cast(ModelList, self._request("GET", "/v1/models", idempotent=True))
