@@ -1,6 +1,5 @@
 """Regression checks for source boundaries, not a proof of model resistance."""
 import pytest
-
 from gateway.contracts import OcrPage, OcrResult
 from gateway.rag import Hit, build_messages, chunk
 
