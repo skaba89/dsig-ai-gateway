@@ -46,6 +46,10 @@ def _unit(vector: tuple[float, ...]) -> tuple[float, ...] | None:
     return tuple(x / norm for x in vector)
 
 
+def _timestamp(value: object) -> bool:
+    return type(value) in (float, int) and 0 <= value < 253402300800
+
+
 def match_candidate(
     scope: Scope,
     query: tuple[float, ...],
@@ -58,15 +62,17 @@ def match_candidate(
     """Return one opaque lookup ID from at most 128 prefiltered records, abstaining on ties."""
     if enabled is not True or not isinstance(scope, Scope):
         return None
-    if not math.isfinite(now) or not 0 < threshold <= 1:
+    if not _timestamp(now) or type(threshold) not in (float, int) or not 0 < threshold <= 1:
         return None
     target = _unit(query)
     if target is None:
         return None
     best = -1.0
     selected = None
-    for item in islice(candidates, 128):
-        if item.scope != scope or not math.isfinite(item.expires_at) or item.expires_at <= now:
+    for index, item in enumerate(islice(candidates, 129)):
+        if index == 128:
+            return None
+        if item.scope != scope or not _timestamp(item.expires_at) or item.expires_at <= now:
             continue
         vector = _unit(item.embedding)
         if vector is None or len(vector) != len(target):
