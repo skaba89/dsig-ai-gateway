@@ -184,6 +184,8 @@ def summarize_accuracy(rows: list[dict[str, Any]], expected: int) -> dict[str, A
         "executed": len(rows),
         "passed": passed,
         "errors": errors,
+        "incorrect": len(rows) - passed - errors,
+        "not_executed": max(0, expected - len(rows)),
         "accuracy_all_cases": passed / expected,
         "latency_s": quantiles(
             [r["latency_s"] for r in rows if r.get("status") == "OK" and "latency_s" in r]
