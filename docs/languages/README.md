@@ -13,6 +13,34 @@ une rédaction humaine. Aucune mesure ne peut être tirée de ces lignes seules.
 | fr | français, témoin |
 | en | anglais, témoin |
 
+## Distinguer les tâches
+
+**Traduction**. Pour le parcours de traduction vers une variété guinéenne,
+envoyer le scénario français et demander exclusivement sa traduction.
+Le champ `source_text` rédigé par le locuteur natif sert ici de traduction
+de référence privée. Le paquet de revue présente dans sa colonne
+`source_text` le scénario français original et dans `answer` la traduction
+à évaluer. La question doit rester une question. Une réponse au problème
+échoue, même si son calcul est juste. Comparer à la traduction humaine en
+admettant les formulations équivalentes. Ne jamais utiliser
+`reference_answer` ni `required_facts_fr` pour noter la traduction.
+Évaluer la préservation des faits **du texte source**, sans résoudre la tâche.
+Ne retenir que les directions explicitement autorisées pour cette épreuve.
+
+**Questions et réponses**. Les contrôles français et anglais et les éventuels
+essais de compréhension en langue locale suivent le protocole ci-dessous.
+Présenter la demande native puis juger la réponse dans cette même langue.
+Séparer les sessions, identifiants, notes et rapports des deux tâches.
+Les résultats de traduction ne démontrent aucune aptitude conversationnelle.
+
+Pour l’opérateur uniquement, les codes `sus`, `emk`, `fuf`, `fr`, `en`
+correspondent respectivement à `soussou`, `malinké`, `pular`, `fr`, `en`
+dans `scripts/qualification/v76_languages.py`. Cet agrégateur accepte
+uniquement sa liste fermée de systèmes et les cinq panels avec deux votes
+indépendants par cas pour une évaluation complète. Ne pas y injecter les
+traductions, les votes arbitrés ou un système renommé. Ne jamais fournir les
+journaux opérateur aux évaluateurs.
+
 ## Constituer les références
 
 1. Pour chaque panel, recruter un locuteur natif rédacteur, un vérificateur
@@ -37,7 +65,7 @@ une rédaction humaine. Aucune mesure ne peut être tirée de ces lignes seules.
 
 ## Organiser la revue en aveugle
 
-L’opérateur envoie uniquement `source_text` au système, dans une session
+Pour les questions et réponses, l’opérateur envoie uniquement `source_text` au système, dans une session
 neuve par cas, avec des paramètres figés et une limite de temps prédéfinie.
 Conserver séparément le journal privé des versions, paramètres, échecs et
 correspondances. Attribuer à chaque réponse un identifiant aléatoire opaque
