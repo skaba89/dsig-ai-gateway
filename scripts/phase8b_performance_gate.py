@@ -94,6 +94,24 @@ def container(project: str, service: str) -> dict:
             "nano_cpus": cpu, "networks": nets, "ports": ports, "mounts": mounts}
 
 
+def candidate_store_isolated(mounts: list[dict], expected: str) -> bool:
+    if len(mounts) != 2 or not re.fullmatch(
+        r"/opt/dsig-perf-demo/reports/phase8b-v7-[A-Za-z0-9-]+/work/runtime-[A-Za-z0-9]{6}/model-copy",
+        expected,
+    ):
+        return False
+    store = Path(expected)
+    if not store.is_dir() or store.resolve() != store or store.parent.stat().st_uid != 0:
+        return False
+    if store.parent.stat().st_mode & 0o077:
+        return False
+    return any(m.get("Type") == "tmpfs" and m.get("Destination") == "/root/.ollama"
+               and m.get("RW") is True for m in mounts) and any(
+        m.get("Type") == "bind" and m.get("Destination") == "/candidate-models"
+        and m.get("Source") == expected and m.get("RW") is False for m in mounts
+    )
+
+
 def verify_isolation(project: str, target: str) -> dict[str, dict]:
     require(PROJECT.fullmatch(project) is not None, "candidate_project_suffix_required")
     gw, ol = (container(project, name) for name in ("gateway", "ollama"))
@@ -137,10 +155,13 @@ def verify_isolation(project: str, target: str) -> dict[str, dict]:
     model_mounts = [x for x in mounts if x.get("Destination") == "/root/.ollama"]
     require(len(model_mounts) == 1, "dedicated_model_volume_required")
     mount = model_mounts[0]
-    require(mount.get("Type") == "volume" and mount.get("RW") is True
-            and (str(mount.get("Name", "")).startswith(project + "-")
-                 or str(mount.get("Name", "")).startswith(project + "_")),
-            "dedicated_model_volume_required")
+    if expected := os.environ.get("V76_CANDIDATE_STORE"):
+        require(candidate_store_isolated(mounts, expected), "private_readonly_candidate_store_required")
+    else:
+        require(mount.get("Type") == "volume" and mount.get("RW") is True
+                and (str(mount.get("Name", "")).startswith(project + "-")
+                     or str(mount.get("Name", "")).startswith(project + "_")),
+                "dedicated_model_volume_required")
     require(not any(x.get("RW") for x in mounts if x is not mount),
             "unexpected_writable_ollama_mount")
     require(not any(x.get("RW") and not (x.get("Type") == "tmpfs"
