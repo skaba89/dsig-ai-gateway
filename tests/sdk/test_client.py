@@ -295,3 +295,41 @@ def test_cancel_job_encodes_the_job_identifier():
 def test_timeout_config_rejects_nonfinite_values():
     with pytest.raises(ValueError):
         GatewayClient("http://gw", KEY, timeout_s=float("nan"))
+
+
+@pytest.mark.parametrize(("ending", "code"), [
+    (b"", "incomplete_stream"),
+    (None, "incomplete_stream"),
+    (b"event: done\ndata: {\n\n", "invalid_stream"),
+    (b"event: done\n\ndata: {}\n\n", "invalid_stream"),
+])
+def test_stream_interruption_retains_trace_without_replaying(ending, code):
+    calls, closed = [], []
+
+    class BrokenStream(httpx.SyncByteStream):
+        def __iter__(self):
+            yield b'event: delta\ndata: {"text": "partial"}\n\n'
+            if ending is None:
+                raise httpx.ReadError("sensitive upstream message")
+            yield ending
+
+        def close(self):
+            closed.append(True)
+
+    def handler(request):
+        calls.append(request.url.path)
+        return httpx.Response(200, stream=BrokenStream(), headers={
+            "Content-Type": "text/event-stream",
+            "X-Request-ID": "server-trace-123",
+        })
+
+    with client(handler) as gateway:
+        stream = gateway.chat_stream("hello", request_id="caller-trace-123")
+        assert next(stream) == {"event": "delta", "data": {"text": "partial"}}
+        with pytest.raises(UnavailableError) as failure:
+            next(stream)
+        assert failure.value.code == code
+        assert failure.value.request_id == "server-trace-123"
+        assert "sensitive" not in str(failure.value)
+        assert calls == ["/v1/chat/stream"]
+        assert closed == [True]
