@@ -151,7 +151,7 @@ image_id() { docker image inspect --format '{{.Id}}' "$1"; }
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 PROJECT="v72-${stamp,,}-${REPORT##*-}-demo"
 PROJECT=${PROJECT,,}
-CONTAINERS=() NETWORKS=() VOLUMES=()
+CONTAINERS=() NETWORKS=()
 IMAGE=""
 ACTIVE_PID=""
 GUARD_TRIPPED=0
@@ -159,8 +159,7 @@ cleanup_resources() {
   local id fail=0
   for id in "${CONTAINERS[@]}"; do docker rm -f "$id" >/dev/null 2>&1 || fail=1; done
   for id in "${NETWORKS[@]}"; do docker network rm "$id" >/dev/null 2>&1 || fail=1; done
-  for id in "${VOLUMES[@]}"; do docker volume rm "$id" >/dev/null 2>&1 || fail=1; done
-  CONTAINERS=() NETWORKS=() VOLUMES=()
+  CONTAINERS=() NETWORKS=()
   unset DSIG_BENCHMARK_KEYS TEST_OWNER_DATABASE_URL TEST_REDIS_URL DSIG_PHASE8B_ISOLATED_SERVICES
   return "$fail"
 }
@@ -338,22 +337,14 @@ gsp_stage() {
     --output "$OUT/GSP_E2E_REPORT.json" --confirm-isolated-synthetic
 }
 runtime_stage() {
-  local OLLAMA_IMAGE MODEL_VOL copy_id OLLAMA_ID GW_ID OLLAMA_PORT GW_PORT OLLAMA_URL_LOCAL GW_URL_LOCAL
+  local OLLAMA_IMAGE OLLAMA_ID GW_ID OLLAMA_PORT GW_PORT OLLAMA_URL_LOCAL GW_URL_LOCAL
   RUNTIME=$(mktemp -d "$WORK/runtime-XXXXXX") || return 1
   preflight || return 1
   OLLAMA_IMAGE=$(docker inspect --format '{{.Image}}' "$PROD_OLLAMA") || return 1
   gate verified_model_copy "$PY" scripts/qualification/v7_model_store.py --source "$PROD_OLLAMA" --model "$MODEL" \
     --destination "$RUNTIME/model-copy" --output "$OUT/model-copy.json" || return 1
-  MODEL_VOL="$PROJECT-models"
-  docker volume create --label "dsig.qualification=$PROJECT" "$MODEL_VOL" >/dev/null || return 1
-  VOLUMES+=("$MODEL_VOL")
-  copy_id=$(docker create --pull=never --name "$PROJECT-copy" --network none --cpus=0.5 --memory=256m \
-    --mount "type=volume,source=$MODEL_VOL,target=/root/.ollama" \
-    --mount "type=bind,source=$RUNTIME/model-copy,target=/source,readonly" \
-    --entrypoint /bin/sh "$OLLAMA_IMAGE" -c 'mkdir -p /root/.ollama/models && cp -a /source/. /root/.ollama/models/') || return 1
-  CONTAINERS+=("$copy_id")
-  gate model_volume /usr/bin/docker --host unix:///var/run/docker.sock start -a "$copy_id" || return 1
-  [[ "$(docker inspect --format '{{.State.ExitCode}}' "$copy_id")" == 0 ]] || return 1
+  # Use only the verified candidate copy, with private volatile Ollama state.
+  [[ -d "$RUNTIME/model-copy" && "$(realpath "$RUNTIME/model-copy")" == "$RUNTIME/model-copy" ]] || return 1
   get_image python:3.12-slim || return 1
   image_id python:3.12-slim > "$OUT/base-image.txt" || return 1
   IMAGE="$PROJECT-gateway:qualification"
@@ -391,8 +382,9 @@ PYKEYS
   OLLAMA_ID=$(docker run -d --pull=never --name "$PROJECT-ollama" \
     --label "com.docker.compose.project=$PROJECT" --label com.docker.compose.service=ollama \
     --network "$PROJECT-ingress" --cpus=2.0 --memory=4g --pids-limit=512 --security-opt no-new-privileges:true \
-    --mount "type=volume,source=$MODEL_VOL,target=/root/.ollama" \
-    -e OLLAMA_MODELS=/root/.ollama/models -e OLLAMA_NO_CLOUD=1 -e OLLAMA_NUM_PARALLEL=1 \
+    --mount type=tmpfs,destination=/root/.ollama,tmpfs-size=16777216 \
+    --mount "type=bind,source=$RUNTIME/model-copy,target=/candidate-models,readonly,bind-recursive=disabled" \
+    -e OLLAMA_MODELS=/candidate-models -e OLLAMA_NOPRUNE=1 -e OLLAMA_NO_CLOUD=1 -e OLLAMA_NUM_PARALLEL=1 \
     -e OLLAMA_MAX_LOADED_MODELS=1 -e OLLAMA_CONTEXT_LENGTH=2048 -e OLLAMA_MAX_QUEUE=4 \
     -e LLAMA_ARG_CACHE_RAM=256 -e OLLAMA_KEEP_ALIVE=10m -p 127.0.0.1::11434 "$OLLAMA_IMAGE") || return 1
   CONTAINERS+=("$OLLAMA_ID")
@@ -432,7 +424,7 @@ PYKEYS
   DSIG_BENCHMARK_KEYS=$(cat "$RUNTIME/bench-keys.json")
   # Real HTTP benchmark before raw replay (cold measurement). Configuration is captured without secrets.
   printf 'model=%s\nollama_image=%s\nollama_cpu=2\nollama_memory=4g\ngw_cpu=.5\ngw_memory=512m\ncontext=2048\n' "$MODEL" "$OLLAMA_IMAGE" > "$OUT/runtime-config.txt"
-  gate phase8b8_performance "$PY" scripts/phase8b_performance_gate.py --project "$PROJECT" --target "$GW_URL_LOCAL" --model "$MODEL" --confirm-demo ISOLATED_SYNTHETIC_DEMO --repeat 3 --pause 0 --out "$OUT/performance-8b8.json" || return 1
+  V76_CANDIDATE_STORE="$RUNTIME/model-copy" gate phase8b8_performance "$PY" scripts/phase8b_performance_gate.py --project "$PROJECT" --target "$GW_URL_LOCAL" --model "$MODEL" --confirm-demo ISOLATED_SYNTHETIC_DEMO --repeat 3 --pause 0 --out "$OUT/performance-8b8.json" || return 1
   # Raw baseline is informational: strict 100/100 is not required of an untrusted raw model.
   echo "===== raw_baseline (informational accuracy) ====="
   run "$PY" scripts/qualification/gsp_phase8b_eval.py --mode raw --confirm-isolated --ollama-url "$OLLAMA_URL_LOCAL" --model "$MODEL" --out "$OUT/gsp-raw.json" > "$OUT/raw_baseline.log" 2>&1 || true
