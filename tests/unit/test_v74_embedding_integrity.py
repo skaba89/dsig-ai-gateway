@@ -1,7 +1,6 @@
 """Embedding transport contract; mocked HTTP, not semantic qualification."""
 import httpx
 import pytest
-
 from gateway.rag.embed import OllamaEmbedder
 
 
