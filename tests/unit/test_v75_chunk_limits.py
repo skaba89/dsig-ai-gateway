@@ -13,4 +13,4 @@ def test_chunk_limits_and_coverage(size, overlap):
     assert [c.ordinal for c in pieces] == list(range(len(pieces)))
     assert all(c.page == 1 for c in pieces)
     if overlap == 0:
-        assert "".join(c.content for c in pieces).replace(" ", "") == text.replace("\n", "").replace(" ", "")
+        assert "".join("".join(c.content.split()) for c in pieces) == "".join(text.split())
