@@ -27,4 +27,6 @@ RUN chown -R 0:0 /app/gateway /app/migrations /app/alembic.ini \
     && chmod 0644 /app/alembic.ini
 USER 10001:10001
 EXPOSE 8000
-CMD ["uvicorn","gateway.main:create_app","--factory","--host","0.0.0.0","--port","8000","--no-access-log","--no-server-header","--limit-concurrency","8"]
+# HTTP admission includes idle keep-alives; inference remains independently bounded.
+# G21 endurance qualification must pass with the actual container command.
+CMD ["uvicorn","gateway.main:create_app","--factory","--host","0.0.0.0","--port","8000","--no-access-log","--no-server-header","--limit-concurrency","64"]
