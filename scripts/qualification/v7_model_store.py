@@ -11,6 +11,7 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -38,18 +39,44 @@ def require(condition: bool, code: str) -> None:
         raise Refused(code)
 
 
+def docker_environment() -> dict[str, str]:
+    """Pin the local daemon without inheriting conflicting CLI overrides."""
+    return {key: value for key, value in os.environ.items()
+            if key not in {"DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_API_VERSION"}}
+
+
 def docker(*args: str, timeout: int = 20) -> str:
-    try:
-        result = subprocess.run(  # noqa: S603 - fixed daemon and executable, no shell
-            [*DOCKER, *args],
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            check=True,
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise Refused("docker_command_failed") from exc
-    return result.stdout.strip()
+    # Only read-only commands may be retried; mutations are never replayed.
+    attempts = 3 if args and args[0] in {"inspect", "info", "version"} else 1
+    for attempt in range(attempts):
+        try:
+            result = subprocess.run(  # noqa: S603 - fixed daemon and executable, no shell
+                [*DOCKER, *args],
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                check=True,
+                env=docker_environment(),
+            )
+            return result.stdout.strip()
+        except subprocess.CalledProcessError as exc:
+            detail = exc.stderr or ""
+            print(f"Docker {args[0]} rc={exc.returncode}: {detail}", file=sys.stderr)
+            transient = any(marker in detail.lower() for marker in (
+                "connection reset by peer", "connection refused",
+                "temporary failure", "context deadline exceeded",
+            ))
+            if not transient or attempt + 1 == attempts:
+                raise Refused("docker_command_failed") from exc
+        except subprocess.TimeoutExpired as exc:
+            print(f"Docker {args[0]} timeout: {exc.stderr!r}", file=sys.stderr)
+            if attempt + 1 == attempts:
+                raise Refused("docker_command_failed") from exc
+        except OSError as exc:
+            print(f"Docker {args[0]} OS error: {exc}", file=sys.stderr)
+            raise Refused("docker_command_failed") from exc
+        time.sleep(0.5 * (attempt + 1))
+    raise Refused("docker_command_failed")
 
 
 def snapshot() -> list[dict[str, Any]]:
@@ -124,6 +151,7 @@ def copy_file(
         [*DOCKER, "cp", f"{source}:{root}/{relative}", str(destination)],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
+        env=docker_environment(),
     )
     try:
         deadline = time.monotonic() + 900
@@ -143,6 +171,7 @@ def copy_file(
         if allow_missing and b"could not find the file" in error.lower():
             require(not destination.exists() and not destination.is_symlink(), "unexpected_partial_manifest")
             return False
+        print(f"Docker cp rc={process.returncode}: {error.decode(errors='replace')}", file=sys.stderr)
         raise Refused("model_file_copy_failed")
     finally:
         if process.poll() is None:

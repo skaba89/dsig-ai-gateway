@@ -188,3 +188,29 @@ def test_accuracy_denominator_includes_missing_and_errors():
     assert report["executed"] == 3 and report["passed"] == 1 and report["errors"] == 1
     assert report["accuracy_all_cases"] == 0.01
     assert bench.quantiles([1.0, 2.0, 3.0]) == {"p50": 2.0, "p95": 3.0, "p99": 3.0, "max": 3.0}
+
+
+def test_docker_environment_pins_local_daemon(monkeypatch):
+    for key in ("DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_API_VERSION"):
+        monkeypatch.setenv(key, "conflicting")
+    monkeypatch.setenv("PATH", "/usr/bin")
+    env = store.docker_environment()
+    assert env["PATH"] == "/usr/bin"
+    assert not {"DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_API_VERSION"} & env.keys()
+
+
+@pytest.mark.parametrize(("command", "error", "attempts"), [
+    ("inspect", "connection reset by peer", 3),
+    ("inspect", "permission denied", 1),
+    ("rm", "connection reset by peer", 1),
+])
+def test_docker_retry_is_bounded_and_read_only(command, error, attempts, capsys):
+    failure = store.subprocess.CalledProcessError(1, ["docker"], stderr=error)
+    with (
+        patch.object(store.subprocess, "run", side_effect=failure) as run,
+        patch.object(store.time, "sleep"),
+        pytest.raises(store.Refused, match="docker_command_failed"),
+    ):
+        store.docker(command, "candidate")
+    assert run.call_count == attempts
+    assert error in capsys.readouterr().err
