@@ -78,8 +78,12 @@ class OllamaEmbedder:
             res = self._http.post("/api/embed", json=payload)
             res.raise_for_status()
             vecs = res.json()["embeddings"]
-            if any(len(v) != self.dimensions for v in vecs):
+            if not isinstance(vecs, list) or len(vecs) != len(payload["input"]):
+                raise ValueError("unexpected embedding count")
+            if any(not isinstance(v, list) or len(v) != self.dimensions for v in vecs):
                 raise ValueError("unexpected embedding dimensions")
+            if any(type(x) not in (int, float) or not math.isfinite(x) for v in vecs for x in v):
+                raise ValueError("invalid embedding values")
             out.extend(vecs)
         return out
 
