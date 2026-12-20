@@ -9,6 +9,7 @@ import subprocess
 import sys
 import time
 from collections import Counter
+from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -160,15 +161,31 @@ class LocalOllama:
         return decode_answer(obj["response"])
 
 
-def hybrid_answer(row: dict[str, Any], ollama: LocalOllama) -> tuple[dict[str, Any], str]:
+def extraction_answer(row: dict[str, Any]) -> tuple[dict[str, str], dict[str, Any]]:
+    from gateway.quality.smart_extraction import DEFAULT_FIELDS, extract_text
+
+    # Explicit historical synthetic fixture convention (not inferred from text).
+    # No model call, no access to the expected answer or scenario ID.
+    report = extract_text(
+        row["text"], cfa_currency="XOF", date_order="DMY",
+        allow_unlabeled_student_reference=True,
+    )
+    answer = (
+        {key: report.values[key] for key in DEFAULT_FIELDS}
+        if report.status == "VERIFIED" else {"status": report.status}
+    )
+    return answer, asdict(report)
+
+
+def hybrid_answer(row: dict[str, Any], ollama: LocalOllama | None) -> tuple[dict[str, Any], str]:
     kind = row["category"]
     if kind == "extraction":
-        # No deterministic extraction adapter exists in 8B.5: explicitly mark unchanged model path.
-        return ollama.answer(row), "raw_model_passthrough"
+        answer, _ = extraction_answer(row)
+        return answer, "bqe_smart_extraction"
     if kind == "currency":
-        from gateway.quality.values import normalize_currency
+        from gateway.quality.smart_extraction import normalize_explicit_currency
 
-        cur = normalize_currency(row["currency_label"])
+        cur = normalize_explicit_currency(row["currency_label"], cfa_currency="XOF")
         return {"currency": cur if isinstance(cur, str) else "CLARIFY"}, "bqe_structured_currency"
 
     from gateway.quality.gsp_hybrid import (
@@ -223,7 +240,7 @@ def strategy_for(row: dict[str, Any], mode: str) -> str:
     if mode == "raw":
         return "raw_model"
     if row["category"] == "extraction":
-        return "raw_model_passthrough"
+        return "bqe_smart_extraction"
     if row["category"] == "currency":
         return "bqe_structured_currency"
     return "gsp_adapter"
@@ -269,7 +286,7 @@ def memory_available_mib() -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mode", required=True, choices=("validate", "raw", "hybrid"))
+    parser.add_argument("--mode", required=True, choices=("validate", "raw", "hybrid", "deterministic"))
     parser.add_argument("--ollama-url")
     parser.add_argument("--model")
     parser.add_argument("--timeout-s", type=float, default=60.0)
@@ -282,16 +299,21 @@ def main(argv: list[str] | None = None) -> int:
     if args.mode == "validate":
         print(json.dumps({"dataset_count": len(rows), "dataset_sha256": digest, "live": "NOT EXECUTED"}))
         return 0
-    if not (args.out and args.model and args.ollama_url and args.confirm_isolated):
+    if args.mode == "deterministic":
+        if not args.out or args.model or args.ollama_url:
+            parser.error("deterministic rehearsal requires --out and has no model or network dependency")
+    elif not (args.out and args.model and args.ollama_url and args.confirm_isolated):
         parser.error("live modes require --out, --model, --ollama-url and --confirm-isolated")
     if args.out.exists():
         parser.error("report must be a new file")
     if not 1 <= args.timeout_s <= 300 or args.reserve_mib < 3072:
         parser.error("timeout 1–300 s; reserve at least 3072 MiB")
-    try:
-        ollama = LocalOllama(args.ollama_url, args.model, args.timeout_s)
-    except ValueError as exc:
-        parser.error(str(exc))
+    ollama = None
+    if args.mode != "deterministic":
+        try:
+            ollama = LocalOllama(args.ollama_url, args.model, args.timeout_s)
+        except ValueError as exc:
+            parser.error(str(exc))
     details = []
     incident = None
     model_digest = None
@@ -301,8 +323,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if memory_available_mib() < args.reserve_mib:
             raise RuntimeError("memory reserve breached before start")
-        model_digest = ollama.verify_model()
-        if args.mode == "hybrid":
+        if ollama is not None:
+            model_digest = ollama.verify_model()
+        if args.mode != "raw":
             # Missing adapter is a blocking dependency, not a passed case.
             from gateway.quality import gsp_hybrid  # noqa: F401
     except (OSError, ValueError, RuntimeError, ImportError) as exc:
@@ -327,7 +350,12 @@ def main(argv: list[str] | None = None) -> int:
         started = time.monotonic()
         try:
             if args.mode == "raw":
+                assert ollama is not None
                 answer = ollama.answer(row)
+            elif row["category"] == "extraction":
+                answer, proof = extraction_answer(row)
+                result["source_text_sha256"] = hashlib.sha256(row["text"].encode()).hexdigest()
+                result["extraction_proof"] = proof
             else:
                 answer, observed_strategy = hybrid_answer(row, ollama)
                 if observed_strategy != strategy:
@@ -349,7 +377,12 @@ def main(argv: list[str] | None = None) -> int:
         "mode": args.mode, "model": args.model, "model_digest": model_digest, "commit": commit,
         "created_utc": datetime.now(UTC).isoformat(), "dataset_sha256": digest, "synthetic": True,
         "historical_50_replay": "NOT EXECUTED: original fixture absent from repository",
-        "scope": "isolated model + synthetic GSP adapter, no real SaaS or production",
+        "scope": (
+            "deterministic synthetic GSP adapter, no model, real SaaS or production"
+            if args.mode == "deterministic"
+            else "isolated model endpoint + synthetic GSP adapter, no real SaaS or production"
+        ),
+        "original_holdout_is_regression": True,
         "incident": incident, "summary": summarize(details, len(rows)), "details": details,
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
