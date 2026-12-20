@@ -20,6 +20,7 @@ from typing import Any
 SOURCE = "dsig-ai-gateway-ollama-1"
 GATEWAY = "dsig-ai-gateway-gateway-1"
 MODEL_LIMITS_GIB = {"gsp-qwen3:1.7b": 4, "qwen3:0.6b": 3, "qwen3:1.7b": 4, "qwen3:4b": 6, "qwen3:8b": 10}
+COPY_MODELS = frozenset(MODEL_LIMITS_GIB) | {"bge-m3:latest"}
 GIB = 1024**3
 DIGEST = re.compile(r"[a-f0-9]{64}\Z")
 DOCKER = ["/usr/bin/docker", "--host", "unix:///var/run/docker.sock"]
@@ -224,7 +225,7 @@ def copy_model(
     source: str, root: str, model: str, stage: Path, guard: Guard, *, copier: Callable[..., bool] = copy_file
 ) -> dict[str, Any]:
     """Stage must be a fresh empty directory controlled by the caller."""
-    require(model in MODEL_LIMITS_GIB and source == SOURCE, "unapproved_model_or_source")
+    require(model in COPY_MODELS and source == SOURCE, "unapproved_model_or_source")
     require(stage.is_dir() and not stage.is_symlink() and not any(stage.iterdir()), "model_stage_not_fresh")
     name, tag = model.split(":")
     manifest_rel = f"manifests-v2/ollama.com/library/{name}/{tag}"
@@ -283,7 +284,7 @@ def copy_model(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", choices=[SOURCE], default=SOURCE)
-    parser.add_argument("--model", choices=sorted(MODEL_LIMITS_GIB), required=True)
+    parser.add_argument("--model", choices=sorted(COPY_MODELS), required=True)
     parser.add_argument("--destination", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
