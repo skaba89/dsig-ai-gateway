@@ -1,7 +1,6 @@
 import json
 
 import pytest
-
 from gateway.auth import AuthError, KeyStore, digest
 
 
