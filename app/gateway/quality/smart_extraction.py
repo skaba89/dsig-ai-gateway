@@ -279,8 +279,9 @@ def extract_text(
     amounts = list(_MONEY.finditer(folded))
     standalone_currency = required == ("currency",) and not amounts
     currency_label_pattern = re.compile(
-        rf"\b(?:devise|monnaie)(?:\s+(?:declaree|du\s+paiement|de\s+paiement))?"
-        rf"\s*[:=]\s*['\"«]?\s*({_CURRENCY})(?![\w])"
+        rf"\b(?:devise|monnaie)(?:\s+(?:declaree|du\s+paiement|de\s+paiement|"
+        rf"de\s+facturation|de\s+la\s+facture))?"
+        rf"\s*(?:[:=]|\best\b)\s*['\"«]?\s*({_CURRENCY})(?![\w])"
     )
     labeled_currencies = list(currency_label_pattern.finditer(folded))
     for match in labeled_currencies:
