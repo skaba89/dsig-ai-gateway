@@ -159,6 +159,15 @@ def test_engine_failure_reaches_telegram_and_is_resolved(work):
                   "--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/data",
                   f"--web.listen-address=127.0.0.1:{prom_port}")
 
+        def service_ready(url: str) -> bool:
+            try:
+                return httpx.get(f"{url}/-/ready", timeout=2, trust_env=False).status_code == 200
+            except httpx.TransportError:
+                return False
+
+        wait(lambda: service_ready(prometheus), 60, "Prometheus readiness")
+        wait(lambda: service_ready(alertmanager), 60, "Alertmanager readiness")
+
         def query(expr: str):
             return httpx.get(f"{prometheus}/api/v1/query", params={"query": expr}).json()["data"]["result"]
 
