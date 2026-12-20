@@ -69,7 +69,7 @@ PYTHONPATH=app python scripts/qualification/gsp_v72_independent_eval.py \
   provenance vérifiable et la validation humaine toujours obligatoire.
 - Un cas d'abstention réussit uniquement avec le statut attendu
   `CLARIFY`, `REVIEW_REQUIRED` ou `REJECTED`, selon le motif.
-  Un rejet ne doit exposer aucune valeur extraite.
+  Un rejet ne doit exposer aucune valeur extraite ni champ de provenance.
 - Pour chaque valeur renvoyée, y compris les champs facultatifs, le runner exige
   des bornes d'offsets valides, une chaîne identique à la tranche source et un
   identifiant de règle non vide. Ce contrôle n'établit pas seul l'implication

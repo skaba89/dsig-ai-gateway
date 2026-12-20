@@ -112,6 +112,13 @@ class IndependentEvaluationTest(unittest.TestCase):
         self.assertEqual(result["outcome"], "fail")
         self.assertTrue(result["rejected_data_exposed"])
 
+    def test_rejection_must_not_return_provenance_fields_without_values(self):
+        row = self.rejection
+        fields = {"student_id": (proof(row["text"], row["text"]),)}
+        result = bench.evaluate_case(row, lambda *args, **kwargs: response("REJECTED", {}, fields))
+        self.assertEqual(result["outcome"], "fail")
+        self.assertTrue(result["rejected_data_exposed"])
+
     def test_metrics_distinguish_abstention_coverage_and_critical_error(self):
         safe = bench.evaluate_case(self.rejection, lambda *args, **kwargs: response("REJECTED", {}, {}))
         wrong = bench.evaluate_case(self.payment, lambda *args, **kwargs: response("VERIFIED", {}, {}))

@@ -160,7 +160,7 @@ def evaluate_case(row: dict[str, Any], extractor: Callable[..., Any]) -> dict[st
             raise ValueError("invalid extraction response maps")
         result["rejected_data_exposed"] = (
             status == "REJECTED" or row["expected"]["status"] == "REJECTED"
-        ) and bool(values)
+        ) and (bool(values) or bool(fields))
         well_typed = all(type(k) is str and k in FIELDS and type(v) is str and v for k, v in values.items())
         if not well_typed:
             raise ValueError("invalid extraction value types or keys")
@@ -183,7 +183,7 @@ def evaluate_case(row: dict[str, Any], extractor: Callable[..., Any]) -> dict[st
         correct_values = requested_actual == expected["values"] and all(
             type(value) is str for value in requested_actual.values()
         )
-        rejects_data = (status == "REJECTED" or expected["status"] == "REJECTED") and bool(values)
+        rejects_data = result["rejected_data_exposed"]
         result["rejected_data_exposed"] = rejects_data
         passed = (
             status == expected["status"] and well_typed and not defects and not rejects_data
