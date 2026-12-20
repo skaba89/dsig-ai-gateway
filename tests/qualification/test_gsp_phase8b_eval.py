@@ -97,6 +97,18 @@ class BenchmarkTest(unittest.TestCase):
             bench.main(["--mode", "raw"])
         self.assertEqual(exc.exception.code, 2)
 
+    def test_v7_deterministic_replays_unchanged_historical_corpus(self):
+        for row in bench.load_dataset():
+            with self.subTest(id=row["id"]):
+                answer, strategy = bench.hybrid_answer(row, None)
+                self.assertEqual(strategy, bench.strategy_for(row, "deterministic"))
+                self.assertTrue(bench.score(row["expected"], answer), (row["id"], answer))
+                if row["category"] == "extraction":
+                    _, proof = bench.extraction_answer(row)
+                    self.assertTrue(proof["human_validation_required"])
+                    for spans in proof["fields"].values():
+                        for span in spans:
+                            self.assertEqual(row["text"][span["start"]:span["end"]], span["text"])
 
 if __name__ == "__main__":
     unittest.main()
