@@ -322,3 +322,18 @@ def test_hybrid_default_reproduces_published_fusion_and_bounds_are_enforced():
     sql = str(rag._HYBRID_SQL[(1024, "candidates")])
     assert "c.id IN (SELECT id FROM cand)" in sql and ":wl" in sql
     assert "c.id IN (SELECT id FROM cand) " not in str(rag._HYBRID_SQL[(1024, "collection")]).split("l AS")[1].split("SELECT c.document_id")[0]
+
+
+def test_rag_embedding_failure_returns_controlled_503(rag_app, monkeypatch):
+    from gateway.rag.embed import EmbeddingUnavailable
+
+    app = rag_app(Engine(), sequential=True)
+
+    def fail(*args, **kwargs):
+        raise EmbeddingUnavailable("private upstream error")
+
+    monkeypatch.setattr(rag, "search", fail)
+    response = _query(app)
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "embedding_unavailable"
+    assert "private upstream error" not in response.text

@@ -14,6 +14,7 @@ from ..documents.isolate import ExtractionFailed, extract_isolated
 from ..documents.validate import MAX_BYTES, Rejected
 from ..limiter import Rejected as Busy
 from ..llm import ModelUnavailable
+from ..rag.embed import EmbeddingUnavailable
 
 router = APIRouter(prefix="/v1/rag", tags=["rag"])
 
@@ -68,6 +69,8 @@ async def ingest_document(request: Request, file: UploadFile = File(...),
             raise HTTPException(429, "busy", headers={"Retry-After": str(exc.retry_after)}) from None
         except Rejected as exc:
             raise HTTPException(413 if exc.code == "file_too_large" else 422, exc.code) from None
+        except EmbeddingUnavailable:
+            raise HTTPException(503, "embedding_unavailable") from None
         except (ExtractionFailed, SQLAlchemyError):
             raise HTTPException(500, "ingest_failed") from None
         if not created:
@@ -104,6 +107,8 @@ async def query(body: RagQuery, request: Request,
                         min(256, settings.max_tokens_cap))
         except Busy as exc:
             raise HTTPException(429, exc.reason, headers={"Retry-After": str(exc.retry_after)}) from None
+        except EmbeddingUnavailable:
+            raise HTTPException(503, "embedding_unavailable") from None
         except ModelUnavailable:
             raise HTTPException(503, "model_unavailable") from None
         reservation.tokens = (out.prompt_tokens or 0) + (out.completion_tokens or 0)
