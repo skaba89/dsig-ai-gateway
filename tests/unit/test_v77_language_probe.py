@@ -82,3 +82,19 @@ def test_translation_profile(source, target):
     with pytest.raises(ValueError):
         probe.probe(api, probe.PROFILE, bad, manifest=(bad,))
     assert len(api.calls) == 1
+
+
+@pytest.mark.parametrize("language", ["sus", "emk", "fuf"])
+def test_translation_manifest_uses_only_french_scenarios(language):
+    row = {"case_id": "sample", "language": language, "split": "heldout", "scenario_fr": "École.",
+           "source_text": "private", "reference_answer": "private", "required_facts_fr": "private"}
+    cases = probe.translation_cases([row, row | {"split": "calibration"}, row | {"language": "en"},
+                                     row | {"language": "fr"}])
+    assert len(cases) == 1
+    assert json.loads(cases[0]["prompt"]) == {"source": "fr", "cible": language, "texte": "École."}
+    assert "private" not in str(cases)
+    api = Fake(json.dumps(VALID | {"model": probe.PROFILE}).encode())
+    assert probe.probe(api, probe.PROFILE, cases[0], manifest=cases)["status"] == "REVIEW_REQUIRED"
+    for bad in ([row, row], [row | {"scenario_fr": ""}], [row | {"language": "xx"}], []):
+        with pytest.raises(ValueError):
+            probe.translation_cases(bad)
