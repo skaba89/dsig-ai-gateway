@@ -64,7 +64,9 @@ class GuineaTenderAI:
         if out.ok and answer is not None and (answer["insufficient_information"] or not answer["citations"]):
             return Outcome(False, answer, "insufficient_information", answer.get("request_id"))
         # V24 : réponse avec une référence absente ou un nombre absent des sources citées.
-        if out.ok and answer is not None and answer.get("grounded") is not True:
+        if out.ok and answer is not None and (
+            answer.get("grounded") is not True or answer.get("grounding_issues")
+        ):
             return Outcome(False, answer, "unverified_answer", answer.get("request_id"))
         return out
 
@@ -114,7 +116,7 @@ class GuineaTenderAI:
         request_id = answer.get("request_id")
         if answer["insufficient_information"] or not answer["citations"]:
             return Outcome(False, None, "insufficient_information", request_id)
-        if answer.get("grounded") is not True:
+        if answer.get("grounded") is not True or answer.get("grounding_issues"):
             return Outcome(False, None, "unverified_answer", request_id)
         if any(
             citation["document_id"] != dao.document_id
