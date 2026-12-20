@@ -52,19 +52,21 @@ def chunk(result: OcrResult, size: int = CHUNK_CHARS, overlap: int = CHUNK_OVERL
         raise ValueError("invalid chunk size or overlap")
     chunks: list[Chunk] = []
     for page in result.pages:
-        paragraphs = [p.strip() for p in re.split(r"\n\s*\n|\n", page.text) if p.strip()]
-        buf = ""
-        for para in paragraphs:
-            while len(para) > size:  # paragraphe geant : coupe dure
-                chunks.append(Chunk(len(chunks), page.number, (buf + " " + para[:size]).strip()))
-                buf, para = "", para[size - overlap:]
-            if buf and len(buf) + len(para) + 1 > size:
-                chunks.append(Chunk(len(chunks), page.number, buf))
-                buf = buf[-overlap:] + " " + para
-            else:
-                buf = (buf + "\n" + para).strip()
-        if buf.strip():
-            chunks.append(Chunk(len(chunks), page.number, buf.strip()))
+        content = "\n".join(line.strip() for line in page.text.splitlines() if line.strip())
+        start = 0
+        while start < len(content):
+            end = min(start + size, len(content))
+            if end < len(content):
+                # Prefer a nearby paragraph boundary only if forward progress is guaranteed.
+                boundary = content.rfind("\n", start + max(overlap + 1, size // 2), end)
+                if boundary > start + overlap:
+                    end = boundary + 1
+            fragment = content[start:end].strip()
+            if fragment:
+                chunks.append(Chunk(len(chunks), page.number, fragment))
+            if end == len(content):
+                break
+            start = end - overlap
     return chunks
 
 
