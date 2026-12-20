@@ -23,6 +23,10 @@ class Embedder(Protocol):
     def embed(self, texts: list[str]) -> list[list[float]]: ...
 
 
+class EmbeddingUnavailable(ValueError):
+    """Invalid or unavailable upstream embedding response."""
+
+
 class OllamaEmbedder:
     def __init__(self, base_url: str, model: str, dimensions: int, ollama_name: str | None = None,
                  timeout_s: float = 120, transport: httpx.BaseTransport | None = None,
@@ -75,20 +79,23 @@ class OllamaEmbedder:
             payload: dict = {"model": self._name, "input": texts[i:i + 16]}
             if self.keep_alive is not None:
                 payload["keep_alive"] = self.keep_alive
-            res = self._http.post("/api/embed", json=payload)
-            res.raise_for_status()
-            body = res.json()
+            try:
+                res = self._http.post("/api/embed", json=payload)
+                res.raise_for_status()
+                body = res.json()
+            except (httpx.HTTPError, ValueError) as exc:
+                raise EmbeddingUnavailable("embedding upstream unavailable") from exc
             if not isinstance(body, dict) or "embeddings" not in body:
-                raise ValueError("missing embedding response")
+                raise EmbeddingUnavailable("missing embedding response")
             vecs = body["embeddings"]
             if not isinstance(vecs, list) or len(vecs) != len(payload["input"]):
-                raise ValueError("unexpected embedding count")
+                raise EmbeddingUnavailable("unexpected embedding count")
             if any(not isinstance(v, list) or len(v) != self.dimensions for v in vecs):
-                raise ValueError("unexpected embedding dimensions")
+                raise EmbeddingUnavailable("unexpected embedding dimensions")
             if any(type(x) not in (int, float) or not math.isfinite(x) for v in vecs for x in v):
-                raise ValueError("invalid embedding values")
+                raise EmbeddingUnavailable("invalid embedding values")
             if any(not any(x != 0 for x in v) for v in vecs):
-                raise ValueError("zero embedding vector")
+                raise EmbeddingUnavailable("zero embedding vector")
             out.extend(vecs)
         return out
 
