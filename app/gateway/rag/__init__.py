@@ -48,6 +48,8 @@ class Chunk:
 
 
 def chunk(result: OcrResult, size: int = CHUNK_CHARS, overlap: int = CHUNK_OVERLAP) -> list[Chunk]:
+    if size <= 0 or not 0 <= overlap < size:
+        raise ValueError("invalid chunk size or overlap")
     chunks: list[Chunk] = []
     for page in result.pages:
         paragraphs = [p.strip() for p in re.split(r"\n\s*\n|\n", page.text) if p.strip()]
@@ -238,7 +240,7 @@ def delete_document(engine: Engine, tenant_id: uuid.UUID, document_id: str, *, a
 
 # Balise de source imitée, même non refermée ou écrite avec des caractères invisibles ou pleine chasse.
 _TAG = re.compile(r"<\s*/?\s*source(?:[^<>]*>)?", re.IGNORECASE)
-_INVISIBLE = re.compile("[\u00ad\u200b-\u200f\u2060\ufeff]")
+_INVISIBLE = re.compile("[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]")
 
 
 def _neutral(content: str) -> str:
