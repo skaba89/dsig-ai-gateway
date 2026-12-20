@@ -230,3 +230,17 @@ asyncio.run(run())
     assert usage(worker, p)["tokens_per_month"] == 2
     assert all(direct.ttl(k) > 0 for k in direct.scan_iter(match=f"quota:{p.tenant}:*"))
     assert len(events(direct, p)) == 1
+
+
+@pytest.mark.asyncio
+async def test_same_idempotency_key_is_independent_across_tenants(stack):
+    direct, p, other = stack
+    q = ValkeyQuotas(direct, PlanBook(PLANS))
+    async with q.guard(p, "chat", idempotency_key="shared", estimate_tokens=10) as first:
+        async with q.guard(other, "chat", idempotency_key="shared", estimate_tokens=10) as second:
+            assert usage(q, p)["concurrency"] == usage(q, other)["concurrency"] == 1
+            first.tokens, second.tokens = 3, 7
+    assert usage(q, p)["tokens_per_month"] == 3
+    assert usage(q, other)["tokens_per_month"] == 7
+    assert usage(q, p)["concurrency"] == usage(q, other)["concurrency"] == 0
+    assert len(events(direct, p)) == len(events(direct, other)) == 1
