@@ -152,3 +152,31 @@ def test_missing_money_is_different_from_malformed_ocr():
     assert "paid_amount" not in missing.values
     assert extract_text("Élève R32 ; payé 400 GNF le 2O26-03-07.").status == "REVIEW_REQUIRED"
     assert extract_text("Matricule : ??? ; payé 400 GNF le 2026-03-07.").status == "REVIEW_REQUIRED"
+
+
+@pytest.mark.parametrize(("source", "expected"), [
+    ("Devise de facturation : FG.", "GNF"),
+    ("La monnaie de la facture est USD.", "USD"),
+    ("Devise de facturation = EUR.", "EUR"),
+    ("Monnaie de la facture : XAF.", "XAF"),
+])
+def test_billing_currency_declaration(source, expected):
+    result = extract_text(source, required=("currency",))
+    assert result.status == "VERIFIED"
+    assert result.values == {"currency": expected}
+    assert result.human_validation_required
+    for evidence in result.fields["currency"]:
+        assert source[evidence.start:evidence.end] == evidence.text
+
+
+@pytest.mark.parametrize("source", [
+    "Devise de facturation : FCFA.",
+    "Monnaie de la facture est CFN.",
+    "Monnaie de la facture est USD ou EUR.",
+    "Devise de facturation : USD ; monnaie de la facture est EUR.",
+    "Devise de facturation : USDX.",
+])
+def test_billing_currency_ambiguity_is_preserved(source):
+    result = extract_text(source, required=("currency",))
+    assert result.status == "CLARIFY"
+    assert "currency" not in result.values
