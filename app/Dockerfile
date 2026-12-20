@@ -22,6 +22,9 @@ COPY alembic.ini ./alembic.ini
 COPY migrations ./migrations
 # Unprivileged by default; compose overrides the UID/GID to match the owner
 # of the 0600 secrets file so that root is never needed.
+RUN chown -R 0:0 /app/gateway /app/migrations /app/alembic.ini \
+    && chmod -R a+rX,go-w /app/gateway /app/migrations \
+    && chmod 0644 /app/alembic.ini
 USER 10001:10001
 EXPOSE 8000
 CMD ["uvicorn","gateway.main:create_app","--factory","--host","0.0.0.0","--port","8000","--no-access-log","--no-server-header","--limit-concurrency","8"]
