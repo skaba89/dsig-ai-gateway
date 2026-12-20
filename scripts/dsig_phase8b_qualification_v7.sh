@@ -504,6 +504,11 @@ for item in "${STAGES[@]}"; do
     if [[ -n "${RUNTIME:-}" && "$RUNTIME" == "$WORK"/runtime-* ]]; then rm -rf -- "$RUNTIME"; RUNTIME=""; fi
   fi
 done
+for item in "${STAGES[@]}"; do
+  if ! awk -F '\t' -v stage="$item" '$1 == stage { found=1 } END { exit !found }' "$STATUS"; then
+    printf '%s\tNOT_EXECUTED\n' "$item" >> "$STATUS"
+  fi
+done
 printf 'historical_50_exact_replay\tNOT_EXECUTED\nenterprise_approval\tNOT_EXECUTED\n' >> "$STATUS"
 cat "$STATUS"
 exit "$result"
