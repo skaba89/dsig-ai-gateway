@@ -135,15 +135,22 @@ class OllamaClient:
                     data = json.loads(line)
                     if not isinstance(data, dict) or "error" in data:
                         raise ModelUnavailable("invalid_stream")
-                    text = data.get("message", {}).get("content", "")
+                    message = data.get("message", {})
+                    if not isinstance(message, dict) or type(data.get("done", False)) is not bool:
+                        raise ModelUnavailable("invalid_stream")
+                    text = message.get("content", "")
                     if not isinstance(text, str):
                         raise ModelUnavailable("invalid_stream")
-                    if text:
-                        yield StreamChunk(text=text)
+                    if data.get("done") is not True:
+                        if text:
+                            yield StreamChunk(text=text)
+                        continue
                     if data.get("done") is True:
                         prompt, tokens = data.get("prompt_eval_count"), data.get("eval_count")
                         if any(v is not None and (type(v) is not int or v < 0) for v in (prompt, tokens)):
                             raise ModelUnavailable("invalid_usage")
+                        if text:
+                            yield StreamChunk(text=text)
                         duration = data.get("eval_duration")
                         load = data.get("load_duration")
                         reason = data.get("done_reason")
