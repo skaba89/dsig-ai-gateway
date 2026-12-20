@@ -99,9 +99,16 @@ class OllamaClient:
             )
             res.raise_for_status()
             data = res.json()
+            if not isinstance(data, dict) or "error" in data or data.get("done", True) is not True:
+                raise ModelUnavailable("invalid_completion")
             text = data["message"]["content"]
+            if not isinstance(text, str):
+                raise ModelUnavailable("invalid_completion")
+            counts = (data.get("prompt_eval_count"), data.get("eval_count"))
+            if any(v is not None and (type(v) is not int or v < 0) for v in counts):
+                raise ModelUnavailable("invalid_usage")
         except (httpx.HTTPError, KeyError, ValueError, TypeError) as exc:
-            raise ModelUnavailable(str(exc)) from exc
+            raise ModelUnavailable("chat_unavailable") from exc
         return Completion(
             text=text,
             prompt_tokens=data.get("prompt_eval_count"),
