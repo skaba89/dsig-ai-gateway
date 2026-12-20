@@ -447,3 +447,10 @@ def test_docker_guard_rejects_unsafe_candidate(monkeypatch, kwargs, reason):
     docker_fixture(monkeypatch, args, **kwargs)
     with pytest.raises(gate.Refused, match=reason):
         gate.verify_isolation(args, FIXTURES)
+
+
+def test_docker_guard_rejects_multiple_isolation_violations(monkeypatch):
+    args = guard_args()
+    docker_fixture(monkeypatch, args, host_bind=True, public_port=True, foreign_peer=True)
+    with pytest.raises(gate.Refused):
+        gate.verify_isolation(args, FIXTURES)
