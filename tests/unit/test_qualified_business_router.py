@@ -460,5 +460,7 @@ def test_linux_resource_probe_rejects_unavailable_cpu_telemetry(tmp_path, monkey
     monkeypatch.setattr("gateway.router.qualified.host_headroom_mib", lambda: 10_000)
     monkeypatch.setattr("gateway.router.qualified.os.cpu_count", lambda: 8)
     probe = LinuxResourceProbe(EngineMemoryProbe(root, group.relative_to(root)), CONFIG)
+    # A true cgroup root may omit cpu.max; a nested root must expose it.
+    (root / "cgroup.type").write_text("domain")
     (root / "cpu.max").unlink()
     assert probe() is None
