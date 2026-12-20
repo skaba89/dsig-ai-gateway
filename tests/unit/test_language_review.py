@@ -44,3 +44,24 @@ def test_distinct_reviewer_ids_and_private_output():
     assert result["languages"]["fr"]["accepted"] == 1
     assert "reviewer-01" not in json.dumps(result)
     assert "rev_02.b" not in json.dumps(result)
+
+
+def test_candidate_requires_exact_regional_manifest():
+    candidate = "dsig-guinee:v0"
+    regional = {"soussou": ["a"], "malinké": ["a"], "pular": ["a"]}
+    votes = [dict(ROW, language="pular", reviewer=name) for name in ("alpha", "beta")]
+    result = evaluate(candidate, regional, votes)
+    assert result["model"] == candidate
+    assert set(result["languages"]) == set(regional)
+    assert result["languages"]["pular"]["accepted"] == 1
+    assert result["languages"]["soussou"]["acceptance_all_cases"] is None
+    for invalid in (CASES, dict(regional, fr=["a"]), {"pular": ["a"]},
+                    {"soussou": ["a"], "malinke": ["a"], "pular": ["a"]}):
+        with pytest.raises(ValueError):
+            evaluate(candidate, invalid, [])
+    with pytest.raises(ValueError):
+        evaluate(candidate, regional, [ROW])
+    for model in ("qwen3:0.6b", "qwen3:1.7b", "qwen3:4b", "qwen3:8b", "gsp-qwen3:1.7b"):
+        with pytest.raises(ValueError):
+            evaluate(model, regional, [])
+        assert set(evaluate(model, CASES, [])["languages"]) == set(CASES)
