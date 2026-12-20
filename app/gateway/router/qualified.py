@@ -155,6 +155,20 @@ class LinuxResourceProbe:
             if (memory is None or memory.limit_mib is None or memory.available_mib is None
                     or free is None or not host_cpus or not ceilings):
                 return None
+            cpuset = group / "cpuset.cpus.effective"
+            if cpuset.exists():
+                last = -1
+                count = 0
+                for item in cpuset.read_text(encoding="ascii").strip().split(","):
+                    if not re.fullmatch(r"[0-9]+(?:-[0-9]+)?", item):
+                        return None
+                    first, _, end = item.partition("-")
+                    low, high = int(first), int(end or first)
+                    if low <= last or high < low:
+                        return None
+                    count += high - low + 1
+                    last = high
+                ceilings.append(count * 1000)
             headroom = max(0, int((host_cpus - os.getloadavg()[0]) * 1000))
             return ResourceSnapshot(
                 self.configuration_sha256, free, headroom, min(ceilings),
