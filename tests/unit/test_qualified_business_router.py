@@ -447,3 +447,20 @@ async def test_cancelled_inference_does_not_reopen_unknown_server_work(harness):
     assert not limiter.busy
     assert (await run(router)).reason == "engine_reconciliation_required"
     assert backend.calls == [PRIMARY]
+
+
+def test_linux_resource_probe_rejects_unavailable_cpu_telemetry(tmp_path, monkeypatch):
+    root, group = tmp_path / "cgroups", tmp_path / "cgroups" / "ollama"
+    group.mkdir(parents=True)
+    (root / "cgroup.controllers").write_text("cpu memory")
+    for folder in (root, group):
+        (folder / "cpu.max").write_text("200000 100000")
+        (folder / "memory.max").write_text(str(4 * 1024**3))
+        (folder / "memory.current").write_text(str(512 * 1024**2))
+    monkeypatch.setattr("gateway.router.qualified.host_headroom_mib", lambda: 10_000)
+    monkeypatch.setattr("gateway.router.qualified.os.cpu_count", lambda: 8)
+    probe = LinuxResourceProbe(EngineMemoryProbe(root, group.relative_to(root)), CONFIG)
+    # A true cgroup root may omit cpu.max; a nested root must expose it.
+    (root / "cgroup.type").write_text("domain")
+    (root / "cpu.max").unlink()
+    assert probe() is None
