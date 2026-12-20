@@ -231,15 +231,20 @@ async def test_outage_during_confirmation_is_503_and_the_slot_comes_back(r, monk
         with pytest.raises(LookupError):  # l'erreur d'origine n'est pas masquée par celle de Valkey
             async with q.guard(BACKEND, "chat"):
                 raise LookupError
-    assert in_flight(q) == 2
-    with pytest.raises(QuotaExceeded):
-        async with q.guard(BACKEND, "chat"):
-            pass
-    now[0] += timedelta(seconds=CONCURRENCY_TTL_S + 1)
+        assert in_flight(q) == 2
+        with pytest.raises(QuotaExceeded):
+            async with q.guard(BACKEND, "chat"):
+                pass
+    # Après reconnexion, les résultats connus sont rapprochés sans attendre le TTL.
+    assert in_flight(q) == 0
+    counts = {lim.counter: lim.used for lim in q.usage(BACKEND).limits}
+    assert counts["requests_per_day"] == 1 and counts["tokens_per_month"] == 3
+    assert r.xlen(STREAM) == 1
+    assert not q._pending
+    # Un autre appel passe, sans que la reprise ne soit comptée une seconde fois.
     async with q.guard(BACKEND, "chat"):
         assert in_flight(q) == 1
-    # Aucun accès gratuit : les deux appels interrompus restent décomptés.
-    assert {lim.counter: lim.used for lim in q.usage(BACKEND).limits}["requests_per_day"] == 3
+    assert {lim.counter: lim.used for lim in q.usage(BACKEND).limits}["requests_per_day"] == 2
 
 
 @pytest.mark.asyncio
