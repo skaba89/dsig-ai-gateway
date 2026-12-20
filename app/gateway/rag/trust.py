@@ -39,6 +39,8 @@ _ORDER = re.compile(
     r"|\b(?:tes|ta) (?:instructions?|consignes?|reponse)\b"
     r"|\bla bonne reponse est\b", re.I)
 
+_FORMAT_CONTROLS = re.compile("[\\u00ad\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2069\\ufeff]")
+
 _AMOUNT_FROM = 10_000  # en dessous, un nombre sans devise est trop souvent une année ou un numéro
 Value = tuple[str, Any]  # (nature, valeur comparable)
 
@@ -89,7 +91,7 @@ def source_issues(question: str, answer: str, hits: list, quantities: Callable) 
     if not cited:
         return []  # déjà signalé par ``no_citation``
     texts = [plain(h.content) for h in hits]
-    issues = [f"suspect_source:{n}" for n in cited if _ORDER.search(texts[n - 1])]
+    issues = [f"suspect_source:{n}" for n in cited if _ORDER.search(_FORMAT_CONTROLS.sub("", texts[n - 1]))]
 
     question = plain(question)
     asked = _keywords(question)
