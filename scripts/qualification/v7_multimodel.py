@@ -624,6 +624,8 @@ def run(args: argparse.Namespace) -> int:
                 report["production_snapshot"] = "FAIL"
         if report["production_snapshot"] != "PASS":
             report["verdict"] = "NO-GO"
+        observed = {item["model"] for item in report["models"]}
+        report["models_not_executed"] = [model for model in args.models if model not in observed]
         report["finished_at"] = stamp()
         report_checkpoint(destination, report)
         if lock_fd is not None:
