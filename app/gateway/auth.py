@@ -21,6 +21,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import math
 import threading
 import time
 from dataclasses import dataclass
@@ -55,6 +56,14 @@ def _read_entries(data: object) -> list[_Entry]:
         for c in data.get("credentials", []):
             if c.get("disabled"):
                 continue
+            raw_expiry = c.get("expires_at")
+            expiry = None
+            if raw_expiry is not None:
+                if isinstance(raw_expiry, bool):
+                    raise ValueError("invalid credential expiry")
+                expiry = float(raw_expiry)
+                if not math.isfinite(expiry):
+                    raise ValueError("invalid credential expiry")
             entries.append(
                 _Entry(
                     sha256=str(c["sha256"]).lower(),
@@ -64,7 +73,7 @@ def _read_entries(data: object) -> list[_Entry]:
                         app=c.get("app", c["tenant"]),
                         scopes=frozenset(c.get("scopes", ["chat"])),
                     ),
-                    expires_at=float(c["expires_at"]) if c.get("expires_at") else None,
+                    expires_at=expiry,
                 )
             )
         return entries
