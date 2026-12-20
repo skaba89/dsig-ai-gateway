@@ -138,6 +138,12 @@ THROUGHPUT_PROMPT = (
 )
 
 EMBED_TRIPLETS = [
+    ("Les frais de scolarité restent impayés.", "La famille doit encore régler les droits scolaires.",
+     "Le camion transporte du minerai."),
+    ("Le stock de marchandises est épuisé.", "Il ne reste aucun article disponible en magasin.",
+     "Le patient attend son rendez-vous médical."),
+    ("Le dossier de candidature est incomplet.", "Des pièces justificatives manquent à la soumission.",
+     "La température du moteur est normale."),
     (
         "Le paiement de la facture est en retard.",
         "La facture n'a pas ete reglee a temps.",
