@@ -241,10 +241,24 @@ def summarize(details: list[dict[str, Any]], expected_count: int = SIZE) -> dict
 
 def _revision() -> str | None:
     try:
-        return subprocess.run(  # noqa: S603 - fixed read-only command
+        revision = subprocess.run(  # noqa: S603 - fixed read-only command
             ["git", "rev-parse", "HEAD"],  # noqa: S607
             cwd=ROOT, check=True, capture_output=True, text=True,
         ).stdout.strip()
+        status = subprocess.run(  # noqa: S603 - fixed read-only command
+            ["git", "status", "--porcelain", "--untracked-files=no"],  # noqa: S607
+            cwd=ROOT, check=True, capture_output=True, text=True,
+        )
+        if status.stdout:
+            return None
+        subprocess.run(  # noqa: S603 - fixed read-only command
+            ["git", "ls-files", "--error-unmatch", "--",  # noqa: S607
+             "app/gateway/quality/smart_extraction.py",
+             "scripts/qualification/gsp_v72_independent_eval.py",
+             "tests/qualification/gsp_cases/gsp_v72_independent_100.jsonl"],
+            cwd=ROOT, check=True, capture_output=True, text=True,
+        )
+        return revision or None
     except (OSError, subprocess.SubprocessError):
         return None
 
@@ -276,7 +290,7 @@ def main(argv: list[str] | None = None) -> int:
         if engine_path != expected_path.resolve():
             raise ValueError("engine was imported from a different checkout")
         if revision is None:
-            raise ValueError("candidate commit unavailable")
+            raise ValueError("candidate commit unavailable, dirty, or missing tracked engine/corpus/runner")
         engine_sha256 = hashlib.sha256(engine_path.read_bytes()).hexdigest()
         extractor = smart_extraction.extract_text
     except (ImportError, OSError, AttributeError, ValueError) as exc:

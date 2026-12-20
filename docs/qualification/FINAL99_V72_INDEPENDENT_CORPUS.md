@@ -57,8 +57,10 @@ PYTHONPATH=app python scripts/qualification/gsp_v72_independent_eval.py \
 - Un rapport JSON horodaté inédit contient le commit du checkout, l'empreinte du
   module évalué, l'empreinte et la référence du gel du corpus, les résultats et les
   preuves par scénario. Le fichier ne peut être écrasé par une autre exécution.
-- Si le moteur ou son commit est indisponible, les cas sont `not_executed` et le
-  verdict est `NO-GO`. Il faut d'abord consolider les branches extraction et corpus.
+- Si le moteur ou son commit est indisponible, si le checkout a des fichiers suivis
+  modifiés, ou si moteur, corpus et runner ne sont pas suivis, les cas sont
+  `not_executed` et le verdict est `NO-GO`. Il faut d'abord consolider les branches
+  extraction et corpus dans un candidat propre et commité.
 
 ## Critères et métriques
 
