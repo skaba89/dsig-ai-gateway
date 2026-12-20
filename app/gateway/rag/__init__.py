@@ -428,9 +428,10 @@ def grounding_issues(answer: str, hits: list[Hit]) -> list[str]:
         issues.append("invalid_citation")
     if not valid:
         return issues  # rien n'est sourcé : inutile de vérifier les nombres un par un
-    sources = "\n".join(plain(hits[r - 1].content) for r in sorted(set(valid)))
-    known = _quantities(sources)
-    known_dates = [value for _, _, value in dates(sources)]
+    # Never assemble a date or monetary amount across two independent citations.
+    sources = [plain(hits[r - 1].content) for r in sorted(set(valid))]
+    known = [quantity for source in sources for quantity in _quantities(source)]
+    known_dates = [value for source in sources for _, _, value in dates(source)]
     body = re.sub(r"\[\d{1,2}\]", " ", plain(answer))
     for start, end, value in dates(body):
         if not _date_supported(value, known_dates):
