@@ -170,6 +170,20 @@ def sample(api: Api, model: str, row: dict[str, Any]) -> dict[str, Any]:
         return {"id": row["id"], "category": row["category"], "status": "ERROR", "error": type(exc).__name__}
 
 
+def throughput(rows: list[dict[str, Any]], elapsed: float) -> dict[str, Any]:
+    """Group wall clock includes failures and waiting. Count only successful outputs."""
+    if not math.isfinite(elapsed) or elapsed <= 0:
+        raise ValueError("invalid_elapsed_time")
+    completed = [r for r in rows if r["status"] == "OK"]
+    tokens = sum(r["completion_tokens"] for r in completed)
+    return {
+        "elapsed_s": elapsed,
+        "successful_requests_per_s": len(completed) / elapsed if rows else None,
+        "aggregate_completion_tokens_per_s": tokens / elapsed if rows else None,
+        "successful_completion_tokens": tokens,
+    }
+
+
 def summarize_group(
     phase: str, concurrency: int, expected: int, rows: list[dict[str, Any]]
 ) -> dict[str, Any]:
@@ -251,8 +265,11 @@ def worker(model: str, digest: str, repeat: int, expected_namespace: int) -> int
     rows = load_dataset()
     # Cold request and warm fixed-prompt load measure transport/inference, not business coverage.
     performance = []
+    started = time.monotonic()
     cold = sample(api, model, rows[0])
+    elapsed = time.monotonic() - started
     performance.append(summarize_group("cold", 1, 1, [cold]))
+    performance[-1].update(throughput([cold], elapsed))
     if cold["status"] != "OK":
         print(
             json.dumps(
@@ -268,10 +285,14 @@ def worker(model: str, digest: str, repeat: int, expected_namespace: int) -> int
         return 1
     for concurrency in (1, 2):
         group_rows = []
+        started = time.monotonic()
         with concurrent.futures.ThreadPoolExecutor(max_workers=concurrency) as pool:
             for _ in range(repeat):
                 group_rows.extend(pool.map(lambda row: sample(Api(), model, row), [rows[0]] * concurrency))
-        performance.append(summarize_group("warm", concurrency, repeat * concurrency, group_rows))
+        elapsed = time.monotonic() - started
+        group = summarize_group("warm", concurrency, repeat * concurrency, group_rows)
+        group.update(throughput(group_rows, elapsed))
+        performance.append(group)
     evaluated = []
     consecutive_errors = 0
     for row in rows:
