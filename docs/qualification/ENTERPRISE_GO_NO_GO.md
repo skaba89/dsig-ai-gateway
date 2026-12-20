@@ -13,6 +13,8 @@ aucun déploiement.
 | Nouveau corpus | 100/100 cible, 0 erreur financière critique, 0 fuite |
 | IA brute | Baseline distincte, aucun usage sans validation |
 | Performance HTTP, multi-modèles | Mesures isolées, aucun OOM, réserve suffisante |
+| BGE-M3 / RAG | Empreinte du modèle, embeddings réels, recherche française, provenance, isolation tenant et refus des injections ; aucune promotion sans preuves |
+| Routage qualifié | Approbation liée au digest, quotas et ressources, refus si preuve absente ou expirée |
 | Auth / intégration SaaS GSP | Recette autorisée et preuves réelles, aucune écriture IA |
 | Production | Même SHA, IDs, StartedAt, RestartCount, Running/Healthy avant/après |
 
