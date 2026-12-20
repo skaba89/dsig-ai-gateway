@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# FINAL99 V7.2: disposable qualification only. No deployment.
+# FINAL99 V7.3: disposable qualification only. No deployment.
 set -Eeuo pipefail
 umask 077
 export LC_ALL=C NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
 unset DATABASE_URL DATABASE_URL_FILE REDIS_URL TEST_OWNER_DATABASE_URL TEST_REDIS_URL \
   DSIG_KEYS_FILE OLLAMA_URL AI_MODEL AI_ALLOWED_MODELS MODELS_FILE DSIG_BENCHMARK_KEYS \
-  MIGRATION_DATABASE_URL MIGRATION_DATABASE_URL_FILE GITHUB_ACTIONS DOCKER_HOST DOCKER_CONTEXT \
+  MIGRATION_DATABASE_URL MIGRATION_DATABASE_URL_FILE GITHUB_ACTIONS DOCKER_HOST DOCKER_CONTEXT DOCKER_API_VERSION \
   COMPOSE_PROJECT_NAME PGHOST PGHOSTADDR PGPORT PGDATABASE PGUSER PGPASSWORD PGSERVICE PGSERVICEFILE PGOPTIONS
 PROD=/opt/dsig-ai-gateway/source
 PROD_SHA=79c05ff63a5992e4af270dcae8190fe3f0d5e497
@@ -48,10 +48,10 @@ done
 for x in git docker python3.12 curl flock sha256sum df awk realpath setsid timeout tesseract; do
   command -v "$x" >/dev/null || { echo "Missing command: $x"; exit 2; }
 done
-docker() { /usr/bin/docker --host unix:///var/run/docker.sock "$@"; }
+docker() { env -u ALL_PROXY -u all_proxy -u HTTP_PROXY -u http_proxy -u HTTPS_PROXY -u https_proxy /usr/bin/docker --host unix:///var/run/docker.sock "$@"; }
 snapshot() {
   local data
-  data=$(timeout 15 /usr/bin/docker --host unix:///var/run/docker.sock inspect --format '{{.Name}} {{.Id}} {{.State.StartedAt}} {{.RestartCount}} {{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}} {{.Image}}' "$PROD_OLLAMA" "$PROD_GATEWAY") || return 1
+  data=$(timeout 15 env -u ALL_PROXY -u all_proxy -u HTTP_PROXY -u http_proxy -u HTTPS_PROXY -u https_proxy /usr/bin/docker --host unix:///var/run/docker.sock inspect --format '{{.Name}} {{.Id}} {{.State.StartedAt}} {{.RestartCount}} {{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}} {{.Image}}' "$PROD_OLLAMA" "$PROD_GATEWAY") || return 1
   grep -q "^/$PROD_OLLAMA .* running healthy " <<<"$data" || return 1
   grep -q "^/$PROD_GATEWAY .* running healthy " <<<"$data" || return 1
   [[ "$(GIT_OPTIONAL_LOCKS=0 git -C "$PROD" rev-parse HEAD)" == "$PROD_SHA" ]] || return 1
@@ -86,7 +86,9 @@ PY="$WORK/venv/bin/python"
 mkdir -p "$WORK"
 LIVE="$REPORT/current"
 mkdir -p "$LIVE"
-snapshot > "$LIVE/production-before.txt"
+snapshot > "$LIVE/production-before.txt" 2> "$LIVE/production-before.stderr" || {
+  echo "STOP: initial production snapshot failed; see $LIVE/production-before.stderr"; exit 1;
+}
 early_finish() {
   local rc=$?
   trap - EXIT
@@ -187,8 +189,12 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 guard() {
   local current ram
-  current=$(snapshot) || return 1
-  [[ "$current" == "$(cat "$LIVE/production-before.txt")" ]] || return 1
+  current=$(snapshot 2>> "$LIVE/guard.stderr") || {
+    printf '%s snapshot unavailable\n' "$(date -u +%FT%TZ)" >> "$LIVE/guard.stderr"; return 1;
+  }
+  [[ "$current" == "$(cat "$LIVE/production-before.txt")" ]] || {
+    printf '%s production snapshot mismatch\n' "$(date -u +%FT%TZ)" >> "$LIVE/guard.stderr"; return 1;
+  }
   ram=$(awk '/^MemAvailable:/{print int($2/1024)}' /proc/meminfo)
   (( ram >= 3072 ))
 }
