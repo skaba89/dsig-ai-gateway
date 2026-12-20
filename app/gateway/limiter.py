@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections import OrderedDict
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 
@@ -29,7 +30,7 @@ class InferenceLimiter:
         self._busy = False
         self._waiting: dict[asyncio.Future[None], int] = {}
         self._priorities = dict(priorities or {})
-        self._last: dict[str, float] = {}
+        self._last: OrderedDict[str, float] = OrderedDict()
         self.min_interval_s = min_interval_s
         self.max_waiters = max_waiters
         self.max_wait_s = max_wait_s
@@ -56,7 +57,14 @@ class InferenceLimiter:
         retry_after = max(1, int(self.max_wait_s))
         if self._busy and len(self._waiting) >= self.max_waiters:
             raise Rejected("busy", retry_after)
-        self._last[credential_id] = now
+        # Monotonic insertion order allows amortized expiry without a timer.
+        if self.min_interval_s > 0:
+            while self._last:
+                oldest = next(iter(self._last))
+                if now - self._last[oldest] < self.min_interval_s:
+                    break
+                del self._last[oldest]
+            self._last[credential_id] = now
         if self._busy:
             ticket = asyncio.get_running_loop().create_future()
             self._waiting[ticket] = self._priorities.get(application, 0)
