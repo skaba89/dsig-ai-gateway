@@ -179,6 +179,9 @@ def summarize_group(
         "concurrency": concurrency,
         "expected": expected,
         "completed": len(completed),
+        "errors": len(rows) - len(completed),
+        "not_executed": max(0, expected - len(rows)),
+        "error_rate_attempted": (len(rows) - len(completed)) / len(rows) if rows else None,
         **{
             metric: quantiles([row[metric] for row in completed])
             for metric in ("latency_s", "ttft_s", "tokens_per_s", "load_s")
