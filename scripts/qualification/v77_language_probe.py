@@ -55,6 +55,27 @@ def synthetic_cases(rows):
     return tuple(cases)
 
 
+def translation_cases(rows):
+    """Build a separate fr-to-local translation manifest without elicited references."""
+    cases = []
+    seen = set()
+    for row in rows:
+        if row["split"] == "calibration" or row["language"] in {"en", "fr"}:
+            continue
+        if (row["split"] != "heldout" or row["case_id"] in seen or row["language"] not in LOCAL
+                or not _valid_text(row["scenario_fr"])):
+            raise ValueError("invalid_translation_manifest")
+        pair = {"source": "fr", "cible": row["language"], "texte": row["scenario_fr"]}
+        case = {"id": row["case_id"], "language": row["language"],
+                "prompt": json.dumps(pair, ensure_ascii=False, separators=(",", ":"))}
+        _validate(case)
+        seen.add(case["id"])
+        cases.append(case)
+    if not cases:
+        raise ValueError("empty_translation_manifest")
+    return tuple(cases)
+
+
 def _unique(pairs):
     data = dict(pairs)
     if len(data) != len(pairs):
