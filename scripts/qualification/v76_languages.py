@@ -2,6 +2,7 @@
 
 Run python scripts/qualification/v76_languages.py < reviews.json
 Input contains model, cases (language -> list of expected ids) and reviews.
+Only dsig-guinee:v0 uses the restricted three-language manifest.
 Each review contains language, id, reviewer and passed (boolean).
 Use stable pseudonymous reviewer IDs (ASCII letters, digits, dot, underscore,
 hyphen, 1-64 characters, first character alphanumeric, case-insensitive).
@@ -13,6 +14,8 @@ import re
 import sys
 
 LANGUAGES = ("fr", "en", "soussou", "malinké", "pular")
+CANDIDATE = "dsig-guinee:v0"
+CANDIDATE_LANGUAGES = ("soussou", "malinké", "pular")
 MODELS = ("qwen3:0.6b", "qwen3:1.7b", "qwen3:4b", "qwen3:8b", "gsp-qwen3:1.7b")
 
 
@@ -26,7 +29,13 @@ def _unique_object(pairs):
 
 
 def evaluate(model, cases, reviews):
-    if model not in MODELS or not isinstance(cases, dict) or set(cases) != set(LANGUAGES):
+    if model == CANDIDATE:
+        required = CANDIDATE_LANGUAGES
+    elif model in MODELS:
+        required = LANGUAGES
+    else:
+        raise ValueError("invalid model")
+    if not isinstance(cases, dict) or set(cases) != set(required):
         raise ValueError("invalid scope")
     if not isinstance(reviews, list):
         raise ValueError("invalid review list")
