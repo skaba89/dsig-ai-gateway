@@ -27,3 +27,11 @@ Vérifier son empreinte avec `sha256sum gates.tsv` dans le répertoire run-XXXXX
 Les entrées absentes ou ambiguës restent bloquées. Une reprise ne modifie pas ces fichiers.
 En cas de SIGINT ou SIGTERM pendant l'attente, le superviseur attend l'arrêt du lanceur puis
 écrit un bilan interrompu avec code 130 ou 143. Une coupure brutale peut empêcher cette écriture.
+
+## Décision de la campagne complète
+
+Le niveau de charge par défaut reste 2. Sur un nouveau répertoire de qualification et après vérification de la capacité, définir V77_MAX_CONCURRENCY à 4 ou 8 uniquement pour le profil approuvé. Le lanceur strict transmet cette limite au benchmark multimodèle. Les paliers sont cumulatifs. Le validateur compare le plan demandé et les groupes observés. Le délai de surveillance de deux heures par étape reste applicable. Un arrêt sous pression impose une investigation avant nouvel essai.
+
+Le code de sortie décrit les contrôles demandés. Lire aussi technical et technical_blockers dans report.json. Un GO technique couvre exclusivement le profil mesuré et nécessite une exécution all fraîche des sept étapes, les six modèles, les instantanés concordants, les fichiers et leurs empreintes vérifiés et un classement synthétique BGE sans ambiguïté. Une reprise partielle ne peut pas produire ce GO. Une empreinte détecte une modification accidentelle et ne remplace pas une signature indépendante.
+
+CAP 85 reste NO-GO en attente des preuves externes listées sous cap85_pending. Aucune valeur du rapport ne déclenche de déploiement. Les validations de performance, de sécurité, de continuité et de recette métier restent indépendantes de la réussite technique.

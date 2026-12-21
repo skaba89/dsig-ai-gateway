@@ -339,7 +339,12 @@ independent_stage() {
 }
 multimodel_stage() {
   preflight || return 1
-  gate multimodel "$PY" scripts/qualification/v7_multimodel.py --source "$PROD_OLLAMA" --output "$OUT/MULTIMODEL_BENCHMARK.json"
+  local -a load_args=()
+  if [[ ${V77_STRICT:-0} == 1 && ${V77_MAX_CONCURRENCY:-2} != 2 ]]; then
+    [[ ${V77_MAX_CONCURRENCY} =~ ^[48]$ ]] || return 1
+    load_args=(--max-concurrency "$V77_MAX_CONCURRENCY")
+  fi
+  gate multimodel "$PY" scripts/qualification/v7_multimodel.py --source "$PROD_OLLAMA" --output "$OUT/MULTIMODEL_BENCHMARK.json" "${load_args[@]}"
 }
 gsp_stage() {
   # No external production credentials or URLs; require explicit dedicated test setup.

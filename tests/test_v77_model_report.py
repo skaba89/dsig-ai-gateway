@@ -146,3 +146,77 @@ def test_real_report_entrypoint(benchmark, tmp_path):
             (tmp_path / "multimodel" / "MULTIMODEL_BENCHMARK.json").write_text("{}")
         else:
             assert data["requested_checks"] == "BLOCKED"
+
+
+@pytest.mark.parametrize("limit", [4, 8])
+def test_capacity_plan(benchmark, tmp_path, limit):
+    payload, check = benchmark
+    payload["max_concurrency"] = limit
+    for model in payload["models"][:-1]:
+        groups = model["performance"]["groups"]
+        for level in (4, 8):
+            if level <= limit:
+                groups.append(dict(groups[-1], concurrency=level, expected=level * 3, completed=level * 3))
+    assert check()["requested_checks"] == "BLOCKED"
+    report = dict(
+        gates={"multimodel": "PASS"},
+        requested_checks="PASS",
+        started_ns=0,
+        sha="c" * 40,
+        max_concurrency=limit,
+    )
+    attach_models(report, tmp_path / "attempt")
+    assert report["requested_checks"] == "PASS"
+    assert report["models"][MODELS[0]]["groups"][-1]["concurrency"] == limit
+    payload["models"][0]["performance"]["groups"].pop()
+    check()
+    attach_models(report, tmp_path / "attempt")
+    assert report["requested_checks"] == "BLOCKED"
+
+
+def test_candidate_decision(tmp_path):
+    import hashlib
+
+    from scripts.v77_report import STAGES, decide
+
+    models = {name: dict(errors=0, oom=0) for name in MODELS}
+    models[MODELS[-1]].update(semantic_gate="PASS", recall_at_1=1, tied_queries=0)
+    report = dict(
+        gates=dict.fromkeys(STAGES, "PASS"),
+        stage="all",
+        started_ns=0,
+        exit_code=0,
+        requested_checks="PASS",
+        models=models,
+        benchmark_sha256=hashlib.sha256(b"test").hexdigest(),
+        production_identity="PASS",
+        deployment=False,
+        cap85="NO-GO",
+    )
+    for stage in STAGES:
+        folder = tmp_path / stage
+        folder.mkdir()
+        data = b""
+        for filename, content in [("dependency-key.txt", b"a" * 64), ("MULTIMODEL_BENCHMARK.json", b"test")]:
+            (folder / filename).write_bytes(content)
+            data += f"{hashlib.sha256(content).hexdigest()}  ./{filename}\n".encode()
+        (folder / "evidence.sha256").write_bytes(data)
+        (folder / "pass.sha").write_text("a" * 64 + "\n" + hashlib.sha256(data).hexdigest() + "\n")
+
+    def evaluate():
+        decide(report, tmp_path / "run")
+        assert not report["deployment"] and report["cap85"] == "NO-GO"
+        return report["technical"]
+
+    assert evaluate() == "GO"
+    report["stage"] = "static"
+    assert evaluate() == "NO-GO"
+    report["stage"] = "all"
+    models[MODELS[-1]]["tied_queries"] = 1
+    assert evaluate() == "NO-GO"
+    models[MODELS[-1]]["tied_queries"] = 0
+    (tmp_path / "multimodel" / "MULTIMODEL_BENCHMARK.json").write_text("altered")
+    assert evaluate() == "NO-GO"
+    (tmp_path / "multimodel" / "MULTIMODEL_BENCHMARK.json").write_bytes(b"test")
+    (tmp_path / "integration" / "evidence.sha256").write_text("changed")
+    assert evaluate() == "NO-GO"
