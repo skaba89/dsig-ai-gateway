@@ -136,6 +136,18 @@ jobs:
           P="docker run --rm -v $PWD/deploy/observability:/w -w /w --entrypoint promtool prom/prometheus:v3.16.0"
           $P check rules alerts.yml
           $P test rules alerts.test.yml
+          python3 - <<'PY' > deploy/observability/v77-check.yml
+          import json
+          from pathlib import Path
+
+          dashboard = json.loads(Path("docs/qualification/v77-grafana.json").read_text())
+          rules = [
+              {"record": f"v77_panel_{p['id']}_{t['refId']}", "expr": t["expr"]}
+              for p in dashboard["panels"] for t in p["targets"]
+          ]
+          print(json.dumps({"groups": [{"name": "candidate", "rules": rules}]}))
+          PY
+          $P check rules v77-check.yml
           docker run --rm -v "$PWD/deploy/observability:/etc/prometheus" -v "$PWD/secrets/prometheus_token:/run/dsig/prometheus_token:ro" \
             --entrypoint promtool prom/prometheus:v3.16.0 check config /etc/prometheus/prometheus.yml
           docker run --rm -v "$PWD/state/alertmanager.yml:/a.yml:ro" -v "$PWD/secrets/telegram_bot_token:/run/dsig/telegram_bot_token:ro" \
