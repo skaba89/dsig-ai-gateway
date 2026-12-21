@@ -30,6 +30,7 @@ Source de vérité : `app/gateway/contracts/` (Pydantic) et `docs/openapi.json`
 | GET | `/healthz` | public | fondation | livré |
 | GET | `/readyz` | public | fondation | livré (Ollama + modèle + clés) |
 | POST | `/v1/chat` | `chat` | fondation | livré |
+| POST | `/v1/structured` | `structured` | A01 (FINAL99 Kora) | proposé : fermé par défaut (registre opérateur vide, tâche `structured` absente du registre des modèles) ; voir `docs/STRUCTURED-V1.md` |
 | POST | `/v1/jobs` | `jobs:write` | V04 | livré |
 | GET | `/v1/jobs/{id}` | `jobs:read` | V04 | livré |
 | DELETE | `/v1/jobs/{id}` | `jobs:write` | V04 | livré (annulation) |

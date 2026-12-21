@@ -234,7 +234,8 @@ class ModelRouter:
             raise
 
     async def complete(self, task: str, messages: list[dict[str, str]], max_tokens: int,
-                       requested: str | None = None) -> tuple[str, Completion]:
+                       requested: str | None = None,
+                       json_schema: dict | None = None) -> tuple[str, Completion]:
         usable = await self._eligible(task, requested)
         last: Exception | None = None
         for i, model in enumerate(usable):
@@ -246,7 +247,9 @@ class ModelRouter:
                     continue
             breaker = self.breakers[model]
             try:
-                out = await self.ollama.chat(model, messages, max_tokens)
+                out = (await self.ollama.chat(model, messages, max_tokens, json_schema)
+                       if json_schema is not None
+                       else await self.ollama.chat(model, messages, max_tokens))
             except ModelUnavailable as exc:
                 breaker.failure()
                 self._gauge(model)

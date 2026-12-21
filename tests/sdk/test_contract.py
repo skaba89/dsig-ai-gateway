@@ -35,7 +35,7 @@ VIEWER = "view-" + "v" * 44
 SCHOOL = "school-" + "s" * 44
 # Chaque opération /v1 de l'OpenAPI doit être couverte par une méthode du SDK.
 COVERAGE = {
-    ("POST", "/v1/chat/stream"): "chat_stream",
+    ("POST", "/v1/chat/stream"): "chat_stream", ("POST", "/v1/structured"): "structured",
     ("POST", "/v1/chat"): "chat", ("GET", "/v1/models"): "models", ("GET", "/v1/usage"): "usage",
     ("POST", "/v1/jobs"): "submit_job", ("GET", "/v1/jobs/{job_id}"): "job",
     ("DELETE", "/v1/jobs/{job_id}"): "cancel_job", ("POST", "/v1/documents/extract"): "extract",

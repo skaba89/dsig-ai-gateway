@@ -20,6 +20,8 @@ class Completion:
     prompt_tokens: int | None
     completion_tokens: int | None
     duration_ms: int
+    # "stop" ou "length" quand Ollama le précise ; None sinon.
+    finish_reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -81,22 +83,26 @@ class OllamaClient:
         res.raise_for_status()
         return {model["name"] for model in res.json()["models"] if isinstance(model["name"], str)}
 
-    async def chat(self, model: str, messages: list[dict[str, str]], max_tokens: int) -> Completion:
-        options = {"num_ctx": self._num_ctx, "num_predict": max_tokens}
+    async def chat(self, model: str, messages: list[dict[str, str]], max_tokens: int,
+                   json_schema: dict | None = None) -> Completion:
+        options: dict = {"num_ctx": self._num_ctx, "num_predict": max_tokens}
         if self._num_thread:
             options["num_thread"] = self._num_thread
+        payload: dict = {
+            "model": model,
+            "messages": messages,
+            "stream": False,
+            "think": False,
+            "options": options,
+        }
+        if json_schema is not None:
+            # Génération contrainte par le schéma (Ollama « format ») et déterministe ;
+            # la sortie reste revalidée par la passerelle.
+            payload["format"] = json_schema
+            options["temperature"] = 0
         started = time.monotonic()
         try:
-            res = await self._client.post(
-                "/api/chat",
-                json={
-                    "model": model,
-                    "messages": messages,
-                    "stream": False,
-                    "think": False,
-                    "options": options,
-                },
-            )
+            res = await self._client.post("/api/chat", json=payload)
             res.raise_for_status()
             data = res.json()
             if not isinstance(data, dict) or "error" in data or data.get("done", True) is not True:
@@ -109,11 +115,13 @@ class OllamaClient:
                 raise ModelUnavailable("invalid_usage")
         except (httpx.HTTPError, KeyError, ValueError, TypeError) as exc:
             raise ModelUnavailable("chat_unavailable") from exc
+        reason = data.get("done_reason")
         return Completion(
             text=text,
             prompt_tokens=data.get("prompt_eval_count"),
             completion_tokens=data.get("eval_count"),
             duration_ms=int((time.monotonic() - started) * 1000),
+            finish_reason=reason if reason in ("stop", "length") else None,
         )
 
     async def stream_chat(self, model: str, messages: list[dict[str, str]],

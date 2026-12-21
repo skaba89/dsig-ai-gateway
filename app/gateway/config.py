@@ -104,6 +104,10 @@ class Settings:
     engine_memory_probe: EngineMemoryProbe | None = None
     quality_api_enabled: bool = False
     quality_access_file: Path | None = None
+    # A01 : sorties structurées. Sans registre opérateur, aucun schéma n'est admis
+    # (la route répond schema_not_allowed) : fermeture par défaut.
+    structured_registry_file: Path | None = None
+    structured_max_tokens_cap: int = 1024
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -147,4 +151,8 @@ class Settings:
             engine_memory_probe=_engine_memory_probe(),
             quality_api_enabled=_bool("QUALITY_API_ENABLED", cls.quality_api_enabled),
             quality_access_file=Path(quality_access) if quality_access else None,
+            structured_registry_file=(Path(os.environ["AI_STRUCTURED_REGISTRY"])
+                                      if os.getenv("AI_STRUCTURED_REGISTRY") else None),
+            structured_max_tokens_cap=_int("AI_STRUCTURED_MAX_TOKENS_CAP",
+                                           cls.structured_max_tokens_cap),
         )
