@@ -38,24 +38,40 @@ def normalized_vectors(body: dict[str, Any], count: int) -> list[list[float]]:
     return result
 
 
-def rank(vectors: list[list[float]]) -> list[int]:
+def rankings(vectors: list[list[float]]) -> list[tuple[int, int, bool]]:
+    """Historical winner and conservative one-based rank of each gold document."""
     documents, queries = vectors[:len(DOCUMENTS)], vectors[len(DOCUMENTS):]
     require(len(documents) == len(DOCUMENTS) and len(queries) == len(QUESTIONS), "invalid_retrieval_corpus")
-    return [
-        max(range(len(documents)), key=lambda i: sum(a * b for a, b in zip(q, documents[i], strict=True)))
-        for q in queries
-    ]
+    result = []
+    for expected, query in enumerate(queries):
+        scores = [sum(a*b for a,b in zip(query, doc, strict=True)) for doc in documents]
+        gold = scores[expected]
+        winner = max(range(len(scores)), key=scores.__getitem__)
+        result.append((winner, sum(score >= gold for score in scores), scores.count(gold) > 1))
+    return result
+
+
+def rank(vectors: list[list[float]]) -> list[int]:
+    return [winner for winner, _, _ in rankings(vectors)]
 
 
 def evaluate(api: Any, repeat: int) -> dict[str, Any]:
     cases = []
+    ranks: list[int] = []
+    tied_queries = 0
+    warm_seconds = 0.0
     times = []
     for iteration in range(repeat + 1):
         start = time.monotonic()
         body = api.embedding(MODEL, list(DOCUMENTS + QUESTIONS))
         vectors = normalized_vectors(body, len(DOCUMENTS) + len(QUESTIONS))
-        times.append(round(time.monotonic() - start, 6))
-        for expected, retrieved in enumerate(rank(vectors)):
+        elapsed = time.monotonic() - start
+        times.append(round(elapsed, 6))
+        if iteration:
+            warm_seconds += elapsed
+        for expected, (retrieved, position, tied) in enumerate(rankings(vectors)):
+            ranks.append(position)
+            tied_queries += int(tied)
             cases.append({"iteration": iteration, "query": expected, "retrieved": retrieved,
                           "correct": expected == retrieved})
     passed = sum(case["correct"] for case in cases)
@@ -65,6 +81,12 @@ def evaluate(api: Any, repeat: int) -> dict[str, Any]:
         "dimensions": DIMENSIONS,
         "cold_batch_s": times[0],
         "warm_batches_s": times[1:],
+        "mrr": math.fsum(1 / position for position in ranks) / len(ranks),
+        "tied_queries": tied_queries,
+        "warm_embeddings_per_s": (
+            repeat * (len(DOCUMENTS) + len(QUESTIONS)) / warm_seconds if warm_seconds > 0 else None
+        ),
+        **{f"recall_at_{k}": sum(position <= k for position in ranks) / len(ranks) for k in (1, 3, 5)},
         "accuracy": {"expected": len(cases), "executed": len(cases), "passed": passed,
                      "errors": 0, "incorrect": len(cases) - passed, "not_executed": 0,
                      "accuracy_all_cases": passed / len(cases)},
