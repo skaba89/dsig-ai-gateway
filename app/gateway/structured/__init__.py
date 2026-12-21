@@ -48,6 +48,23 @@ def fingerprint_schema(schema: dict[str, Any]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+# Phrase fixe qui précède le schéma dans le message système : la contrainte de
+# grammaire d'Ollama (`format`) impose la forme du JSON mais ne montre au modèle
+# ni le rôle des champs ni leurs descriptions. Mesure du 21-12 (qwen3:8b, une
+# facture fictive) : sans le schéma, montants à null, type de pièce faux, date
+# au mauvais format ; avec le schéma, tout est juste.
+SCHEMA_PREAMBLE = (
+    "Réponds par un seul objet JSON conforme à ce schéma JSON ; "
+    "la description de chaque champ indique ce qu'il doit contenir :"
+)
+
+
+def system_prompt(instructions: str, schema: dict[str, Any]) -> str:
+    """Consigne enregistrée, puis le schéma canonique admis (mêmes octets que l'empreinte)."""
+    canonical = json.dumps(schema, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return f"{instructions}\n\n{SCHEMA_PREAMBLE}\n{canonical}"
+
+
 def fingerprint_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 

@@ -15,7 +15,7 @@ from ..contracts.structured import StructuredRequest, StructuredResponse
 from ..deps import require_scope
 from ..limiter import Rejected
 from ..llm import ModelUnavailable
-from ..structured import StructuredRefused, parse_output
+from ..structured import StructuredRefused, parse_output, system_prompt
 
 router = APIRouter(prefix="/v1", tags=["structured"])
 
@@ -38,7 +38,7 @@ async def structured(
     except StructuredRefused as exc:
         raise HTTPException(400, exc.code) from None
     max_tokens = min(body.max_tokens, entry.max_tokens, settings.structured_max_tokens_cap)
-    messages = [{"role": "system", "content": body.instructions}]
+    messages = [{"role": "system", "content": system_prompt(body.instructions, body.json_schema)}]
     messages += [{"role": m.role, "content": m.content} for m in body.messages]
     chars = sum(len(m["content"]) for m in messages)
     m = state.metrics

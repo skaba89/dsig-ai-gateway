@@ -80,3 +80,16 @@ But : permettre aux applications DSIG (Kora Finance en premier) d'obtenir du mod
 - La limite globale de corps de requête (`BODY_LIMIT_BYTES`, 32 Kio par défaut) s'applique.
 - Le comportement réel d'un modèle (exactitude, latence, mémoire) n'est **pas** prouvé par les
   tests de ce dépôt, qui simulent Ollama : c'est l'objet de la qualification A11.
+
+## Message système transmis au modèle
+
+La passerelle compose le message système à partir de la consigne admise, suivie d'une
+phrase fixe (`SCHEMA_PREAMBLE`) puis du schéma canonique (clés triées, sans espace :
+les octets dont l'empreinte est enregistrée). La contrainte de grammaire d'Ollama
+(`format`) impose la forme du JSON mais ne montre au modèle ni le rôle des champs ni
+leurs descriptions.
+
+Mesure du 21-12 sur Contabo (`qwen3:8b`, facture fictive de 991 200 GNF TTC, même
+consigne) : sans le schéma dans le message, les trois montants sont rendus à `null`, le
+type de pièce est faux et la date n'est pas au format demandé ; avec le schéma, tous les
+champs sont justes. La latence (plusieurs minutes sur CPU) reste à qualifier à part.

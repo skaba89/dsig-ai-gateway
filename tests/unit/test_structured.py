@@ -16,6 +16,7 @@ from gateway.auth import digest
 from gateway.config import Settings
 from gateway.main import create_app
 from gateway.structured import (
+    SCHEMA_PREAMBLE,
     StructuredRefused,
     check_schema,
     fingerprint_schema,
@@ -144,7 +145,14 @@ def test_sortie_conforme_renvoyee_et_generation_contrainte(tmp_path, engine):
     assert call["options"]["temperature"] == 0
     # Plafond de l'entrée du registre (512) appliqué à la demande (900).
     assert call["options"]["num_predict"] == 512
-    assert call["messages"][0] == {"role": "system", "content": INSTRUCTIONS}
+    # Le modèle reçoit la consigne admise puis le schéma canonique : la grammaire
+    # d'Ollama impose la forme, pas le sens des champs (mesure Contabo du 21-12).
+    system = call["messages"][0]
+    assert system["role"] == "system"
+    assert system["content"].startswith(INSTRUCTIONS + "\n\n" + SCHEMA_PREAMBLE + "\n")
+    shown = json.loads(system["content"].rsplit("\n", 1)[1])
+    assert shown == SCHEMA
+    assert fingerprint_schema(shown) == fingerprint_schema(SCHEMA)
     assert call["messages"][1]["role"] == "user"
 
 
