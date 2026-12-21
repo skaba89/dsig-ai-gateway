@@ -233,7 +233,30 @@ def summarize_accuracy(rows: list[dict[str, Any]], expected: int) -> dict[str, A
     }
 
 
-def worker(model: str, digest: str, repeat: int, expected_namespace: int) -> int:
+def levels(maximum: int) -> tuple[int, ...]:
+    require(maximum in (2, 4, 8), "invalid_load_level")
+    require(maximum == 2 or os.getenv("V77_STRICT") == "1", "strict_supervisor_required")
+    return tuple(n for n in (1, 2, 4, 8) if n <= maximum)
+
+
+def load_guard(group: Path, limit: int, swap: int) -> None:
+    data = resource_data(group)
+    if (
+        data["oom"] or data["oom_kill"]
+        or data["peak_memory_bytes"] * 10 >= limit * 9
+        or mem_available() < 12 * GIB
+        or os.getloadavg()[0] >= 7
+        or counters(Path("/proc/vmstat"))["pswpout"] > swap
+        or shutil.disk_usage(ROOT).free < 20 * GIB
+    ):
+        raise SafetyStop("extended_load_pressure")
+
+
+def worker(model: str, digest: str, repeat: int, expected_namespace: int,
+           maximum: int = 2, pid: int = 0) -> int:
+    plan = levels(maximum)
+    candidate = cgroup(pid) if maximum > 2 else None
+    swap = counters(Path("/proc/vmstat"))["pswpout"] if candidate else 0
     require(
         model in ALL_MODEL_LIMITS_GIB and DIGEST.fullmatch(digest) is not None and 3 <= repeat <= 10,
         "invalid_worker_parameters",
@@ -283,16 +306,24 @@ def worker(model: str, digest: str, repeat: int, expected_namespace: int) -> int
             )
         )
         return 1
-    for concurrency in (1, 2):
+    for concurrency in plan:
         group_rows = []
         started = time.monotonic()
         with concurrent.futures.ThreadPoolExecutor(max_workers=concurrency) as pool:
             for _ in range(repeat):
-                group_rows.extend(pool.map(lambda row: sample(Api(), model, row), [rows[0]] * concurrency))
+                if candidate:
+                    load_guard(candidate, ALL_MODEL_LIMITS_GIB[model] * GIB, swap)
+                batch = list(pool.map(lambda row: sample(Api(), model, row), [rows[0]] * concurrency))
+                group_rows.extend(batch)
+                if candidate and any(row["status"] != "OK" for row in batch):
+                    break
         elapsed = time.monotonic() - started
         group = summarize_group("warm", concurrency, repeat * concurrency, group_rows)
         group.update(throughput(group_rows, elapsed))
         performance.append(group)
+        if candidate and group["completed"] != group["expected"]:
+            print(json.dumps({"performance": {"groups": performance}, "status": "FAIL"}))
+            return 1
     evaluated = []
     consecutive_errors = 0
     for row in rows:
@@ -397,6 +428,7 @@ def run_candidate(
     before: list[dict[str, Any]],
     result: dict[str, Any],
 ) -> None:
+    maximum = result["max_concurrency"]
     limit = ALL_MODEL_LIMITS_GIB[model] * GIB
     if mem_available() < RESERVE + limit:
         raise SafetyStop("insufficient_model_load_memory_headroom")
@@ -440,7 +472,7 @@ def run_candidate(
             "-e",
             "OLLAMA_MAX_LOADED_MODELS=1",
             "-e",
-            "OLLAMA_MAX_QUEUE=4",
+            f"OLLAMA_MAX_QUEUE={max(4, maximum)}",
             "-e",
             "OLLAMA_CONTEXT_LENGTH=2048",
             "-e",
@@ -489,6 +521,7 @@ def run_candidate(
         group = cgroup(pid)
         require(group.name in {cid, f"docker-{cid}.scope"}, "candidate_cgroup_identity_mismatch")
         initial = resource_data(group)
+        swap = counters(Path("/proc/vmstat"))["pswpout"] if maximum > 2 else 0
         measured_start = time.monotonic()
         # Open the namespace FD before spawning: avoids targeting a recycled PID.
         with open(f"/proc/{pid}/ns/net", "rb") as ns:
@@ -507,7 +540,7 @@ def run_candidate(
                     model,
                     copied["manifest_sha256"],
                     str(repeat),
-                    str(inode),
+                    str(inode), str(maximum), str(pid),
                 ],
                 pass_fds=(fd,),
                 stdout=subprocess.PIPE,
@@ -517,6 +550,8 @@ def run_candidate(
             while True:
                 assert_production(before)
                 require(time.monotonic() < deadline, "model_benchmark_deadline_exceeded")
+                if maximum > 2:
+                    load_guard(group, limit, swap)
                 data = resource_data(group)
                 if data["oom"] or data["oom_kill"]:
                     raise SafetyStop("candidate_oom_detected")
@@ -597,6 +632,7 @@ def run(args: argparse.Namespace) -> int:
         "dataset_sha256": sha256(DATA),
         "generation_options": CONFIG,
         "models_requested": args.models,
+        "max_concurrency": args.max_concurrency,
         "models": [],
         "production_snapshot": "NOT_EXECUTED",
     }
@@ -631,6 +667,7 @@ def run(args: argparse.Namespace) -> int:
             assert_production(before)
             print(f"=== {model} ===", flush=True)
             result = {"model": model, "image_id": image, "status": "FAIL", "cleanup": "NOT_NEEDED"}
+            result["max_concurrency"] = args.max_concurrency
             report["models"].append(result)
             stage = Path(tempfile.mkdtemp(prefix="dsig-model-", dir=destination.parent))
             try:
@@ -647,6 +684,8 @@ def run(args: argparse.Namespace) -> int:
                 if result["cleanup"] != "FAIL":
                     shutil.rmtree(stage)
                 report_checkpoint(destination, report)
+            if args.max_concurrency > 2 and result["status"] != "PASS":
+                raise SafetyStop("extended_load_failure")
             print(f"{model}: {result['status']}; raw correctness: {result.get('accuracy', {})}", flush=True)
         if all(m["status"] == "PASS" for m in report["models"]):
             report["verdict"] = (
@@ -680,7 +719,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--models", default=",".join(ALL_MODEL_LIMITS_GIB))
     parser.add_argument("--repeat", type=int, default=3)
+    parser.add_argument("--max-concurrency", type=int, choices=(2, 4, 8), default=2)
     args = parser.parse_args(argv)
+    if args.max_concurrency > 2 and os.getenv("V77_STRICT") != "1":
+        parser.error("extended load requires V77_STRICT=1")
     args.models = args.models.split(",")
     if (
         not args.models
@@ -698,6 +740,7 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     # SIGTERM from the V7 parent must take the same cleanup path as Ctrl-C.
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
-    if len(sys.argv) == 6 and sys.argv[1] == "--worker":
-        sys.exit(worker(sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5])))
+    if len(sys.argv) == 8 and sys.argv[1] == "--worker":
+        sys.exit(worker(sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5]),
+                        int(sys.argv[6]), int(sys.argv[7])))
     sys.exit(main())

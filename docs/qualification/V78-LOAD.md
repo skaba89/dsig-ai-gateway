@@ -1,0 +1,5 @@
+# Charge étendue sur candidat isolé
+
+Le benchmark v7_multimodel conserve par défaut les paliers 1 et 2. Le superviseur strict V7.7 peut transmettre explicitement `--max-concurrency 4` ou `--max-concurrency 8` après validation de la capacité. Aucun lancement manuel hors superviseur. Le rapport indique max_concurrency. Chaque palier chaud effectue repeat vagues de N requêtes. Ollama reste limité à une génération parallèle, deux CPU, un modèle résident et une file bornée à max(4, N maximal). Le débit agrégé inclut donc l’attente.
+
+Le mode étendu surveille la pression pendant le travail et avant chaque vague. Arrêt dès 90 % de la limite mémoire du conteneur en pic, OOM, moins de 12 Gio disponibles ou de 20 Gio disque, charge à une minute de 7 ou hausse des sorties swap. Les contrôles du superviseur restent obligatoires. Une vague en erreur interdit les suivantes et tout autre modèle. Les requêtes déjà parties dans cette vague peuvent terminer. Les tests hors ligne ne qualifient aucune capacité réelle.
