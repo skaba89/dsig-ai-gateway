@@ -20,3 +20,10 @@ bash "$runner" --run "$SHA" integration "$REPORT"
 Ordre static, integration, historical, independent, runtime, multimodel, gsp. Static inclut les tests BQE et RAG locaux. Integration utilise PostgreSQL et Valkey jetables. Runtime et multimodel exigent integration. Toute modification du SHA, de la configuration ou du catalogue impose un rapport neuf. Les étapes réutilisées restent PARTIAL. Pour une preuve fraîche, relancer sans répertoire.
 
 Sur alerte, interrompre avec TERM, vérifier snapshots et inventaire des seules ressources candidates. Ne pas relancer tant que santé, espace ou empreintes divergent. Examiner gates.tsv et les journaux privés. En supervision, corréler erreurs par modèle, attente et latence aux ressources et à la disponibilité Valkey/Ollama. Tester Telegram uniquement sur canal approuvé. Ne pas changer le SHA de production attendu pour débloquer une exécution.
+
+Chaque tentative conserve son propre fichier gates.tsv filtré à côté de report.json et report.md.
+Vérifier son empreinte avec `sha256sum gates.tsv` dans le répertoire run-XXXXXXXX et comparer à
+`evidence_sha256`. Le champ `source_sha256` désigne la table brute fraîche avant filtrage.
+Les entrées absentes ou ambiguës restent bloquées. Une reprise ne modifie pas ces fichiers.
+En cas de SIGINT ou SIGTERM pendant l'attente, le superviseur attend l'arrêt du lanceur puis
+écrit un bilan interrompu avec code 130 ou 143. Une coupure brutale peut empêcher cette écriture.
