@@ -2184,6 +2184,139 @@
     "title": "SecurityView",
     "type": "object"
    },
+   "StructuredMessage": {
+    "additionalProperties": false,
+    "properties": {
+     "content": {
+      "maxLength": 12000,
+      "minLength": 1,
+      "title": "Content",
+      "type": "string"
+     },
+     "role": {
+      "enum": [
+       "user",
+       "assistant"
+      ],
+      "title": "Role",
+      "type": "string"
+     }
+    },
+    "required": [
+     "role",
+     "content"
+    ],
+    "title": "StructuredMessage",
+    "type": "object"
+   },
+   "StructuredRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "instructions": {
+      "maxLength": 8000,
+      "minLength": 1,
+      "title": "Instructions",
+      "type": "string"
+     },
+     "json_schema": {
+      "additionalProperties": true,
+      "title": "Json Schema",
+      "type": "object"
+     },
+     "max_tokens": {
+      "default": 512,
+      "maximum": 2048.0,
+      "minimum": 1.0,
+      "title": "Max Tokens",
+      "type": "integer"
+     },
+     "messages": {
+      "items": {
+       "$ref": "#/components/schemas/StructuredMessage"
+      },
+      "maxItems": 8,
+      "minItems": 1,
+      "title": "Messages",
+      "type": "array"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "schema_id": {
+      "pattern": "^[a-z0-9][a-z0-9_.-]{2,63}$",
+      "title": "Schema Id",
+      "type": "string"
+     },
+     "schema_version": {
+      "maximum": 10000.0,
+      "minimum": 1.0,
+      "title": "Schema Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "schema_id",
+     "schema_version",
+     "instructions",
+     "json_schema",
+     "messages"
+    ],
+    "title": "StructuredRequest",
+    "type": "object"
+   },
+   "StructuredResponse": {
+    "properties": {
+     "data": {
+      "additionalProperties": true,
+      "title": "Data",
+      "type": "object"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "request_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Request Id"
+     },
+     "schema_id": {
+      "title": "Schema Id",
+      "type": "string"
+     },
+     "schema_version": {
+      "title": "Schema Version",
+      "type": "integer"
+     },
+     "usage": {
+      "$ref": "#/components/schemas/Usage",
+      "default": {}
+     }
+    },
+    "required": [
+     "model",
+     "schema_id",
+     "schema_version",
+     "data"
+    ],
+    "title": "StructuredResponse",
+    "type": "object"
+   },
    "Usage": {
     "properties": {
      "completion_tokens": {
@@ -3595,6 +3728,65 @@
     "summary": "Query",
     "tags": [
      "rag"
+    ]
+   }
+  },
+  "/v1/structured": {
+   "post": {
+    "operationId": "structured_v1_structured_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StructuredRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StructuredResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Structured",
+    "tags": [
+     "structured"
     ]
    }
   },

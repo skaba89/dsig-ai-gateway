@@ -50,6 +50,8 @@ from .types import (
     QualityDossierHistory,
     RagAnswer,
     SecurityView,
+    StructuredRequest,
+    StructuredResponse,
     UsageView,
 )
 
@@ -242,6 +244,16 @@ class GatewayClient:
             body["model"] = model
         return cast(ChatResponse, self._request("POST", "/v1/chat", idempotent=False, request_id=request_id,
                                                 json=body))
+
+    def structured(self, request: StructuredRequest, *,
+                   request_id: str | None = None) -> StructuredResponse:
+        """Sortie JSON conforme au schéma admis, ou erreur (jamais réparée).
+
+        Not retried on 503: the engine may already have run. 400 schema_* means the
+        schema or instructions are not registered for this tenant.
+        """
+        return cast(StructuredResponse, self._request("POST", "/v1/structured", idempotent=False,
+                                                      request_id=request_id, json=dict(request)))
 
     def chat_stream(self, prompt: str, *, max_tokens: int = 128, model: str | None = None,
                     request_id: str | None = None) -> Iterator[dict[str, Any]]:

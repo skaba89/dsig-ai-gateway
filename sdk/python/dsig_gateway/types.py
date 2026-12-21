@@ -365,6 +365,30 @@ class SecurityView(TypedDict):
     tenant: str
 
 
+class StructuredMessage(TypedDict):
+    content: str
+    role: str
+
+
+class StructuredRequest(TypedDict):
+    instructions: str
+    json_schema: dict[str, Any]
+    max_tokens: NotRequired[int]
+    messages: list[StructuredMessage]
+    model: NotRequired[str | None]
+    schema_id: str
+    schema_version: int
+
+
+class StructuredResponse(TypedDict):
+    data: dict[str, Any]
+    model: str
+    request_id: NotRequired[str | None]
+    schema_id: str
+    schema_version: int
+    usage: NotRequired[Usage]
+
+
 class Usage(TypedDict):
     completion_tokens: NotRequired[int | None]
     duration_ms: NotRequired[int | None]

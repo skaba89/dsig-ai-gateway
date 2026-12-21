@@ -23,7 +23,8 @@ from .metrics import Metrics
 from .quota import QuotaExceeded, Unlimited
 from .quotas import QuotaUnavailable
 from .router import DEFAULT_REGISTRY, ModelRouter, NoRoute, host_headroom_mib, load_registry
-from .routers import admin, chat, documents, health, jobs, metrics, models, quality, rag, usage
+from .routers import admin, chat, documents, health, jobs, metrics, models, quality, rag, structured, usage
+from .structured import load_registry as load_structured_registry
 
 log = logging.getLogger("dsig.gateway")
 
@@ -78,6 +79,8 @@ def create_app(
     )
     app.state.settings = settings
     app.state.keys = KeyStore(settings.keys_file)
+    # Registre illisible ou invalide : échec au démarrage, jamais d'admission partielle.
+    app.state.structured_registry = load_structured_registry(settings.structured_registry_file)
     app.state.limiter = InferenceLimiter(
         settings.min_interval_s, settings.max_waiters, settings.max_wait_s, settings.inference_app_priorities
     )
@@ -204,6 +207,7 @@ def create_app(
     app.include_router(health.router)
     app.include_router(metrics.router)
     app.include_router(chat.router)
+    app.include_router(structured.router)
     app.include_router(usage.router)
     app.include_router(models.router)
     app.include_router(jobs.router)

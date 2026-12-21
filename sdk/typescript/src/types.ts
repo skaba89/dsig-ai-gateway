@@ -368,6 +368,30 @@ export interface SecurityView {
   tenant: string;
 }
 
+export interface StructuredMessage {
+  content: string;
+  role: string;
+}
+
+export interface StructuredRequest {
+  instructions: string;
+  json_schema: Record<string, unknown>;
+  max_tokens?: number;
+  messages: StructuredMessage[];
+  model?: string | null;
+  schema_id: string;
+  schema_version: number;
+}
+
+export interface StructuredResponse {
+  data: Record<string, unknown>;
+  model: string;
+  request_id?: string | null;
+  schema_id: string;
+  schema_version: number;
+  usage?: Usage;
+}
+
 export interface Usage {
   completion_tokens?: number | null;
   duration_ms?: number | null;

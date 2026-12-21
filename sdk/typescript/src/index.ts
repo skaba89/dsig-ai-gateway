@@ -14,7 +14,7 @@
 import type {
   AdminDocumentList, AdminJobList, AuditList, ChatResponse, ConfigView, DeleteResult, DocumentAnalysis, IngestResult, JobType, JobView,
   ModelList, OcrResult, OrganizationView, QualityDecisionCreate, QualityDecisionView, QualityDossier,
-  QualityDossierCreate, QualityDossierHistory, RagAnswer, SecurityView, UsageView,
+  QualityDossierCreate, QualityDossierHistory, RagAnswer, SecurityView, StructuredRequest, StructuredResponse, UsageView,
 } from "./types.js";
 
 export type * from "./types.js";
@@ -221,6 +221,11 @@ export class GatewayClient {
     return this.call("POST", "/v1/chat", { idempotent: false, requestId: o.requestId, json });
   }
 
+  /** Sortie JSON conforme au schéma admis, ou erreur (jamais réparée). */
+  structured(request: StructuredRequest, o: { requestId?: string } = {}): Promise<StructuredResponse> {
+    return this.call("POST", "/v1/structured", { idempotent: false, requestId: o.requestId, json: request });
+  }
+
   /** Server-side SSE, no retries. Abort or close the iterator to stop generation. */
   async *chatStream(prompt: string, o: { maxTokens?: number; model?: string; requestId?: string;
     signal?: AbortSignal } = {}): AsyncGenerator<{ event: "delta" | "done" | "error"; data: Record<string, unknown> }> {
@@ -407,7 +412,7 @@ export class GatewayClient {
 
 /** Opérations couvertes, comparées à docs/openapi.json par le test de contrat. */
 export const OPERATIONS: Record<string, keyof GatewayClient> = {
-  "POST /v1/chat": "chat", "POST /v1/chat/stream": "chatStream", "GET /v1/models": "models", "GET /v1/usage": "usage",
+  "POST /v1/chat": "chat", "POST /v1/chat/stream": "chatStream", "POST /v1/structured": "structured", "GET /v1/models": "models", "GET /v1/usage": "usage",
   "POST /v1/jobs": "submitJob", "GET /v1/jobs/{job_id}": "job", "DELETE /v1/jobs/{job_id}": "cancelJob",
   "POST /v1/documents/extract": "extract", "POST /v1/documents/analyze": "analyze", "POST /v1/rag/documents": "ragIngest", "POST /v1/rag/query": "ragQuery", "DELETE /v1/rag/documents/{document_id}": "ragDelete",
   "GET /v1/admin/organization": "adminOrganization", "GET /v1/admin/security": "adminSecurity",
