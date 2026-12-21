@@ -3,6 +3,7 @@
 import csv
 import hashlib
 import json
+import os
 import re
 import sys
 import time
@@ -74,7 +75,7 @@ def digest(value: str) -> str:
     return value
 
 
-def model_summary(item: dict) -> dict:
+def model_summary(item: dict, maximum: int = 2) -> dict:
     name = item["model"]
     require(name in MODELS and item["status"] == "PASS" and item["cleanup"] == "PASS")
     require(
@@ -126,12 +127,13 @@ def model_summary(item: dict) -> dict:
                 result["warm_embeddings_per_s"] = number(item["warm_embeddings_per_s"])
         return result
     groups = item["performance"]["groups"]
-    require(expected == 100 and isinstance(groups, list) and len(groups) == 3)
+    levels = [v for v in (1, 2, 4, 8) if v <= maximum]
+    require(expected == 100 and isinstance(groups, list) and len(groups) == len(levels) + 1)
     repeat = count(groups[1]["expected"])
     require(3 <= repeat <= 10)
     result["groups"] = []
     for group, (phase, concurrency, size) in zip(
-        groups, [("cold", 1, 1), ("warm", 1, repeat), ("warm", 2, 2 * repeat)], strict=True
+        groups, [("cold", 1, 1)] + [("warm", level, level * repeat) for level in levels], strict=True
     ):
         require(group["phase"] == phase and count(group["concurrency"]) == concurrency)
         require(count(group["expected"]) == count(group["completed"]) == size and count(group["errors"]) == 0)
@@ -174,7 +176,9 @@ def attach_models(report: dict, out: Path) -> None:
         )
         rows = benchmark["models"]
         require(isinstance(rows, list) and len(rows) == len(MODELS))
-        models = {row["model"]: model_summary(row) for row in rows}
+        maximum = count(benchmark.get("max_concurrency", 2))
+        require(maximum in (2, 4, 8) and maximum == report.get("max_concurrency", 2))
+        models = {row["model"]: model_summary(row, maximum) for row in rows}
         require(set(models) == set(MODELS))
         report.update(
             models=models,
@@ -185,6 +189,77 @@ def attach_models(report: dict, out: Path) -> None:
         report["gates"]["multimodel"] = "BLOCKED"
         report["requested_checks"] = "BLOCKED"
         report["model_evidence"] = "missing, stale or inconsistent"
+
+
+def decide(report: dict, out: Path) -> None:
+    """Candidate run only. Acceptance and deployment are separate decisions."""
+    blockers = []
+    if report["stage"] != "all" or report["requested_checks"] != "PASS":
+        blockers.append("full_run")
+    if report["production_identity"] != "PASS" or report["exit_code"] != 0:
+        blockers.append("runtime_integrity")
+    models = report.get("models", {})
+    if set(models) != set(MODELS):
+        blockers.append("six_models")
+    else:
+        bge = models[MODELS[-1]]
+        if bge["semantic_gate"] != "PASS" or bge.get("recall_at_1") != 1 or bge.get("tied_queries") != 0:
+            blockers.append("embedding_retrieval")
+        if any(m.get("errors") != 0 or m.get("oom") != 0 for m in models.values()):
+            blockers.append("model_health")
+    manifests = {}
+    for name in STAGES:
+        if report["gates"][name] != "PASS":
+            blockers.append(name)
+            continue
+        folder = out.parent / name
+        manifest = folder / "evidence.sha256"
+        receipt = folder / "pass.sha"
+        try:
+            require(not folder.is_symlink())
+            for path in (manifest, receipt):
+                require(path.is_file() and not path.is_symlink())
+                stat = path.stat()
+                require(
+                    report["started_ns"] <= stat.st_mtime_ns <= time.time_ns() and 0 < stat.st_size <= 1024**2
+                )
+            key, expected = receipt.read_text().splitlines()
+            digest(key)
+            raw = manifest.read_bytes()
+            require(hashlib.sha256(raw).hexdigest() == digest(expected))
+            checked = set()
+            for entry in raw.decode().splitlines():
+                checksum, relative = entry.split("  ./", 1)
+                require(relative not in checked and Path(relative).name == relative and relative != "..")
+                artifact = folder / relative
+                require(artifact.is_file() and not artifact.is_symlink())
+                with artifact.open("rb") as stream:
+                    require(hashlib.file_digest(stream, "sha256").hexdigest() == digest(checksum))
+                checked.add(relative)
+            require(
+                "dependency-key.txt" in checked and (folder / "dependency-key.txt").read_text().strip() == key
+            )
+            if name == "multimodel":
+                line = report["benchmark_sha256"] + "  ./MULTIMODEL_BENCHMARK.json"
+                require(line.encode() in raw.splitlines())
+            manifests[name] = expected
+        except (ValueError, OSError, KeyError, TypeError):
+            blockers.append(name + "_manifest")
+    report.update(
+        stage_manifests=manifests,
+        technical_blockers=blockers,
+        technical="NO-GO" if blockers else "GO",
+        cap85_pending=[
+            "main_ci",
+            "security_review",
+            "performance_acceptance",
+            "saas_e2e",
+            "independent_rag",
+            "full_recovery",
+            "resilience",
+            "maturity_review",
+        ],
+    )
 
 
 def main() -> int:
@@ -200,9 +275,11 @@ def main() -> int:
         stage=stage,
         environment="Contabo candidate",
         allow_pull=False,
+        max_concurrency=int(os.getenv("V77_MAX_CONCURRENCY", "2")),
         exit_code=int(rc),
     )
     attach_models(report, out)
+    decide(report, out)
     # Freeze only allowlisted names and states. Never copy raw logs or identifiers.
     evidence = "test_id\tstatus\n" + "".join(
         f"{name}\t{status}\n" for name, status in report["gates"].items()
@@ -234,7 +311,7 @@ def main() -> int:
     ]
     data = json.dumps(report, indent=2)
     (out / "report.json").write_text(data + "\n")
-    (out / "report.md").write_text("# FINAL99 V7.7 — NO-GO\n\n~~~json\n" + data + "\n~~~\n")
+    (out / "report.md").write_text("# FINAL99 V7.7 — CAP 85 NO-GO\n\n~~~json\n" + data + "\n~~~\n")
     return int(report["requested_checks"] != "PASS")
 
 

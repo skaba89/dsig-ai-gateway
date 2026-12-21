@@ -20,6 +20,8 @@ case ${1:-} in
   --preflight|--run) mode=$1; shift ;;
   *) echo "Use --audit | --self-test | --preflight SHA | --run SHA [stage] [resume-directory]"; exit 2 ;;
 esac
+export V77_MAX_CONCURRENCY=${V77_MAX_CONCURRENCY:-2}
+[[ $V77_MAX_CONCURRENCY =~ ^[248]$ ]] || exit 2
 sha=${1:-}
 stage=${2:-all}
 [[ $# -le 3 && $sha =~ ^[0-9a-f]{40}$ && $stage =~ ^(all|static|integration|historical|independent|runtime|multimodel|gsp)$ ]] || exit 2
