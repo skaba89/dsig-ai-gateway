@@ -19,6 +19,7 @@ VK_IMAGE=valkey/valkey:8.1.12-alpine
 ALLOW_PULL=${ALLOW_PULL:-0}
 SELF=$(realpath "$0")
 STAGES=(static integration historical independent runtime multimodel gsp)
+PREFLIGHT_ONLY=0
 SHA=""
 STAGE=all
 REPORT=""
@@ -34,6 +35,7 @@ HELP
 if [[ ${1:-} == --help ]]; then usage; exit 0; fi
 while (( $# )); do
   case "$1" in
+    --preflight-only) PREFLIGHT_ONLY=1; shift ;;
     --sha) SHA=${2:?}; shift 2 ;;
     --stage) STAGE=${2:?}; shift 2 ;;
     --report) REPORT=${2:?}; shift 2 ;;
@@ -66,8 +68,14 @@ preflight() {
   droot=$(docker info --format '{{.DockerRootDir}}')
   docker_disk=$(df -Pk "$droot" | awk 'END{print int($4/1024)}')
   printf 'available_ram_mib=%s cpu=%s report_disk_mib=%s docker_disk_mib=%s\n' "$ram" "$cpu" "$disk" "$docker_disk"
+  if [[ ${V77_STRICT:-0} == 1 ]]; then
+    (( ram >= 12288 && cpu >= 8 && disk >= 20480 && docker_disk >= 20480 )) || return 1
+    awk '$1 >= 7 {exit 1}' /proc/loadavg || return 1
+    awk '/^pswpout / {exit ($2 > baseline_swap)}' baseline_swap="$BASE_SWAP" /proc/vmstat || return 1
+  fi
   (( ram >= 10240 && cpu >= 4 && disk >= 8192 && docker_disk >= 8192 ))
 }
+BASE_SWAP=$(awk '/^pswpout / {print $2}' /proc/vmstat)
 mkdir -p "$REPORT_ROOT"
 exec 9>"$REPORT_ROOT/.phase8b-final99.lock"
 flock -n 9 || { echo "Another qualification is running"; exit 2; }
@@ -99,6 +107,7 @@ early_finish() {
 }
 trap early_finish EXIT
 preflight
+if (( PREFLIGHT_ONLY )); then exit 0; fi
 # The run binds the immutable SHA, exact launcher and baseline.
 printf '%s\n%s\n%s\n' "$SHA" "$PROD_SHA" "$(sha256sum "$SELF" | cut -d' ' -f1)" > "$LIVE/identity"
 if [[ -f "$REPORT/identity" ]]; then
@@ -195,6 +204,10 @@ guard() {
     printf '%s production snapshot mismatch\n' "$(date -u +%FT%TZ)" >> "$LIVE/guard.stderr"; return 1;
   }
   ram=$(awk '/^MemAvailable:/{print int($2/1024)}' /proc/meminfo)
+  if [[ ${V77_STRICT:-0} == 1 ]]; then
+    (( SECONDS - STAGE_STARTED < 7200 )) || return 1
+    preflight >> "$LIVE/capacity.log" || return 1
+  fi
   (( ram >= 3072 ))
 }
 # Long-running test commands run in their own process group. Stop that group, not production,
@@ -312,6 +325,9 @@ suites = [root] if root.tag == "testsuite" else list(root.findall("testsuite"))
 assert suites and sum(int(s.get("tests", 0)) for s in suites) > 0
 assert all(int(s.get(k, 0)) == 0 for s in suites for k in ("skipped", "errors", "failures"))
 PYXML
+  if [[ ${V77_STRICT:-0} == 1 ]]; then
+    gate v77_restore bash scripts/v77_restore.sh "$pg_id" "$PROJECT" "$pg_pin" || return 1
+  fi
   cleanup_resources
 }
 historical_stage() {
@@ -448,6 +464,7 @@ STATUS="$LIVE/gates.tsv"
 printf 'gate\tstatus\n' > "$STATUS"
 result=0
 for item in "${STAGES[@]}"; do
+  STAGE_STARTED=$SECONDS
   if [[ "$STAGE" != all && "$STAGE" != "$item" ]]; then
     printf '%s\tNOT_REQUESTED\n' "$item" >> "$STATUS"
     continue

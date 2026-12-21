@@ -41,8 +41,23 @@ jobs:
       - name: Tesseract (fra, eng) et police pour les documents de test V05
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng fonts-dejavu-core
+          sudo apt-get install -y -q --no-install-recommends tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng fonts-dejavu-core age
           tesseract --version | head -1
+      - name: V77 isolated encrypted PostgreSQL restore
+        run: |
+          set -Eeuo pipefail
+          image=$(docker image inspect --format '{{.Id}}' pgvector/pgvector:1.0.0-pg17)
+          project=v72-ci-"${GITHUB_RUN_ID}"-demo
+          src=$(docker run --name "$project-pg" -d --network none --pull=never \
+            --tmpfs /var/lib/postgresql/data:rw,size=256m,mode=0700 \
+            -e POSTGRES_DB=dsig_phase8b_security -e POSTGRES_USER=dsig_owner \
+            -e "POSTGRES_PASSWORD=$(openssl rand -hex 24)" "$image")
+          trap 'docker rm -fv "$src"' EXIT
+          for _ in {1..60}; do
+            docker exec "$src" pg_isready -h 127.0.0.1 -U dsig_owner -d dsig_phase8b_security && break
+            sleep 1
+          done
+          V77_STRICT=1 bash scripts/v77_restore.sh "$src" "$project" "$image"
       - run: pip install -r app/requirements-dev.txt
       - name: provenance du checkout réellement testé
         run: |
