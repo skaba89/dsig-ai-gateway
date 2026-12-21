@@ -51,9 +51,22 @@ echo "$attempt"
 if [[ -d $out/current ]]; then mv "$out/current" "$attempt/previous"; fi
 start=$(date +%s%N)
 rc=0
-trap 'kill -TERM "$child" 2>/dev/null || true; wait "$child" || true; exit 130' INT TERM
+publish_report() {
+  python3 -I scripts/v77_report.py "$attempt" "$sha" "$start" "$1" "$stage"
+}
+interrupt_run() {
+  trap '' INT TERM
+  if [[ -n ${child:-} ]]; then
+    kill -TERM "$child" 2>/dev/null || true
+    wait "$child" || true
+  fi
+  publish_report "$1" || true
+  exit "$1"
+}
+trap 'interrupt_run 130' INT
+trap 'interrupt_run 143' TERM
 bash "$v7" --sha "$sha" --stage "$stage" --report "$out" &
 child=$!
 wait "$child" || rc=$?
-trap - INT TERM
-python3 -I scripts/v77_report.py "$attempt" "$sha" "$start" "$rc" "$stage"
+trap '' INT TERM
+publish_report "$rc"

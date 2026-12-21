@@ -1,6 +1,7 @@
 """Publish only known gate names and states, never raw service output."""
 
 import csv
+import hashlib
 import json
 import sys
 import time
@@ -18,7 +19,10 @@ def summarize(live: Path, start: int, rc: int, stage: str) -> dict:
 
     before = fresh("production-before.txt")
     same = bool(before) and before == fresh("production-after.txt")
-    rows = list(csv.DictReader(fresh("gates.tsv").decode().splitlines(), delimiter="\t"))
+    raw = fresh("gates.tsv")
+    rows = list(csv.DictReader(raw.decode(errors="replace").splitlines(), delimiter="\t"))
+    if any(len(row) != 2 or None in row or not row.get("status") for row in rows):
+        rows = []
     gates = {}
     for name in STAGES:
         states = [row.get("status") for row in rows if row.get("gate") == name]
@@ -31,6 +35,8 @@ def summarize(live: Path, start: int, rc: int, stage: str) -> dict:
     ok = rc == 0 and same and all(gates[n] == "PASS" for n in (STAGES if stage == "all" else [stage]))
     return dict(
         gates=gates,
+        interrupted=rc in (130, 143),
+        source_sha256=hashlib.sha256(raw).hexdigest() if raw else None,
         production_identity="PASS" if same else "BLOCKED",
         requested_checks="PASS" if ok else "BLOCKED",
         technical="NO-GO",
@@ -57,6 +63,13 @@ def main() -> int:
         allow_pull=False,
         exit_code=int(rc),
     )
+    # Freeze only allowlisted names and states. Never copy raw logs or identifiers.
+    evidence = "test_id\tstatus\n" + "".join(
+        f"{name}\t{status}\n" for name, status in report["gates"].items()
+    )
+    with (out / "gates.tsv").open("x") as stream:
+        stream.write(evidence)
+    report["evidence_sha256"] = hashlib.sha256(evidence.encode()).hexdigest()
     report["matrix"] = [
         dict(
             test_id=name,
@@ -67,7 +80,7 @@ def main() -> int:
             campaign_duration_ns=report["duration_ns"],
             expected="PASS",
             actual=status,
-            evidence="current/gates.tsv",
+            evidence="gates.tsv",
             reason=None if status == "PASS" else "missing or incomplete fresh gate",
             corrective_action=None
             if status == "PASS"
