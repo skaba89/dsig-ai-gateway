@@ -9,7 +9,7 @@ alembic==1.20.1
 psycopg[binary]==3.3.10
 pgvector==0.5.1
 # V04 file de travaux (client Valkey/Redis, MIT)
-redis==8.2.0
+redis==8.2.1
 # V05 documents/OCR (licences commerciales : voir docs/LICENSES.md)
 python-multipart==0.0.34
 pypdf==7.3.1
