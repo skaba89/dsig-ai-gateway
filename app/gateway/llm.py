@@ -105,7 +105,7 @@ class OllamaClient:
             res = await self._client.post("/api/chat", json=payload)
             res.raise_for_status()
             data = res.json()
-            if not isinstance(data, dict) or "error" in data or data.get("done", True) is not True:
+            if not isinstance(data, dict) or "error" in data or data.get("done") is not True:
                 raise ModelUnavailable("invalid_completion")
             text = data["message"]["content"]
             if not isinstance(text, str):
