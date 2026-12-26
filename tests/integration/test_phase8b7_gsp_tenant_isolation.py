@@ -122,7 +122,7 @@ class CitingOllama(FakeOllama):
             self.calls.append(json.loads(request.content))
             return httpx.Response(200, json={
                 "message": {"role": "assistant", "content": "Le document est disponible [1]."},
-                "prompt_eval_count": 40, "eval_count": 8,
+                "done": True, "prompt_eval_count": 40, "eval_count": 8,
             })
         return super().handler(request)
 

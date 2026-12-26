@@ -123,7 +123,7 @@ class CitingOllama(FakeOllama):
             body = json.loads(request.content)
             self.calls.append(body)
             return httpx.Response(200, json={"message": {"content": "Le montant total est 48 500 000 GNF [1]."},
-                                             "eval_count": 12, "prompt_eval_count": 80})
+                                             "eval_count": 12, "done": True, "prompt_eval_count": 80})
         return super().handler(request)
 
 

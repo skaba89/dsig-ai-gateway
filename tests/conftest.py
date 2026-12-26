@@ -42,7 +42,7 @@ class FakeOllama:
                 200,
                 json={
                     "message": {"role": "assistant", "content": "4"},
-                    "prompt_eval_count": 12,
+                    "done": True, "prompt_eval_count": 12,
                     "eval_count": 1,
                 },
             )
