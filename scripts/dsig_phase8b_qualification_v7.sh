@@ -344,6 +344,12 @@ multimodel_stage() {
     [[ ${V77_MAX_CONCURRENCY} =~ ^[48]$ ]] || return 1
     load_args=(--max-concurrency "$V77_MAX_CONCURRENCY")
   fi
+  if [[ ${V77_STRICT:-0} == 1 ]]; then
+    # Reserve one minute for candidate cleanup under the supervisor's two-hour cap.
+    local remaining=$((7200 - (SECONDS - STAGE_STARTED) - 60))
+    (( remaining > 0 )) || return 1
+    export V77_STAGE_SECONDS="$remaining"
+  fi
   gate multimodel "$PY" scripts/qualification/v7_multimodel.py --source "$PROD_OLLAMA" --output "$OUT/MULTIMODEL_BENCHMARK.json" "${load_args[@]}"
 }
 gsp_stage() {

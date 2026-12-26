@@ -419,6 +419,20 @@ def create_candidate(label: str, result: dict[str, Any], args: list[str]) -> str
         raise
 
 
+def stage_deadline() -> float | None:
+    """One budget for all models, including time spent staging verified copies."""
+    if os.getenv("V77_STRICT") != "1":
+        return None
+    remaining = int(os.getenv("V77_STAGE_SECONDS", "7140"))
+    require(0 < remaining <= 7140, "invalid_stage_budget")
+    return time.monotonic() + remaining
+
+
+def check_budget(deadline: float | None) -> None:
+    if deadline is not None and time.monotonic() >= deadline:
+        raise SafetyStop("multimodel_stage_budget_exhausted")
+
+
 def run_candidate(
     stage: Path,
     model: str,
@@ -427,7 +441,9 @@ def run_candidate(
     repeat: int,
     before: list[dict[str, Any]],
     result: dict[str, Any],
+    stage_end: float | None = None,
 ) -> None:
+    check_budget(stage_end)
     maximum = result["max_concurrency"]
     limit = ALL_MODEL_LIMITS_GIB[model] * GIB
     if mem_available() < RESERVE + limit:
@@ -546,9 +562,10 @@ def run_candidate(
                 stdout=subprocess.PIPE,
                 text=True,
             )
-            deadline = time.monotonic() + 7 * 3600
+            deadline = time.monotonic() + 7 * 3600 if stage_end is None else stage_end
             while True:
                 assert_production(before)
+                check_budget(stage_end)
                 require(time.monotonic() < deadline, "model_benchmark_deadline_exceeded")
                 if maximum > 2:
                     load_guard(group, limit, swap)
@@ -648,6 +665,7 @@ def run(args: argparse.Namespace) -> int:
         )
         require(Path("/usr/bin/nsenter").is_file(), "nsenter_required")
         # The local Docker qualification lock path is not a production configuration file.
+        stage_end = stage_deadline()
         lock_fd = os.open(
             "/run/lock/dsig-v72-multimodel.lock", os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o600
         )
@@ -663,17 +681,22 @@ def run(args: argparse.Namespace) -> int:
             text=True,
             check=True,  # noqa: S607
         ).stdout.strip()
-        for model in args.models:
+        def guard_copy() -> None:
+            check_budget(stage_end)
             assert_production(before)
+
+        for model in args.models:
+            guard_copy()
             print(f"=== {model} ===", flush=True)
             result = {"model": model, "image_id": image, "status": "FAIL", "cleanup": "NOT_NEEDED"}
             result["max_concurrency"] = args.max_concurrency
             report["models"].append(result)
             stage = Path(tempfile.mkdtemp(prefix="dsig-model-", dir=destination.parent))
             try:
-                copied = copy_model(args.source, model_root, model, stage, lambda: assert_production(before))
+                copied = copy_model(args.source, model_root, model, stage, guard_copy)
                 result.update(copied)
-                run_candidate(stage, model, copied, image, args.repeat, before, result)
+                run_candidate(stage, model, copied, image, args.repeat, before, result, stage_end)
+                check_budget(stage_end)
             except SafetyStop:
                 result["status"] = "FAIL"
                 raise
