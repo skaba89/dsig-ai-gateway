@@ -1,7 +1,0 @@
-**
-.git
-.venv
-**/secrets/**
-**/.env
-**/.env.*
-!**/.env.example

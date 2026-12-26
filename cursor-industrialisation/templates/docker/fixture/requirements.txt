@@ -1,1 +1,0 @@
-# Référence de construction locale. Aucune dépendance tierce.
