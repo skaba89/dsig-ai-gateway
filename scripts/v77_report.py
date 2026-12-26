@@ -191,6 +191,29 @@ def attach_models(report: dict, out: Path) -> None:
         report["model_evidence"] = "missing, stale or inconsistent"
 
 
+def generation_review(models: dict, verified: bool) -> dict:
+    """Expose historical errors without treating the public corpus as acceptance."""
+    if not verified or set(models) != set(MODELS):
+        return {"status": "BLOCKED"}
+    incorrect = {}
+    for name in MODELS[:-1]:
+        passed = models[name].get("passed")
+        if models[name].get("expected") != 100 or type(passed) is not int or not 0 <= passed <= 100:
+            return {"status": "BLOCKED"}
+        incorrect[name] = 100 - passed
+    return {
+        "status": "ERRORS_FOUND" if any(incorrect.values()) else "REVIEW_REQUIRED",
+        "incorrect_by_model": incorrect,
+        "corpus": "historical_known_regression_not_independent_holdout",
+    }
+
+
+def exit_status(report: dict) -> int:
+    if report["requested_checks"] != "PASS":
+        return 1
+    return int(report["stage"] == "all" and report["technical"] != "GO")
+
+
 def decide(report: dict, out: Path) -> None:
     """Candidate run only. Acceptance and deployment are separate decisions."""
     blockers = []
@@ -246,6 +269,7 @@ def decide(report: dict, out: Path) -> None:
         except (ValueError, OSError, KeyError, TypeError):
             blockers.append(name + "_manifest")
     report.update(
+        generation_review=generation_review(models, "multimodel" in manifests),
         stage_manifests=manifests,
         technical_blockers=blockers,
         technical="NO-GO" if blockers else "GO",
@@ -312,7 +336,7 @@ def main() -> int:
     data = json.dumps(report, indent=2)
     (out / "report.json").write_text(data + "\n")
     (out / "report.md").write_text("# FINAL99 V7.7 — CAP 85 NO-GO\n\n~~~json\n" + data + "\n~~~\n")
-    return int(report["requested_checks"] != "PASS")
+    return exit_status(report)
 
 
 if __name__ == "__main__":
