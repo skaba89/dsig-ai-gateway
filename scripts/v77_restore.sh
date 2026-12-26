@@ -12,7 +12,7 @@ engine() { /usr/bin/docker --host unix:///var/run/docker.sock "$@"; }
 work=$(mktemp -d /dev/shm/v77-XXXXXXXX)
 target=""
 cleanup() {
-  if [[ -n $target ]]; then engine rm -f -v "$target" >/dev/null; fi
+  if [[ -n $target ]]; then engine rm -f "$target" >/dev/null; fi
   rm -f -- "$work"/{identity,archive,damaged}
   rmdir "$work"
 }
