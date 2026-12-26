@@ -150,7 +150,7 @@ class PerModelOllama:
         if body["model"] in self.down:
             return httpx.Response(500, json={"error": "boom"})
         return httpx.Response(200, json={"message": {"content": f"ok:{body['model']}"},
-                                         "prompt_eval_count": 5, "eval_count": 2})
+                                         "done": True, "prompt_eval_count": 5, "eval_count": 2})
 
 
 @pytest.fixture
