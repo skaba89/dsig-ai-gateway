@@ -23,7 +23,31 @@ def clean(value):
 
 
 def protected(text):
-    return sorted(re.findall(r"[0-9]+|GNF|[A-Z]{2,}-[0-9]+", text))
+    """Compare ordered literal spans exactly, including internal separators.
+
+    Prefer rejecting a harmless punctuation change to approving an ambiguous
+    translation. Keep adjacent tokens together so a number cannot be split
+    by inserting prose, or detached from a sign or currency.
+    """
+    spans = []
+    end = None
+    for match in re.finditer(r"\S+", text):
+        token = match.group()
+        literal = (
+            any(c.isnumeric() or unicodedata.category(c) == "Sc" for c in token)
+            or re.search(r"[A-Z]{2,}|(?i:gnf)|[_@]", token)
+            or not any(c.isalpha() for c in token)
+            or token.endswith(("-", "+", "−", "/", "–"))
+        )
+        if literal:
+            if end is None:
+                spans.append(token)
+            else:
+                spans[-1] += text[end:match.end()]
+            end = match.end()
+        else:
+            end = None
+    return spans
 
 
 def compile_model(rows):
