@@ -25,6 +25,23 @@ export V77_MAX_CONCURRENCY=${V77_MAX_CONCURRENCY:-2}
 sha=${1:-}
 stage=${2:-all}
 [[ $# -le 3 && $sha =~ ^[0-9a-f]{40}$ && $stage =~ ^(all|static|integration|historical|independent|runtime|multimodel|gsp)$ ]] || exit 2
+# Check GSP only when requested. A completely absent optional setup stays NOT_EXECUTED.
+if [[ $stage == all || $stage == gsp ]]; then
+  missing=()
+  configured=0
+  for key in PROJECT FIXTURE SCHOOL_CONTAINER OFFLINE_CONTAINER GATEWAY_CONTAINER SCHOOL_URL OFFLINE_URL MODEL; do
+    field="V7_GSP_$key"
+    if [[ -n ${!field:-} ]]; then
+      configured=1
+    else
+      missing+=("$field")
+    fi
+  done
+  if (( ${#missing[@]} )) && [[ $configured == 1 || $stage == gsp ]]; then
+    printf 'Missing isolated GSP settings: %s\n' "${missing[*]}" >&2
+    exit 2
+  fi
+fi
 [[ $EUID == 0 && $(hostname -s) == dsig-ai-node-01 && -S /var/run/docker.sock ]] || exit 2
 [[ $(git rev-parse HEAD) == "$sha" ]]
 dirty=$(git status --porcelain)
