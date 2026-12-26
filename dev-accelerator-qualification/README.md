@@ -31,3 +31,28 @@ python3 dev-accelerator-qualification/bench/run.py --candidate <sha> --reps 3 --
 Le journal `150274119833` s'obtient par `gh api repos/skaba89/dsig-ai-gateway/actions/jobs/150274119833/logs`
 tant que GitHub le conserve. Lancer le banc hors du dossier temporaire d'une session Claude Code : `CLAUDE.md`
 n'y est pas chargé, ce qui fausserait la mesure.
+
+## DEV15 — Vérifier les mesures hors ligne
+
+Depuis la racine du dépôt, ces commandes relisent les archives sans lancer de modèle.
+
+```bash
+python3 -B -m unittest discover -s dev-accelerator-qualification/bench -v
+python3 -B dev-accelerator-qualification/bench/analyse.py dev-accelerator-qualification/results/bench*.json
+```
+
+Une réduction positive indique une économie. Chaque paire correspond à une même tâche et une même répétition.
+Pour conclure à un gain de tokens, il faut une baisse médiane d'au moins 30 %, une borne basse de l'intervalle
+bootstrap à 95 % strictement positive et aucune réussite perdue. L'analyse exige aussi au moins deux paires
+et une réussite de référence. Une tâche passée de succès à échec reste une régression même si une autre progresse.
+
+Le mode rapport rend 0 pour une comparaison complète, y compris si le gain est refusé. Ajouter `--require-gain`
+pour rendre 1 dès qu'une comparaison échoue au critère. Un fichier invalide, des paires manquantes ou des tokens
+indisponibles rendent 2. Les données de durée ou de prix indisponibles restent ND. Les prix sont indicatifs.
+Ces sorties jugent le gain sur chaque comparaison, sans autoriser une mise en production.
+
+Les prochains essais enregistrent les révisions résolues et le plan demandé. Pour les anciennes archives sans plan,
+le contrôle porte sur les tâches, bras et répétitions observés. Il ne peut détecter une dernière répétition
+entièrement absente. Les résultats d'origine et les révisions figées restent inchangés.
+
+Voir la [réévaluation du 26 décembre](REVUE-2026-12-26.md).
