@@ -64,7 +64,7 @@ class Engine:
             self.chat_models.append(model)
             self.resident = {model}
             return httpx.Response(200, json={"message": {"role": "assistant", "content": "Délai : 30 jours [1]."},
-                                             "prompt_eval_count": 40, "eval_count": 8})
+                                             "done": True, "prompt_eval_count": 40, "eval_count": 8})
         return httpx.Response(404)
 
 

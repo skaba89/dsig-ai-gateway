@@ -120,7 +120,7 @@ class Backend:
                 self.digests[model] = "d" * 64
             return httpx.Response(200, json={
                 "message": {"content": self.answers.get(model, json.dumps(CORRECT))},
-                "prompt_eval_count": 30, "eval_count": 10,
+                "done": True, "prompt_eval_count": 30, "eval_count": 10,
             })
         return httpx.Response(404)
 
