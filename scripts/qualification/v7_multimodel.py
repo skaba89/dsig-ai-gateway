@@ -395,7 +395,7 @@ def cleanup_candidate(cid: str, label: str) -> None:
         "inspect", "--type=container", "--format", '{{index .Config.Labels "dsig.qualification"}}', cid
     )
     require(found == label, "candidate_ownership_not_verified")
-    docker("rm", "-f", "-v", cid)
+    docker("rm", "-f", cid)
 
 
 def create_candidate(label: str, result: dict[str, Any], args: list[str]) -> str:
