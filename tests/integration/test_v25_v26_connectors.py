@@ -64,7 +64,7 @@ class CitingOllama(FakeOllama):
             self.calls.append(json.loads(request.content))
             return httpx.Response(200, json={
                 "message": {"content": "Joindre une attestation fiscale à la réponse administrative [1]."},
-                "eval_count": 16, "prompt_eval_count": 100,
+                "eval_count": 16, "done": True, "prompt_eval_count": 100,
             })
         return super().handler(request)
 

@@ -63,7 +63,7 @@ class Engine:
                 if engine.failing:
                     self.reply(500, {"error": "panne provoquée"})
                 else:
-                    self.reply(200, {"message": {"content": "ok"}, "prompt_eval_count": 5, "eval_count": 2})
+                    self.reply(200, {"message": {"content": "ok"}, "done": True, "prompt_eval_count": 5, "eval_count": 2})
 
             def log_message(self, *_) -> None:
                 pass
