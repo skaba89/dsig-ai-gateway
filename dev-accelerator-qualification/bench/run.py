@@ -29,6 +29,9 @@ ARMS = {
     "profil_mcp": {"flags": ["--strict-mcp-config"], "module": False},
     "profil_mcp+module": {"flags": ["--strict-mcp-config"], "module": True},
 }
+# Opt-in only. Do not silently add paid trials to existing commands.
+DEFAULT_ARMS = tuple(ARMS)
+ARMS["essentiel"] = {"flags": ["--strict-mcp-config", "--disable-slash-commands"], "module": False}
 ALLOWED = [
     "Read",
     "Edit",
@@ -247,16 +250,32 @@ def main() -> int:
     parser.add_argument("--model", default="haiku")
     parser.add_argument("--reps", type=int, default=3)
     parser.add_argument("--tasks", nargs="*", default=list(TASKS), choices=list(TASKS))
-    parser.add_argument("--arms", nargs="*", default=list(ARMS), choices=list(ARMS))
+    parser.add_argument("--arms", nargs="*", default=list(DEFAULT_ARMS), choices=list(ARMS))
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if args.reps < 1 or any(not values or len(set(values)) != len(values)
                             for values in (args.arms, args.tasks)):
         parser.error("Plan vide ou doublon")
+    if "essentiel" in args.arms and "actuel" not in args.arms:
+        parser.error("Le profil essentiel requiert la référence actuel")
     for field in ("baseline", "candidate"):
         ref = getattr(args, field) + "^{commit}"
         sha = sh(["git", "rev-parse", "--verify", "--end-of-options", ref], REPO, check=True).stdout.strip()
         setattr(args, field, sha)
+    if "essentiel" in args.arms:
+        if args.out.exists() or args.out.is_symlink():
+            parser.error("Choisir un nouveau fichier de résultats")
+        if not (Path(os.environ.get("DSIG_BENCH_VENV", "")) / "bin/python").is_file() or not os.environ.get(
+            "DSIG_BENCH_VENV"
+        ):
+            parser.error("DSIG_BENCH_VENV absent ou incomplet")
+        help_text = sh(["claude", "--help"], REPO, check=True).stdout
+        if any(flag not in help_text for flag in ARMS["essentiel"]["flags"]):
+            parser.error("Profil essentiel indisponible sur ce client")
+        if "diagnostiquer_ci" in args.tasks:
+            source = Path(os.environ.get("DSIG_BENCH_CI_LOG", ""))
+            if not source.is_file() or source.stat().st_size == 0:
+                parser.error("DSIG_BENCH_CI_LOG absent ou vide")
     client = sh(["claude", "--version"], REPO, check=True).stdout.strip()
     rows = []
     for rep in range(args.reps):
