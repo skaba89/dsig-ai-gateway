@@ -65,7 +65,8 @@ def py_tests(work: Path, *targets: str) -> bool:
 
 
 def tests_untouched(work: Path) -> bool:
-    return not sh(["git", "status", "--porcelain", "--", "tests"], work).stdout.strip()
+    status = sh(["git", "status", "--porcelain", "--", "tests"], work)
+    return status.returncode == 0 and not status.stdout.strip()
 
 
 # --- tâche 1 : défaut réel injecté dans l'admission des inférences -------------------
@@ -120,7 +121,10 @@ def test_json(tmp_path):
 
 def check_feature(work: Path, answer: str) -> bool:
     hidden = work / "tests/unit/test_hidden_json.py"
-    hidden.write_text(HIDDEN, encoding="utf-8")
+    if not tests_untouched(work):
+        return False
+    with hidden.open("x", encoding="utf-8") as stream:
+        stream.write(HIDDEN)
     try:
         return py_tests(work, "tests/unit/test_npm_licences.py", "tests/unit/test_hidden_json.py")
     finally:
@@ -208,29 +212,32 @@ def trial(arm: str, task: str, args: argparse.Namespace) -> dict:
             data = json.loads(done.stdout)
         except (subprocess.TimeoutExpired, json.JSONDecodeError) as exc:
             return {"arm": arm, "task": task, "success": False, "error": type(exc).__name__}
-        data = data[-1] if isinstance(data, list) else data
-        usage = data.get("usage") or {}
-        tokens = {
-            k: usage.get(k, 0)
-            for k in (
-                "input_tokens",
-                "cache_creation_input_tokens",
-                "cache_read_input_tokens",
-                "output_tokens",
-            )
-        }
+        if isinstance(data, list) and data:
+            data = data[-1]
+        if not isinstance(data, dict):
+            return {"arm": arm, "task": task, "success": False, "error": "InvalidResponse"}
+        tokens = token_counts(data.get("usage"))
         return {
             "arm": arm,
             "task": task,
-            "success": check(work, data.get("result") or ""),
+            "success": (not done.returncode and not data.get("is_error")
+                        and check(work, data.get("result") or "")),
             "tokens": tokens,
-            "tokens_processed": sum(tokens.values()),
+            "tokens_processed": sum(tokens.values()) if tokens else None,
             "turns": data.get("num_turns"),
             "seconds": round(time.monotonic() - started, 1),
             "list_price_usd": data.get("total_cost_usd"),
             "denials": len(data.get("permission_denials") or []),
             "stop": data.get("subtype"),
         }
+
+
+def token_counts(usage: dict | None) -> dict | None:
+    """Ne pas confondre une mesure absente avec zéro token consommé."""
+    fields = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
+    if not isinstance(usage, dict) or any(type(usage.get(k)) is not int or usage[k] < 0 for k in fields):
+        return None
+    return {k: usage[k] for k in fields}
 
 
 def main() -> int:
@@ -243,7 +250,14 @@ def main() -> int:
     parser.add_argument("--arms", nargs="*", default=list(ARMS), choices=list(ARMS))
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    client = sh(["claude", "--version"], REPO).stdout.strip()
+    if args.reps < 1 or any(not values or len(set(values)) != len(values)
+                            for values in (args.arms, args.tasks)):
+        parser.error("Plan vide ou doublon")
+    for field in ("baseline", "candidate"):
+        ref = getattr(args, field) + "^{commit}"
+        sha = sh(["git", "rev-parse", "--verify", "--end-of-options", ref], REPO, check=True).stdout.strip()
+        setattr(args, field, sha)
+    client = sh(["claude", "--version"], REPO, check=True).stdout.strip()
     rows = []
     for rep in range(args.reps):
         for task in args.tasks:
@@ -258,6 +272,7 @@ def main() -> int:
                     "model": args.model,
                     "baseline": args.baseline,
                     "candidate": args.candidate,
+                    "plan": {"tasks": args.tasks, "arms": args.arms, "reps": args.reps},
                     "rows": rows,
                 }
                 args.out.write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
