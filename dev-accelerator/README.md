@@ -60,9 +60,24 @@ aussi les propriétaires concernés selon docs/OWNERSHIP.md. Il complète gitlea
 python3 dev-accelerator/delivery.py --since 2026-12-01
 ```
 
-Délai médian de fusion et taux de CI verte au premier passage, lus sur GitHub ; tokens lus dans les journaux locaux de
-Claude Code et Codex pour ce dossier. Coûts, quotas des fournisseurs et usage de Cursor restent à null : aucune source
-locale ne les donne.
+Le tableau mesure le délai médian de fusion des PR créées depuis la date incluse et la réussite initiale
+des workflows de ces PR. Il requiert GitHub CLI authentifié avec lecture des PR et des exécutions Actions.
+Le paramètre `--repo propriétaire/nom` choisit le dépôt GitHub. Les compteurs Claude Code et Codex restent
+ceux du dossier local. Coûts, quotas fournisseurs et consommation Cursor restent à `null`.
+
+Une observation de CI correspond à une PR et un identifiant de workflow. Le premier numéro d'exécution de
+chaque couple est retenu, quel que soit le nom de branche. En cas de relance, le tableau demande la
+[première tentative](https://docs.github.com/en/rest/actions/workflow-runs#get-a-workflow-run-attempt).
+Une erreur de lecture interrompt la commande. Aucune relance n'est déclenchée.
+
+- `total` compte les premiers passages avec conclusion success, failure ou timed_out.
+  `taux` vaut `reussis / total`, ou `null` si le dénominateur est nul.
+- `sans_conclusion_exploitable` compte les premiers passages annulés, en cours ou non mesurables.
+  Une réussite ultérieure ne les remplace pas.
+- `executions_sans_lien` compte les exécutions sans PR unique ou sans identifiant de workflow.
+  Si ce compteur est positif, le taux reste inconnu et les compteurs ne couvrent que les liens exploitables.
+- Au plafond de 1 000 PR ou exécutions, `tronque` vaut vrai et les champs de CI valent `null`.
+  Les chiffres des PR concernent alors uniquement les PR récupérées. Réduire la période avec `--since`.
 
 ## Mémoire
 
