@@ -1,6 +1,8 @@
+import io
 import json
 import os
 import shutil
+import sys
 import tempfile
 import unittest
 from collections import Counter
@@ -124,3 +126,56 @@ class TestEngine(unittest.TestCase):
             engine.context("example")
         with self.assertRaises(ValueError):
             engine.execute(engine.argparse.Namespace(task="test", value="tests/../app/foo.py"))
+
+
+class HistoryTests(unittest.TestCase):
+    def test_runs_and_omissions(self):
+        item = json.dumps(dict(task="context", exit=0, omitted={"duplicate": 2}, query="confidentiel"))
+        code, output = engine.history([item, item, '{"task":"test","exit":3}', item], 500)
+        self.assertEqual(code, 1)
+        self.assertNotIn("confidentiel", output)
+        self.assertEqual(json.loads(output), {
+            "tasks": {"context": 3, "test": 1}, "nonzero": {"test": 1},
+            "omitted": {"duplicate": 6}, "older": 0,
+            "recent": [["context", 0, 2], ["test", 3, 1], ["context", 0, 1]],
+        })
+
+    def test_bounded_suffix_keeps_failure_totals(self):
+        rows = [json.dumps({"task": "ci", "exit": i % 2}) for i in range(1000)]
+        for budget in (110, 150, 500):
+            status, data = engine.history(iter(rows), budget)
+            self.assertLessEqual(len(data.encode()), budget)
+            self.assertEqual(status, 1)
+            summary = json.loads(data)
+            self.assertEqual(summary["nonzero"], {"ci": 500})
+            self.assertGreater(summary["older"], 0)
+            self.assertEqual(summary["recent"], [["ci", i % 2, 1] for i in range(summary["older"], 1000)])
+
+    def test_invalid_input(self):
+        for line in ("invalid", "[]", '{"task":"private","exit":0}', '{"task":"ci","exit":true}',
+                     '{"task":"test","exit":0,"omitted":{"unknown":1}}'):
+            with self.assertRaises(ValueError):
+                engine.history([line], 1000)
+        for budget in (0, 10, 65537):
+            with self.assertRaises(ValueError):
+                engine.history([], budget)
+        self.assertEqual(engine.history([], 100)[0], 0)
+
+    def test_history_cli(self):
+        for data, expected in [('{"task":"context","exit":1}', 1), ('{"task":"logs","exit":0}', 0),
+                               ('{"task":"test","exit":0}\ninvalid', 2)]:
+            with (
+                patch.object(sys, "argv", ["engine.py", "history", "--budget", "160"]),
+                patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(data.encode()))),
+                patch.object(sys, "stdout", io.TextIOWrapper(io.BytesIO())) as output,
+                patch.object(sys, "stderr", io.TextIOWrapper(io.BytesIO())) as errors,
+            ):
+                self.assertEqual(engine.main(), expected)
+                result = output.buffer.getvalue()
+                if expected == 2:
+                    self.assertEqual(result, b"")
+                else:
+                    errors.flush()
+                    self.assertEqual(errors.buffer.getvalue(), b"")
+                    self.assertLessEqual(len(result), 160)
+                    self.assertEqual(json.loads(result)["older"], 0)

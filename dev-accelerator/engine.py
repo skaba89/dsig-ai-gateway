@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 import time
-from collections import Counter
+from collections import Counter, deque
 from pathlib import Path
 
 CODE = {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".sh", ".ps1", ".sql", ".css"}
@@ -138,6 +138,55 @@ def ci_logs(run_id, repo):
         yield name, run("gh", "api", f"repos/{repo}/actions/jobs/{job}/logs").splitlines()
 
 
+def history(records, budget):
+    """Keep global counts and a bounded, chronological suffix of consecutive runs."""
+    if not 1 <= budget <= 65536:
+        raise ValueError("invalid budget")
+    recent = deque(maxlen=budget // 10)
+    totals = Counter()
+    failures = Counter()
+    omitted = Counter()
+    for line in records:
+        event = json.loads(line)
+        if not isinstance(event, dict):
+            raise ValueError("invalid event")
+        task, code = event["task"], event["exit"]
+        if task not in ("context", "logs", "ci", "test", "usage") or type(code) is not int:
+            raise ValueError("invalid operation")
+        if not -(2**31) <= code < 2**32:
+            raise ValueError("invalid exit")
+        counts = event.get("omitted", {})
+        if not isinstance(counts, dict):
+            raise ValueError("invalid omissions")
+        for key, count in counts.items():
+            if key not in ("budget", "duplicate", "sensitive") or type(count) is not int or count < 0:
+                raise ValueError("invalid omission")
+            omitted[key] += count
+        totals[task] += 1
+        if code:
+            failures[task] += 1
+        if recent and recent[-1][:2] == [task, code]:
+            recent[-1][2] += 1
+        else:
+            recent.append([task, code, 1])
+
+    # The summary is mandatory, even if the budget forces every detail out.
+    summary = dict(tasks=totals, nonzero=failures, omitted=omitted, older=totals.total(), recent=[])
+    prefix = json.dumps(summary, separators=(",", ":"))
+    if len(prefix) + 1 > budget:
+        raise ValueError("budget too small")
+    available = budget - len(prefix) - 1
+    for row in reversed(recent):
+        size = len(json.dumps(row, separators=(",", ":"))) + bool(summary["recent"])
+        if size > available:
+            break
+        available -= size
+        summary["recent"].append(row)
+        summary["older"] -= row[2]
+    summary["recent"].reverse()
+    return int(bool(failures)), json.dumps(summary, separators=(",", ":")) + "\n"
+
+
 def dashboard(records):
     groups = {}
     for record in records:
@@ -220,6 +269,8 @@ def execute(args):
         args.omitted = Counter()
         data = context(args.value, args.budget, args.omitted)
         return int(not data), data
+    if args.task == "history":
+        return history(sys.stdin, args.budget)
     if args.task == "dashboard":
         return 0, json.dumps(dashboard(sys.stdin)) + "\n"
     if args.task == "test":
@@ -247,11 +298,11 @@ def execute(args):
 def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="task", required=True)
-    for task in ("context", "logs", "ci", "test", "dashboard", "usage"):
+    for task in ("context", "logs", "ci", "test", "dashboard", "usage", "history"):
         sub = commands.add_parser(task)
         if task in ("context", "ci", "test"):
             sub.add_argument("value")
-        if task == "context":
+        if task in ("context", "history"):
             sub.add_argument("--budget", type=int, default=4000)
         if task == "ci":
             sub.add_argument("--repo", help="owner/name, dépôt courant par défaut")
@@ -268,7 +319,7 @@ def main():
         code, output = 2, ""
         print(type(exc).__name__, file=sys.stderr)
     sys.stdout.buffer.write(output.encode())
-    if args.task != "dashboard":
+    if args.task not in ("dashboard", "history"):
         print(json.dumps(dict(task=args.task, exit=code, ms=round(1000*(time.monotonic()-start), 2),
                               tools=calls, bytes=len(output.encode()),
                               omitted=dict(getattr(args, "omitted", {})))), file=sys.stderr)

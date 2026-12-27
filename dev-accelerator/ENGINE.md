@@ -43,3 +43,25 @@ ni de coût fournisseur n'est démontré par ces tests.
 Utilisation : en cas de CI rouge, lancer le diagnostic local sur un journal
 autorisé, reproduire la cible affichée, corriger la cause et relancer les tests.
 Ne pas publier le contenu brut des logs, même en cas d'erreur.
+
+## DEV07 — Historique compact
+
+Depuis la racine du dépôt, résumer les événements JSONL du moteur avant de reprendre une tâche.
+
+```sh
+python3 dev-accelerator/engine.py history --budget 512 < "$HOME/dsig.jsonl"
+```
+
+Utiliser un journal par dépôt et uniquement les événements JSON du moteur. Conserver le fichier source pour
+le tableau de bord et le diagnostic. Les champs libres, les requêtes, les temps et les coûts sont exclus du résumé.
+Le budget inclut le saut de ligne final en UTF-8 (4 000 octets par défaut, plafond de 65 536).
+
+- `tasks` et `nonzero` comptent toutes les opérations et les sorties non nulles par type.
+- `omitted` additionne les lignes de contexte omises par cause.
+- `recent` conserve les séries consécutives les plus récentes dans l'ordre chronologique.
+  Chaque triplet donne l'opération, le code de sortie et le nombre de répétitions.
+- `older` compte les événements exclus de ce détail. Les totaux les incluent toujours.
+
+Le code de sortie vaut 0 si tous les événements ont réussi ou si le journal est vide. Il vaut 1 dès qu'une
+sortie non nulle est présente, y compris pour une recherche sans résultat. Un événement invalide ou un budget
+insuffisant pour les compteurs obligatoires donne 2 sans résumé partiel. Un résumé ne vaut pas validation CI.
