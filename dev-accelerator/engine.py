@@ -180,6 +180,11 @@ def diagnose(lines):
             "targets": sorted(targets), "excerpt": "\n".join(masked)[-EXCERPT:]}
 
 
+def compact(result, *, github_failure=False):
+    return {"failed": github_failure or result["failed"], "cause": result["cause"],
+            "target_count": len(result["targets"])}
+
+
 def ci_logs(run_id, repo):
     """Journaux par l'API des jobs : `gh run view --log-failed` peut rendre un texte vide sans erreur."""
     path = f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100"
@@ -343,8 +348,12 @@ def execute(args):
         jobs = [{"job": name, **diagnose(log)} for name, log in ci_logs(args.value, repo)]
         if not jobs:
             raise RuntimeError("no failed job")
+        if getattr(args, "compact", False):
+            jobs = [compact(job, github_failure=True) for job in jobs]
         return 1, json.dumps(jobs, ensure_ascii=False, indent=1) + "\n"
     result = diagnose(sys.stdin)
+    if getattr(args, "compact", False):
+        result = compact(result)
     return int(result["failed"]), json.dumps(result, ensure_ascii=False, indent=1) + "\n"
 
 
@@ -357,6 +366,8 @@ def main():
             sub.add_argument("value")
         if task in ("context", "symbol", "history"):
             sub.add_argument("--budget", type=int, default=4000)
+        if task in ("logs", "ci"):
+            sub.add_argument("--compact", action="store_true", help="omettre tout texte libre")
         if task == "ci":
             sub.add_argument("--repo", help="owner/name, dépôt courant par défaut")
         if task == "usage":

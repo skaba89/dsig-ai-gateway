@@ -84,3 +84,13 @@ les alias et les affectations ne sont pas résolus. Les fichiers candidats illis
 syntaxe est incompatible avec le Python installé alimentent `omitted.unparsed`. Vérifier les omissions
 avant de conclure à l'absence d'une définition. Le budget, les codes de retour et le journal JSONL
 suivent les conventions de `context`.
+
+### Triage compact
+
+Depuis ce dossier, utiliser `python engine.py logs --compact` sur stdin ou
+`python engine.py ci 123 --repo organisation/depot --compact` (gh, lecture Actions).
+Chaque objet contient uniquement failed, cause et target_count (cibles distinctes).
+Pour ci, la liste suit l’ordre des jobs en échec et failed reste vrai même si la
+cause est inconnue. Le code de sortie reste 1 en cas d’échec, 0 pour logs sans
+signal, 2 pour une erreur technique ou aucun job en échec sur ci. Relancer localement
+sans l’option pour accéder aux extraits et aux cibles. Le volume lu reste identique.
