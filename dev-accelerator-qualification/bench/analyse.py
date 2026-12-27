@@ -7,11 +7,14 @@ import argparse
 import json
 import math
 import random
+import re
 import statistics
 import sys
 from pathlib import Path
 
-COMPARISONS = (("actuel", "profil_mcp"), ("profil_mcp", "profil_mcp+module"))
+TARGET = ("actuel", "essentiel")
+COMPARISONS = (("actuel", "profil_mcp"), ("profil_mcp", "profil_mcp+module"), TARGET)
+TASKS = {"corriger", "localiser", "diagnostiquer_ci", "ajouter_option"}
 
 
 def interval(values: list[float]) -> tuple[float, float]:
@@ -47,6 +50,8 @@ def index_trials(data):
                 or len(plan["tasks"]) != len(tasks) or len(plan["arms"]) != len(arms)
                 or type(plan["reps"]) is not int or plan["reps"] != len(reps)):
             raise ValueError("Plan inachevé")
+    if "essentiel" in arms and "actuel" not in arms:
+        raise ValueError("Référence manquante")
     return arms
 
 
@@ -101,6 +106,32 @@ def comparison(before, after, key):
     return f"{median:+.1%}", f"[{low:+.1%} ; {high:+.1%}]", len(values), lost, decision
 
 
+def target_verdict(data):
+    """Gate for the new objective, separate from the historical 30% rule."""
+    arms = index_trials(data)
+    if not all(name in arms for name in TARGET) or "plan" not in data:
+        return "INCOMPLET"
+    if not re.fullmatch(r"[a-fA-F0-9]{40}|[a-fA-F0-9]{64}", data.get("baseline", "")):
+        return "INCOMPLET"
+    plan = data["plan"]
+    if set(plan["tasks"]) != TASKS or plan["reps"] < 3:
+        return "INCOMPLET"
+    before, after = (arms[name] for name in TARGET)
+    savings = []
+    passed = True
+    for pair, row in before.items():
+        other = after[pair]
+        a, b = (metric(item, "tokens_processed") for item in (row, other))
+        if not a or not b or not row.get("tokens") or not other.get("tokens"):
+            return "INCOMPLET"
+        passed &= all(item["success"] and item.get("stop") == "success" for item in (row, other))
+        savings.append(1 - b / a)
+    low, _ = interval(savings)
+    if not passed or statistics.median(savings) <= 0.50 or low <= 0.50:
+        return "NO-GO"
+    return "GO"
+
+
 def report(data):
     arms = index_trials(data)
     print(f"\n## {data['model']} ({data['client']}), {len(data['rows'])} essais\n")
@@ -115,7 +146,7 @@ def report(data):
         ]
         cells.append(aggregate(rows, "list_price_usd", ".2f", sum))
         print(f"| {arm} | {sum(r['success'] for r in rows)}/{len(rows)} | " + " | ".join(cells) + " |")
-    print("\n| Comparaison | Mesure | Réduction médiane | IC 95 % | Paires | Succès perdus | Gain tokens |")
+    print("\n| Comparaison | Mesure | Réduction médiane | IC 95 % | Paires | Succès perdus | Gain ≥ 30 % |")
     print("|---|---|---|---|---|---|---|")
     decisions = []
     for before, after in COMPARISONS:
@@ -144,12 +175,20 @@ def report(data):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("files", nargs="+", type=Path)
-    parser.add_argument("--require-gain", action="store_true", help="exiger le gain sur chaque comparaison")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--exceed-50", action="store_true", help="exiger le gain strict du profil essentiel")
+    mode.add_argument("--require-gain", action="store_true", help="exiger le gain sur chaque comparaison")
     args = parser.parse_args()
     failed = incomplete = False
     for path in args.files:
         try:
-            decisions = report(json.loads(path.read_text(encoding="utf-8")))
+            data = json.loads(path.read_text(encoding="utf-8"))
+            decisions = report(data)
+            if args.exceed_50 or any(row["arm"] == "essentiel" for row in data["rows"]):
+                strict = target_verdict(data)
+                print(f"\n{path.name} — objectif strict > 50 % sur tâches complètes — {strict}")
+                if args.exceed_50:
+                    decisions = [strict]
         except (ValueError, KeyError, TypeError, OSError, OverflowError) as error:
             print(f"{path.name} — rapport invalide ({error})", file=sys.stderr)
             return 2
@@ -157,7 +196,7 @@ def main():
             print(f"{path.name} — comparaison de tokens indisponible", file=sys.stderr)
             incomplete = True
         failed |= "NO-GO" in decisions
-    return 2 if incomplete else int(args.require_gain and failed)
+    return 2 if incomplete else int((args.require_gain or args.exceed_50) and failed)
 
 
 if __name__ == "__main__":

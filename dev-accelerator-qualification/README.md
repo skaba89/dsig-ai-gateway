@@ -56,3 +56,9 @@ le contrôle porte sur les tâches, bras et répétitions observés. Il ne peut 
 entièrement absente. Les résultats d'origine et les révisions figées restent inchangés.
 
 Voir la [réévaluation du 26 décembre](REVUE-2026-12-26.md).
+
+## Objectifs du 27 décembre 2026
+
+Le [protocole de vérification](OBJECTIFS-2026-12-27.md) distingue les tokens du démarrage, les mesures
+appariées sur quatre tâches et la maturité. Le profil Claude Code `essentiel` est facultatif. Aucune
+exécution supplémentaire n'est ajoutée au banc par défaut.

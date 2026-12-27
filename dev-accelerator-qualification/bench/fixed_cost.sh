@@ -7,8 +7,13 @@ measure() {
   local name="$1" dir="$2"; shift 2
   (cd "$dir" && "$@" claude -p "Réponds exactement: OK" --model "$model" --output-format json \
     --no-session-persistence "${flags[@]}" </dev/null) |
-    jq -c --arg n "$name" --arg m "$model" '(if type=="array" then .[-1] else . end) | {configuration: $n, modele: $m,
-      tokens_entree: (.usage | .input_tokens + .cache_creation_input_tokens + .cache_read_input_tokens)}'
+    jq -ce --arg n "$name" --arg m "$model" '
+      (if type=="array" then .[-1] else . end)
+      | if .is_error or .subtype != "success" or .result != "OK" then error("appel non valide") else .usage end
+      | [.input_tokens, .cache_creation_input_tokens, .cache_read_input_tokens]
+      | if all(.[]; type=="number" and .>=0 and .==floor) and add>0
+        then {configuration: $n, modele: $m, tokens_entree: add}
+        else error("compteurs manquants ou invalides") end'
 }
 flags=(); measure "actuelle" "$plain" env
 flags=(); measure "sans connecteurs claude.ai" "$plain" env ENABLE_CLAUDEAI_MCP_SERVERS=false
