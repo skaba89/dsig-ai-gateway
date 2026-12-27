@@ -65,3 +65,22 @@ Le budget inclut le saut de ligne final en UTF-8 (4 000 octets par défaut, plaf
 Le code de sortie vaut 0 si tous les événements ont réussi ou si le journal est vide. Il vaut 1 dès qu'une
 sortie non nulle est présente, y compris pour une recherche sans résultat. Un événement invalide ou un budget
 insuffisant pour les compteurs obligatoires donne 2 sans résumé partiel. Un résumé ne vaut pas validation CI.
+
+## Localiser une déclaration Python
+
+```sh
+python3 dev-accelerator/engine.py symbol ValkeyQuotas._release --budget 512
+python3 dev-accelerator/engine.py symbol OllamaClient
+```
+
+Utiliser cette commande pour obtenir le chemin, le numéro de ligne et le nom qualifié d'une classe ou
+d'une fonction. Un nom simple conserve les homonymes. Un nom qualifié sélectionne le suffixe exact.
+Les recherches de références ou de corps de fonctions restent accessibles avec `context`.
+
+Le moteur présélectionne les fichiers Python suivis avec ripgrep ou git grep, puis analyse leur syntaxe
+avec la bibliothèque standard. Il ne les importe pas. Il exclut aussi les noms de fichiers sensibles.
+Le résultat ne contient ni corps, ni commentaires, ni valeurs par défaut. Les définitions dynamiques,
+les alias et les affectations ne sont pas résolus. Les fichiers candidats illisibles en UTF-8 ou dont la
+syntaxe est incompatible avec le Python installé alimentent `omitted.unparsed`. Vérifier les omissions
+avant de conclure à l'absence d'une définition. Le budget, les codes de retour et le journal JSONL
+suivent les conventions de `context`.

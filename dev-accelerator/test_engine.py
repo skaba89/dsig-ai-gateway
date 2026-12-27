@@ -179,3 +179,52 @@ class HistoryTests(unittest.TestCase):
                     self.assertEqual(errors.buffer.getvalue(), b"")
                     self.assertLessEqual(len(result), 160)
                     self.assertEqual(json.loads(result)["older"], 0)
+
+
+class SymbolTests(unittest.TestCase):
+    def test_ast_with_ripgrep_or_git(self):
+        self.exercise_search()
+
+    def test_git_fallback(self):
+        which = shutil.which
+        with patch("engine.shutil.which", side_effect=lambda tool: None if tool == "rg" else which(tool)):
+            self.exercise_search()
+
+    def exercise_search(self):
+        with tempfile.TemporaryDirectory() as temp:
+            cwd = Path.cwd()
+            os.chdir(temp)
+            try:
+                engine.run("git", "init")
+                source = (
+                    "raise RuntimeError('never import')\n"
+                    "class First:\n"
+                    "    async def lookup(self, value='private text'): pass\n"
+                    "class Second:\n"
+                    "    def lookup(self): pass\n"
+                    "# def lookup(): pass\n"
+                    "other = 'def lookup()'\n"
+                )
+                for name in ("app.py", "untracked.py", "secrets.py", "generated.py"):
+                    Path(name).write_text(source, encoding="utf-8")
+                Path("invalid.py").write_text("def lookup(:", encoding="utf-8")
+                engine.run("git", "add", "app.py", "secrets.py", "generated.py", "invalid.py")
+                expected = "app.py:3:First.lookup\n"
+                self.assertEqual(engine.symbol("First.lookup"), expected)
+                self.assertEqual(engine.symbol("lookup"), expected + "app.py:5:Second.lookup\n")
+                omitted = Counter()
+                self.assertEqual(engine.symbol("lookup", len(expected.encode()), omitted), expected)
+                self.assertEqual(omitted, {"budget": 1, "unparsed": 1})
+                self.assertEqual(engine.symbol("other"), "")
+            finally:
+                os.chdir(cwd)
+
+    def test_invalid_queries(self):
+        for query in ("", "a..b", "a.*", "../values", "a\nb", "--help"):
+            with self.assertRaises(ValueError):
+                engine.symbol(query)
+
+    def test_history(self):
+        status, result = engine.history(['{"task":"symbol","exit":1,"omitted":{"unparsed":2}}'], 256)
+        self.assertEqual(status, 1)
+        self.assertEqual(json.loads(result)["omitted"], {"unparsed": 2})

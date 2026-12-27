@@ -1,5 +1,6 @@
 """Local context selection and CI triage. Run from a trusted checkout root."""
 import argparse
+import ast
 import json
 import re
 import shutil
@@ -106,6 +107,56 @@ def context(query, budget=4000, omitted=None):
     return "".join(lines)
 
 
+def symbol(query, budget=4000, omitted=None):
+    """Locate Python declarations without importing code or printing source lines."""
+    parts = query.split(".")
+    if budget < 1 or not all(part.isidentifier() for part in parts):
+        raise ValueError("expected a Python name or qualified name")
+    omitted = Counter() if omitted is None else omitted
+    files = sorted(n for n in run("git", "ls-files", "-z").split("\0")
+                   if n.endswith(".py") and eligible(n) and not BLOCK_DATA.search(n)
+                   and not SENSITIVE.search(n))
+    matches = []
+    for i in range(0, len(files), 32):
+        batch = files[i:i+32]
+        if shutil.which("rg"):
+            paths = run("rg", "--no-config", "-0lF", "--", parts[-1], *batch, allowed=(0, 1))
+        else:
+            paths = run("git", "--literal-pathspecs", "grep", "-zlIF", "-e", parts[-1],
+                        "--", *batch, allowed=(0, 1))
+        hits = {path.replace("\\", "/") for path in paths.split("\0")}
+        for name in batch:
+            if name not in hits:
+                continue
+            try:
+                tree = ast.parse(Path(name).read_text(encoding="utf-8-sig"))
+            except (SyntaxError, UnicodeError, RecursionError, ValueError):
+                omitted["unparsed"] += 1
+                continue
+            stack = [(tree, "")]
+            while stack:
+                node, parent = stack.pop()
+                if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                    parent = f"{parent}.{node.name}" if parent else node.name
+                    if parent == query or parent.endswith("." + query):
+                        matches.append((name, node.lineno, parent))
+                stack.extend((child, parent) for child in ast.iter_child_nodes(node))
+
+    lines = []
+    for name, lineno, qualified in sorted(matches):
+        line = f"{name}:{lineno}:{qualified}\n"
+        if SENSITIVE.search(line):
+            omitted["sensitive"] += 1
+            continue
+        size = len(line.encode())
+        if size > budget:
+            omitted["budget"] += 1
+            continue
+        lines.append(line)
+        budget -= size
+    return "".join(lines)
+
+
 def failing_part(lines):
     """Sortie de la première étape en échec, sans horodatage, couleur ni script recopié."""
     stamp = re.compile(r"^\ufeff?\d{4}-\d\d-\d\dT[\d:.]+Z |\x1b\[[0-9;]*m")
@@ -151,7 +202,7 @@ def history(records, budget):
         if not isinstance(event, dict):
             raise ValueError("invalid event")
         task, code = event["task"], event["exit"]
-        if task not in ("context", "logs", "ci", "test", "usage") or type(code) is not int:
+        if task not in ("context", "symbol", "logs", "ci", "test", "usage") or type(code) is not int:
             raise ValueError("invalid operation")
         if not -(2**31) <= code < 2**32:
             raise ValueError("invalid exit")
@@ -159,7 +210,8 @@ def history(records, budget):
         if not isinstance(counts, dict):
             raise ValueError("invalid omissions")
         for key, count in counts.items():
-            if key not in ("budget", "duplicate", "sensitive") or type(count) is not int or count < 0:
+            if (key not in ("budget", "duplicate", "sensitive", "unparsed")
+                    or type(count) is not int or count < 0):
                 raise ValueError("invalid omission")
             omitted[key] += count
         totals[task] += 1
@@ -265,9 +317,10 @@ def execute(args):
             raise ValueError("expected YYYY-MM-DD")
         data = usage(Path.home(), root, args.since)
         return int(not data["tokens"]), json.dumps(data, ensure_ascii=False, indent=1) + "\n"
-    if args.task == "context":
+    if args.task in ("context", "symbol"):
         args.omitted = Counter()
-        data = context(args.value, args.budget, args.omitted)
+        select = symbol if args.task == "symbol" else context
+        data = select(args.value, args.budget, args.omitted)
         return int(not data), data
     if args.task == "history":
         return history(sys.stdin, args.budget)
@@ -298,11 +351,11 @@ def execute(args):
 def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="task", required=True)
-    for task in ("context", "logs", "ci", "test", "dashboard", "usage", "history"):
+    for task in ("context", "symbol", "logs", "ci", "test", "dashboard", "usage", "history"):
         sub = commands.add_parser(task)
-        if task in ("context", "ci", "test"):
+        if task in ("context", "symbol", "ci", "test"):
             sub.add_argument("value")
-        if task in ("context", "history"):
+        if task in ("context", "symbol", "history"):
             sub.add_argument("--budget", type=int, default=4000)
         if task == "ci":
             sub.add_argument("--repo", help="owner/name, dépôt courant par défaut")
