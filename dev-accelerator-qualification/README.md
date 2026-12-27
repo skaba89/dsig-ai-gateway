@@ -62,3 +62,24 @@ Voir la [réévaluation du 26 décembre](REVUE-2026-12-26.md).
 Le [protocole de vérification](OBJECTIFS-2026-12-27.md) distingue les tokens du démarrage, les mesures
 appariées sur quatre tâches et la maturité. Le profil Claude Code `essentiel` est facultatif. Aucune
 exécution supplémentaire n'est ajoutée au banc par défaut.
+
+### DEV11 — Rejeu du 20 décembre 2026
+
+Sur 149 commits hors fusion des références locales entre le 19 décembre à 20 h UTC
+et le 22 à 0 h UTC, 106 ont renvoyé 292 runs Actions (224 réussites, 62 annulations,
+6 échecs). Après le réglage 6a6943b, retenir les six échecs de ci et associer à chacun,
+par identifiant croissant, le prochain run ci réussi disponible sans réemploi.
+Pour le job « lint + sast + unit », les étapes GitHub déterminent avant rejeu les
+attendus (4 Ruff, 2 tests unitaires, 6 succès). Aucun job commun avec les 64 précédents.
+
+Voir corpus/ci_20261220.json et results/ci_20261220.json. Les 12 classifications
+concordent. Échantillon apparié sur une journée et un seul job, sans validation
+externe ni estimation du taux réel en production. Aucun gain de tokens mesuré.
+
+Depuis ce dossier, récupérer chaque journal dans un dossier privé via
+`gh api repos/skaba89/dsig-ai-gateway/actions/jobs/<job>/logs` en lecture
+Actions (préserver les octets UTF-8). Lancer `python ci_holdout.py --logs DOSSIER_PRIVE` avec les fichiers
+`<job>.log` hors dépôt. Le SHA-256 porte sur UTF-8 sans BOM, CRLF convertis en LF,
+sans LF finaux. Sortie 0 si concordance, 1 si divergence, 2 sans score pour une
+collecte incomplète (expiration possible chez GitHub). Ne jamais versionner les logs.
+Tests locaux via `python -m unittest test_ci_holdout`.
