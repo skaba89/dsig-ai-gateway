@@ -5,6 +5,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from argparse import Namespace
 from collections import Counter
 from pathlib import Path
 from unittest.mock import patch
@@ -13,6 +14,24 @@ import engine
 
 
 class TestEngine(unittest.TestCase):
+    def test_compact_logs(self):
+        for log, code in (("private", 0), ("private\nFound 2 errors.", 1)):
+            with patch("sys.stdin", io.StringIO(log)):
+                status, output = engine.execute(Namespace(task="logs", compact=True))
+            self.assertEqual(status, code)
+            self.assertEqual(json.loads(output), dict(failed=bool(code), target_count=0,
+                                                      cause="lint" if code else "autre"))
+
+    def test_compact_ci(self):
+        args = Namespace(task="ci", compact=True, value="42", repo="org/repo")
+        with patch("engine.ci_logs", return_value=[("private", []), ("name", ["Found 1 error."])]):
+            status, output = engine.execute(args)
+        self.assertEqual(status, 1)
+        self.assertEqual(json.loads(output), [dict(failed=True, cause=c, target_count=0)
+                                              for c in ("autre", "lint")])
+        with patch("engine.ci_logs", return_value=[]), self.assertRaises(RuntimeError):
+            engine.execute(args)
+
     def test_context(self):
         self.check_context()
 
