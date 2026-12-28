@@ -1,0 +1,139 @@
+name: dev-accelerator-security
+# Qualification V4.8 : versions de Python, Windows, laboratoire MCP réel sans réseau, couverture. Aucun secret.
+on:
+  pull_request:
+    paths:
+      - "dev-accelerator/**"
+      - .github/workflows/dev-accelerator-security.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dev-accelerator-security-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  versions:
+    name: python ${{ matrix.python }} (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: "${{ github.event.pull_request.head.sha || github.sha }}"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "${{ matrix.python }}" }
+      - name: tests du module
+        run: python -B -m unittest discover -s dev-accelerator
+      - name: Windows PowerShell 5.1
+        if: runner.os == 'Windows' && matrix.python == '3.12'
+        shell: powershell
+        run: |
+          if ($PSVersionTable.PSVersion.Major -ne 5) { throw 'PowerShell 5.1 attendu' }
+          powershell.exe -NoProfile -File dev-accelerator\dsig.ps1 python matrix
+          if ($LASTEXITCODE -ne 0) { throw "code $LASTEXITCODE" }
+          powershell.exe -NoProfile -File dev-accelerator\dsig.ps1 inconnu
+          if ($LASTEXITCODE -ne 2) { throw "code $LASTEXITCODE, 2 attendu" }
+          exit 0
+      - name: PowerShell 7
+        if: runner.os == 'Windows' && matrix.python == '3.12'
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File dev-accelerator/dsig.ps1 skills verify
+          if ($LASTEXITCODE -ne 0) { throw "code $LASTEXITCODE" }
+          exit 0
+      - name: Git Bash
+        if: runner.os == 'Windows' && matrix.python == '3.12'
+        shell: bash
+        run: sh dev-accelerator/dsig.sh mcp verify --root .
+      - name: qualification Windows
+        if: runner.os == 'Windows' && matrix.python == '3.12'
+        shell: bash
+        run: |
+          mkdir preuves-brutes
+          python -B dev-accelerator/dsig.py security qualify --sortie preuves-brutes/windows.json
+          python -B dev-accelerator/dsig.py evidence export preuves-brutes preuves
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'Windows' && matrix.python == '3.12'
+        with: { name: preuves-windows, path: preuves, retention-days: 30 }
+
+  laboratoire:
+    name: laboratoire MCP réel, couverture et preuves
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      COVERAGE_RCFILE: ${{ github.workspace }}/.couverture/rc
+      LABO: ${{ github.workspace }}/.couverture/labo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: "${{ github.event.pull_request.head.sha || github.sha }}"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      - name: environnements jetables, versions et empreintes verrouillées
+        run: |
+          echo "coverage==7.18.1 --hash=sha256:a7932ac79214a137152d1512cf39c428d84be0c9310bbef7a1f9e52a4a05d049" > "$RUNNER_TEMP/outils.txt"
+          for name in corrige vulnerable; do
+            python -m venv "$RUNNER_TEMP/$name"
+            "$RUNNER_TEMP/$name/bin/pip" install -q --require-hashes --only-binary :all: --no-deps -r dev-accelerator/v48/mcp-lab.lock.txt
+          done
+          "$RUNNER_TEMP/corrige/bin/pip" install -q --require-hashes --only-binary :all: --no-deps -r "$RUNNER_TEMP/outils.txt"
+          "$RUNNER_TEMP/vulnerable/bin/pip" install -q --require-hashes --only-binary :all: --no-deps -r dev-accelerator/v48/mcp-lab-vulnerable.txt
+          mkdir -p "$LABO"
+          printf '%s\n' '[run]' 'branch = True' 'parallel = True' 'patch = subprocess' 'sigterm = True' \
+            "source = $GITHUB_WORKSPACE/dev-accelerator" "data_file = $GITHUB_WORKSPACE/.couverture/donnees" > "$COVERAGE_RCFILE"
+      - name: laboratoire GHSA et isolation, réseau externe coupé
+        working-directory: dev-accelerator
+        run: |
+          isole() { sudo unshare -n -- sh -c 'ip link set lo up && exec sudo -u "$SUDO_USER" -- "$@"' _ "$@"; }
+          isole env COVERAGE_RCFILE="$COVERAGE_RCFILE" "$RUNNER_TEMP/vulnerable/bin/python" -B -m devsec.mcp_lab --attendu vulnerable > "$LABO/vulnerable.json"
+          isole env COVERAGE_RCFILE="$COVERAGE_RCFILE" "$RUNNER_TEMP/corrige/bin/python" -B -m coverage run -m devsec.mcp_lab --attendu corrige > "$LABO/corrige.json"
+          grep -h '"statut"' "$LABO"/*.json
+      - name: le laboratoire refuse un réseau ouvert
+        working-directory: dev-accelerator
+        run: |
+          code=0; "$RUNNER_TEMP/corrige/bin/python" -B -m coverage run -m devsec.mcp_lab || code=$?
+          test "$code" = 2
+      - name: couverture par module, 95 % des lignes et 90 % des branches
+        run: |
+          py="$RUNNER_TEMP/corrige/bin/python"
+          "$py" -m coverage run -m unittest discover -s dev-accelerator
+          "$py" -m coverage combine -q
+          "$py" -m coverage report -m --include='*/devsec/*,*/dsig.py'
+          "$py" -m coverage json -q --include='*/devsec/*,*/dsig.py' -o "$LABO/couverture.json"
+          "$py" - "$LABO/couverture.json" <<'FIN'
+          import json, sys
+          bad = []
+          for name, item in json.load(open(sys.argv[1]))["files"].items():
+              x = item["summary"]
+              lines = x["covered_lines"] / (x["num_statements"] or 1) if x["num_statements"] else 1
+              branches = x["covered_branches"] / x["num_branches"] if x["num_branches"] else 1
+              if lines < 0.95 or branches < 0.90:
+                  bad.append(f"{name} : lignes {lines:.1%}, branches {branches:.1%}")
+          print("\n".join(bad) or "seuils atteints pour chaque module")
+          sys.exit(bool(bad))
+          FIN
+      - name: qualification Linux et preuves masquées
+        if: "!cancelled()"
+        run: |
+          mkdir preuves-brutes
+          code=0; "$RUNNER_TEMP/corrige/bin/python" -B dev-accelerator/dsig.py security qualify --labo "$LABO" --sortie preuves-brutes/linux.json || code=$?
+          cp "$LABO"/corrige.json "$LABO"/vulnerable.json preuves-brutes/
+          python -B dev-accelerator/dsig.py evidence export preuves-brutes preuves
+          python -B dev-accelerator/dsig.py evidence verify preuves
+          python -B dev-accelerator/dsig.py report preuves/linux.json >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: "!cancelled()"
+        with: { name: preuves-linux, path: preuves, retention-days: 30 }
