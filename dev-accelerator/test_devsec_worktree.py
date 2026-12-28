@@ -103,17 +103,16 @@ class Operations(Corpus):
 
     def test_remotes_submodule_and_partial_clone(self):
         remote, clone = self.base / "distant.git", self.base / "clone partiel"
+        url = "file://" + remote.as_posix()  # forme acceptée par Git sous Linux et Windows, sans encodage
         self.git("clone", "-q", "--bare", str(self.repo), str(remote))
         self.git("config", "uploadpack.allowFilter", "true", cwd=remote)
-        self.git("remote", "add", "origin", remote.as_uri())
+        self.git("remote", "add", "origin", url)
         self.git("fetch", "-q", "origin")
         self.git("push", "-q", "origin", "main")
-        self.git("submodule", "--quiet", "add", remote.as_uri(), "sous module")
+        self.git("submodule", "--quiet", "add", url, "sous module")
         self.git("commit", "-qm", "sous-module")
         self.assertIn("sous module", self.git("submodule", "status"))
-        self.git(
-            "clone", "-q", "--no-local", "--filter=blob:none", "--no-checkout", remote.as_uri(), str(clone)
-        )
+        self.git("clone", "-q", "--no-local", "--filter=blob:none", "--no-checkout", url, str(clone))
         self.assertIn("?", self.git("rev-list", "--objects", "--missing=print", "HEAD", cwd=clone))
         self.git("checkout", "-q", "main", cwd=clone)
         self.assertEqual((clone / "a.txt").read_bytes(), b"un\n")
