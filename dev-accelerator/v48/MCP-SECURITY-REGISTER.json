@@ -1,0 +1,68 @@
+{
+ "schema": 1,
+ "updated": "2026-12-28",
+ "note": "Aucun serveur n'est approuvé. Une approbation est une décision DSIG : statut APPROVED, version exacte, empreintes, date et approbateur.",
+ "components": [
+  {
+   "name": "mcp-server-git",
+   "ecosystem": "pypi",
+   "package": "mcp-server-git",
+   "publisher": "Model Context Protocol",
+   "class": "officiel",
+   "repository": "https://github.com/modelcontextprotocol/servers",
+   "license": "MIT",
+   "status": "UNDER_REVIEW",
+   "cost": "aucun",
+   "installed_version": null,
+   "approved_versions": [],
+   "forbidden": "<= 2026.12.18",
+   "candidate": {
+    "version": "2026.12.25",
+    "tag": "v2.10.0",
+    "commit": "aeb33c4a7f9761f1428760579209344cbb7cb997",
+    "attestation": "PyPI Trusted Publishing, présente",
+    "sha256": [
+     "7420e1946536158379cb3c3ffc770932b8db39cac3af4a70ab1457e2df5dec19",
+     "30978685836de52eaed0576e35141fa9d9ae461597c070c3a92c276afe7196d5"
+    ]
+   },
+   "transports": [
+    "stdio"
+   ],
+   "permissions": {
+    "tools": [
+     "git_status",
+     "git_diff_unstaged",
+     "git_diff_staged",
+     "git_diff",
+     "git_diff_summary",
+     "git_log",
+     "git_show",
+     "git_branch",
+     "git_remote"
+    ],
+    "paths": "un seul dépôt, option --repository obligatoire",
+    "network": "aucun",
+    "write": false
+   },
+   "dependencies": [
+    "click",
+    "gitpython",
+    "mcp",
+    "pydantic"
+   ],
+   "last_qualified": null,
+   "sources": [
+    {
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-wmqp-mjqx-wrvr",
+     "consulted": "2026-12-28"
+    },
+    {
+     "url": "https://pypi.org/project/mcp-server-git/2026.12.25/",
+     "consulted": "2026-12-28"
+    }
+   ]
+  }
+ ],
+ "exceptions": []
+}

@@ -1,0 +1,53 @@
+name: dev-accelerator-mcp-gate
+# Bloque un serveur MCP non approuvé, vulnérable ou dont les droits changent. Lecture seule, aucun secret.
+on:
+  pull_request:
+    paths:
+      - "**/.mcp.json"
+      - ".mcp.json"
+      - ".cursor/**"
+      - ".codex/**"
+      - "**/requirements*.txt"
+      - "**/requirements*.in"
+      - "**/package.json"
+      - "dev-accelerator/devsec/**"
+      - "dev-accelerator/v48/*.json"
+      - .github/workflows/dev-accelerator-mcp-gate.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dev-accelerator-mcp-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: registre MCP, versions et avis
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: dev-accelerator
+    steps:
+      # v7.0.1, figée par empreinte
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      - name: registre valide
+        run: python -B -m devsec.mcpgate validate
+      - name: avis de sécurité à jour (OSV et éditeur)
+        env: { GITHUB_TOKEN: "${{ github.token }}" }
+        run: python -B -m devsec.mcpgate refresh --cache "$RUNNER_TEMP/avis.json"
+      - name: porte bloquante
+        env: { BASE: "origin/${{ github.base_ref || 'main' }}" }
+        run: python -B -m devsec.mcpgate check --root .. --cache "$RUNNER_TEMP/avis.json" --base "$BASE"
+      - name: témoin, une version vulnérable est bien refusée
+        run: |
+          mkdir -p "$RUNNER_TEMP/temoin" && cd "$RUNNER_TEMP/temoin" && git init -q
+          echo '{"mcpServers":{"git":{"command":"uvx","args":["mcp-server-git==2026.12.18"]}}}' > .mcp.json
+          cd "$GITHUB_WORKSPACE/dev-accelerator"
+          if python -B -m devsec.mcpgate check --root "$RUNNER_TEMP/temoin" --cache "$RUNNER_TEMP/avis.json" > "$RUNNER_TEMP/temoin.json"; then
+            echo "la porte a laissé passer une version vulnérable"; exit 1
+          fi
+          grep -q GHSA-wmqp-mjqx-wrvr "$RUNNER_TEMP/temoin.json"
