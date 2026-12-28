@@ -8,6 +8,8 @@ import sys
 from itertools import combinations
 from pathlib import Path
 
+from devsec.redact import redact, redact_git
+
 HERE = Path(__file__).resolve().parent
 
 
@@ -15,7 +17,12 @@ def git(*args):
     exe = shutil.which("git")
     if not exe:
         raise FileNotFoundError("git")
-    return subprocess.check_output([exe, *args], text=True, encoding="utf-8").strip()  # noqa: S603 - no shell
+    done = subprocess.run([exe, *args], capture_output=True, text=True, encoding="utf-8")  # noqa: S603 - no shell
+    if done.returncode:
+        error = redact_git(done.stderr)
+        print(error, file=sys.stderr)
+        raise subprocess.CalledProcessError(done.returncode, ["git", *map(redact, args)], stderr=error)
+    return done.stdout.strip()
 
 
 def validate(plan):
@@ -54,7 +61,7 @@ def conflicts(branches, base):
             [shutil.which("git"), "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", a, b],
             capture_output=True, text=True, encoding="utf-8")
         if result.returncode not in (0, 1):
-            raise RuntimeError(result.stderr.strip() or "git merge-tree (Git 2.38 requis)")
+            raise RuntimeError(redact_git(result.stderr).strip() or "git merge-tree (Git 2.38 requis)")
         clash = [x for x in result.stdout.split("\0")[1:] if x] if result.returncode else []
         found.append({"branches": [one, two], "conflicts": clash,
                       "shared": sorted((touched[0] & touched[1]) - set(clash))})
