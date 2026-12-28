@@ -1,0 +1,354 @@
+{
+ "schema": 1,
+ "fetched_at": "2026-12-28T08:26:46+00:00",
+ "packages": {
+  "pypi/mcp-server-git": {
+   "complete": true,
+   "advisories": [
+    {
+     "id": "GHSA-22r3-h6hh-63g4",
+     "severity": "high",
+     "source": "éditeur",
+     "range": "< 2026.12.5",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-22r3-h6hh-63g4"
+    },
+    {
+     "id": "GHSA-33p6-82cm-6c2c",
+     "severity": "high",
+     "source": "éditeur",
+     "range": "2026.11.27",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-33p6-82cm-6c2c"
+    },
+    {
+     "id": "GHSA-3r4g-w7c3-fqrx",
+     "severity": "critical",
+     "source": "éditeur",
+     "range": "< 2026.12.5",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-3r4g-w7c3-fqrx"
+    },
+    {
+     "id": "GHSA-3vc8-qc33-7g2j",
+     "severity": "low",
+     "source": "éditeur",
+     "range": ">= 2026.11.4, < 2026.12.18",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-3vc8-qc33-7g2j"
+    },
+    {
+     "id": "GHSA-3whj-m8jj-x97q",
+     "severity": "medium",
+     "source": "éditeur",
+     "range": "< 2026.11.27",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-3whj-m8jj-x97q"
+    },
+    {
+     "id": "GHSA-5cgr-j3jf-jw3v",
+     "severity": "medium",
+     "source": "osv",
+     "range": "0.2.0 || 0.3.0 || 0.4.0 || 0.4.1 || 0.5.0 || 0.5.1 || 0.6.0 || 0.6.1 || 0.6.2 || 2025.1.14 || 2025.7.1 || < 2025.9.25",
+     "url": "https://osv.dev/vulnerability/GHSA-5cgr-j3jf-jw3v"
+    },
+    {
+     "id": "GHSA-5cgr-j3jf-jw3v",
+     "severity": "medium",
+     "source": "éditeur",
+     "range": "< 2025.9.25",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-5cgr-j3jf-jw3v"
+    },
+    {
+     "id": "GHSA-5pwg-5xfw-x322",
+     "severity": "medium",
+     "source": "éditeur",
+     "range": "< 2026.11.27",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-5pwg-5xfw-x322"
+    },
+    {
+     "id": "GHSA-6663-fm5v-gqm5",
+     "severity": "high",
+     "source": "éditeur",
+     "range": "< 2026.11.27",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-6663-fm5v-gqm5"
+    },
+    {
+     "id": "GHSA-6c7c-7g2v-v7qx",
+     "severity": "high",
+     "source": "éditeur",
+     "range": "< 2026.12.5",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-6c7c-7g2v-v7qx"
+    },
+    {
+     "id": "GHSA-6g9w-qjjm-36hh",
+     "severity": "low",
+     "source": "éditeur",
+     "range": ">= 2026.10.28, < 2026.12.5",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-6g9w-qjjm-36hh"
+    },
+    {
+     "id": "GHSA-6hqx-gqrx-c5r2",
+     "severity": "high",
+     "source": "éditeur",
+     "range": "< 2026.11.11",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-6hqx-gqrx-c5r2"
+    },
+    {
+     "id": "GHSA-72h3-v69g-xwxj",
+     "severity": "critical",
+     "source": "éditeur",
+     "range": "< 2026.12.5",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-72h3-v69g-xwxj"
+    },
+    {
+     "id": "GHSA-74v6-p7q4-hj96",
+     "severity": "medium",
+     "source": "éditeur",
+     "range": "<= 2026.11.27",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-74v6-p7q4-hj96"
+    },
+    {
+     "id": "GHSA-87qg-cmw8-jc5m",
+     "severity": "high",
+     "source": "éditeur",
+     "range": "< 2026.11.18",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-87qg-cmw8-jc5m"
+    },
+    {
+     "id": "GHSA-8wv7-r664-7594",
+     "severity": "high",
+     "source": "éditeur",
+     "range": "< 2026.11.18",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-8wv7-r664-7594"
+    },
+    {
+     "id": "GHSA-9mfh-3wgg-p688",
+     "severity": "low",
+     "source": "éditeur",
+     "range": "< 2026.12.5",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-9mfh-3wgg-p688"
+    },
+    {
+     "id": "GHSA-9vjp-x34c-xg6v",
+     "severity": "high",
+     "source": "éditeur",
+     "range": ">= 2026.11.4, < 2026.11.18",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-9vjp-x34c-xg6v"
+    },
+    {
+     "id": "GHSA-9xwc-hfwc-8w59",
+     "severity": "medium",
+     "source": "osv",
+     "range": "0.2.0 || 0.3.0 || 0.4.0 || 0.4.1 || 0.5.0 || 0.5.1 || 0.6.0 || 0.6.1 || 0.6.2 || 2025.1.14 || 2025.11.25 || 2025.7.1 || 2025.9.25 || < 2025.12.18",
+     "url": "https://osv.dev/vulnerability/GHSA-9xwc-hfwc-8w59"
+    },
+    {
+     "id": "GHSA-9xwc-hfwc-8w59",
+     "severity": "medium",
+     "source": "éditeur",
+     "range": "< 2025.12.18",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-9xwc-hfwc-8w59"
+    },
+    {
+     "id": "GHSA-c3ph-h254-3cg4",
+     "severity": "high",
+     "source": "éditeur",
+     "range": "< 2026.12.5",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-c3ph-h254-3cg4"
+    },
+    {
+     "id": "GHSA-crwj-9h86-9238",
+     "severity": "critical",
+     "source": "éditeur",
+     "range": "< 2026.12.5",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-crwj-9h86-9238"
+    },
+    {
+     "id": "GHSA-f33v-89w7-f9vc",
+     "severity": "medium",
+     "source": "éditeur",
+     "range": "< 2026.11.27",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-f33v-89w7-f9vc"
+    },
+    {
+     "id": "GHSA-f3r7-67gq-3pp6",
+     "severity": "high",
+     "source": "éditeur",
+     "range": "2026.11.27",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-f3r7-67gq-3pp6"
+    },
+    {
+     "id": "GHSA-h2g3-rwxm-xfm3",
+     "severity": "high",
+     "source": "éditeur",
+     "range": ">= 2026.11.4, < 2026.11.18",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-h2g3-rwxm-xfm3"
+    },
+    {
+     "id": "GHSA-j22h-9j4x-23w5",
+     "severity": "medium",
+     "source": "osv",
+     "range": "0.2.0 || 0.3.0 || 0.4.0 || 0.4.1 || 0.5.0 || 0.5.1 || 0.6.0 || 0.6.1 || 0.6.2 || 2025.1.14 || 2025.11.25 || 2025.7.1 || 2025.9.25 || < 2025.12.18",
+     "url": "https://osv.dev/vulnerability/GHSA-j22h-9j4x-23w5"
+    },
+    {
+     "id": "GHSA-j22h-9j4x-23w5",
+     "severity": "medium",
+     "source": "éditeur",
+     "range": "< 2025.12.18",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-j22h-9j4x-23w5"
+    },
+    {
+     "id": "GHSA-j4hr-p3xr-v32q",
+     "severity": "high",
+     "source": "éditeur",
+     "range": "<= 2026.11.27",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-j4hr-p3xr-v32q"
+    },
+    {
+     "id": "GHSA-jc92-w368-24f3",
+     "severity": "high",
+     "source": "éditeur",
+     "range": "< 2026.12.5",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-jc92-w368-24f3"
+    },
+    {
+     "id": "GHSA-m7x8-g56j-mf4q",
+     "severity": "high",
+     "source": "éditeur",
+     "range": "2026.11.27",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-m7x8-g56j-mf4q"
+    },
+    {
+     "id": "GHSA-p8rj-2xm4-cpcj",
+     "severity": "low",
+     "source": "éditeur",
+     "range": ">= 2026.11.4, < 2026.12.5",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-p8rj-2xm4-cpcj"
+    },
+    {
+     "id": "GHSA-pjvq-3c9r-6h2q",
+     "severity": "critical",
+     "source": "éditeur",
+     "range": "< 2026.12.5",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-pjvq-3c9r-6h2q"
+    },
+    {
+     "id": "GHSA-pm7p-vphh-2cg7",
+     "severity": "high",
+     "source": "éditeur",
+     "range": "< 2026.11.18",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-pm7p-vphh-2cg7"
+    },
+    {
+     "id": "GHSA-q74p-4wrc-q7w6",
+     "severity": "medium",
+     "source": "éditeur",
+     "range": ">= 2026.10.28, < 2026.11.11",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-q74p-4wrc-q7w6"
+    },
+    {
+     "id": "GHSA-q89q-hqvh-9586",
+     "severity": "medium",
+     "source": "éditeur",
+     "range": "< 2026.12.5",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-q89q-hqvh-9586"
+    },
+    {
+     "id": "GHSA-qf89-h82f-h5r5",
+     "severity": "low",
+     "source": "éditeur",
+     "range": ">= 2026.11.4, < 2026.11.27",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-qf89-h82f-h5r5"
+    },
+    {
+     "id": "GHSA-r2q8-f657-4r56",
+     "severity": "medium",
+     "source": "éditeur",
+     "range": "< 2026.11.18",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-r2q8-f657-4r56"
+    },
+    {
+     "id": "GHSA-v8h9-x96f-6g9w",
+     "severity": "high",
+     "source": "éditeur",
+     "range": "< 2026.12.5",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-v8h9-x96f-6g9w"
+    },
+    {
+     "id": "GHSA-vjqx-cfc4-9h6v",
+     "severity": "medium",
+     "source": "osv",
+     "range": "0.2.0 || 0.3.0 || 0.4.0 || 0.4.1 || 0.5.0 || 0.5.1 || 0.6.0 || 0.6.1 || 0.6.2 || 2025.1.14 || 2025.11.25 || 2025.12.18 || 2025.7.1 || 2025.9.25 || < 2026.1.14",
+     "url": "https://osv.dev/vulnerability/GHSA-vjqx-cfc4-9h6v"
+    },
+    {
+     "id": "GHSA-vjqx-cfc4-9h6v",
+     "severity": "medium",
+     "source": "éditeur",
+     "range": "< 2026.1.14",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-vjqx-cfc4-9h6v"
+    },
+    {
+     "id": "GHSA-vv37-2wgg-9rq6",
+     "severity": "high",
+     "source": "éditeur",
+     "range": "<= 2026.11.27",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-vv37-2wgg-9rq6"
+    },
+    {
+     "id": "GHSA-w766-5x43-whvw",
+     "severity": "medium",
+     "source": "éditeur",
+     "range": "< 2026.10.28",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-w766-5x43-whvw"
+    },
+    {
+     "id": "GHSA-wmqp-mjqx-wrvr",
+     "severity": "high",
+     "source": "éditeur",
+     "range": "<= 2026.12.18",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-wmqp-mjqx-wrvr"
+    },
+    {
+     "id": "GHSA-wvv2-676g-r57j",
+     "severity": "medium",
+     "source": "éditeur",
+     "range": ">= 2026.11.4, < 2026.11.27",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-wvv2-676g-r57j"
+    },
+    {
+     "id": "GHSA-xg98-h8vw-5545",
+     "severity": "critical",
+     "source": "éditeur",
+     "range": "< 2026.12.5",
+     "url": "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-xg98-h8vw-5545"
+    },
+    {
+     "id": "PYSEC-2026-1621",
+     "severity": "high",
+     "source": "osv",
+     "range": "0.2.0 || 0.3.0 || 0.4.0 || 0.4.1 || 0.5.0 || 0.5.1 || 0.6.0 || 0.6.1 || 0.6.2 || 2025.1.14 || 2025.7.1 || < 2025.9.25",
+     "url": "https://osv.dev/vulnerability/PYSEC-2026-1621"
+    },
+    {
+     "id": "PYSEC-2026-1622",
+     "severity": "high",
+     "source": "osv",
+     "range": "0.2.0 || 0.3.0 || 0.4.0 || 0.4.1 || 0.5.0 || 0.5.1 || 0.6.0 || 0.6.1 || 0.6.2 || 2025.1.14 || 2025.11.25 || 2025.7.1 || 2025.9.25 || < 2025.12.18",
+     "url": "https://osv.dev/vulnerability/PYSEC-2026-1622"
+    },
+    {
+     "id": "PYSEC-2026-1623",
+     "severity": "high",
+     "source": "osv",
+     "range": "0.2.0 || 0.3.0 || 0.4.0 || 0.4.1 || 0.5.0 || 0.5.1 || 0.6.0 || 0.6.1 || 0.6.2 || 2025.1.14 || 2025.11.25 || 2025.7.1 || 2025.9.25 || < 2025.12.18",
+     "url": "https://osv.dev/vulnerability/PYSEC-2026-1623"
+    },
+    {
+     "id": "PYSEC-2026-2630",
+     "severity": "high",
+     "source": "osv",
+     "range": "0.2.0 || 0.3.0 || 0.4.0 || 0.4.1 || 0.5.0 || 0.5.1 || 0.6.0 || 0.6.1 || 0.6.2 || 2025.1.14 || 2025.11.25 || 2025.12.18 || 2025.7.1 || 2025.9.25 || < 2026.1.14",
+     "url": "https://osv.dev/vulnerability/PYSEC-2026-2630"
+    }
+   ]
+  }
+ }
+}
