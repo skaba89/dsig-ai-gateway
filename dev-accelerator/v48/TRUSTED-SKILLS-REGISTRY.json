@@ -1,0 +1,387 @@
+{
+ "schema": 1,
+ "updated": "2026-12-28",
+ "note": "Aucun skill n'est approuvé par un outil. APPROVED exige une personne nommée (approuve_par), une date, une version, une licence et des tests PASS.",
+ "skills": [
+  {
+   "id": "dsig-architecture",
+   "description": "Évaluer une frontière de module ou une évolution de contrat.",
+   "origine": "DSIG, dev-accelerator/catalog.json",
+   "version": "catalogue 1b1c5f0",
+   "licence": "NOASSERTION",
+   "compatibilite": {
+    "claude": "INSTALLATION_TESTEE",
+    "codex": "INSTALLATION_TESTEE",
+    "cursor": "NOT_TESTED"
+   },
+   "sha256": "304857a2cda1eb1d9d816f44d5a0799938c58636950f0e0eab6ceae1543f9b72",
+   "scripts": [],
+   "permissions": [],
+   "reseau": false,
+   "tests": "STRUCTURE_PASS",
+   "date": "2026-12-28",
+   "statut": "UNDER_REVIEW"
+  },
+  {
+   "id": "dsig-clean-code",
+   "description": "Simplifier du code existant sans modifier son comportement.",
+   "origine": "DSIG, dev-accelerator/catalog.json",
+   "version": "catalogue 1b1c5f0",
+   "licence": "NOASSERTION",
+   "compatibilite": {
+    "claude": "INSTALLATION_TESTEE",
+    "codex": "INSTALLATION_TESTEE",
+    "cursor": "NOT_TESTED"
+   },
+   "sha256": "3e5fac4f0953c307c19b052bc899951bc4c77f57c99dd25103bfbc0b301444ca",
+   "scripts": [],
+   "permissions": [],
+   "reseau": false,
+   "tests": "STRUCTURE_PASS",
+   "date": "2026-12-28",
+   "statut": "UNDER_REVIEW"
+  },
+  {
+   "id": "dsig-fastapi",
+   "description": "Concevoir ou revoir un endpoint FastAPI.",
+   "origine": "DSIG, dev-accelerator/catalog.json",
+   "version": "catalogue 1b1c5f0",
+   "licence": "NOASSERTION",
+   "compatibilite": {
+    "claude": "INSTALLATION_TESTEE",
+    "codex": "INSTALLATION_TESTEE",
+    "cursor": "NOT_TESTED"
+   },
+   "sha256": "931d40247173fe192517b8c8a76094b85ac1a679b9654139867e7e5ed60a1e1a",
+   "scripts": [],
+   "permissions": [],
+   "reseau": false,
+   "tests": "STRUCTURE_PASS",
+   "date": "2026-12-28",
+   "statut": "UNDER_REVIEW"
+  },
+  {
+   "id": "dsig-react-next",
+   "description": "Développer une vue React ou Next.js.",
+   "origine": "DSIG, dev-accelerator/catalog.json",
+   "version": "catalogue 1b1c5f0",
+   "licence": "NOASSERTION",
+   "compatibilite": {
+    "claude": "INSTALLATION_TESTEE",
+    "codex": "INSTALLATION_TESTEE",
+    "cursor": "NOT_TESTED"
+   },
+   "sha256": "1db402243f9d17f67b05d78cb6d974589a84100b74e37f682ad3a42f86c8ae93",
+   "scripts": [],
+   "permissions": [],
+   "reseau": false,
+   "tests": "STRUCTURE_PASS",
+   "date": "2026-12-28",
+   "statut": "UNDER_REVIEW"
+  },
+  {
+   "id": "dsig-postgres",
+   "description": "Évaluer une requête ou une migration PostgreSQL.",
+   "origine": "DSIG, dev-accelerator/catalog.json",
+   "version": "catalogue 1b1c5f0",
+   "licence": "NOASSERTION",
+   "compatibilite": {
+    "claude": "INSTALLATION_TESTEE",
+    "codex": "INSTALLATION_TESTEE",
+    "cursor": "NOT_TESTED"
+   },
+   "sha256": "15f86c12c63becc47d97b8add97d238ddc307aff59da3419bb8bb7d7bc54b9af",
+   "scripts": [],
+   "permissions": [],
+   "reseau": false,
+   "tests": "STRUCTURE_PASS",
+   "date": "2026-12-28",
+   "statut": "UNDER_REVIEW"
+  },
+  {
+   "id": "dsig-tenant",
+   "description": "Contrôler le cloisonnement entre locataires.",
+   "origine": "DSIG, dev-accelerator/catalog.json",
+   "version": "catalogue 1b1c5f0",
+   "licence": "NOASSERTION",
+   "compatibilite": {
+    "claude": "INSTALLATION_TESTEE",
+    "codex": "INSTALLATION_TESTEE",
+    "cursor": "NOT_TESTED"
+   },
+   "sha256": "a1d40f18f04fac16c98bcc269909de090dd8f6a962f6cf1f5110172b3e9545b3",
+   "scripts": [],
+   "permissions": [],
+   "reseau": false,
+   "tests": "STRUCTURE_PASS",
+   "date": "2026-12-28",
+   "statut": "UNDER_REVIEW"
+  },
+  {
+   "id": "dsig-security",
+   "description": "Revoir les permissions et la confidentialité d'un changement.",
+   "origine": "DSIG, dev-accelerator/catalog.json",
+   "version": "catalogue 1b1c5f0",
+   "licence": "NOASSERTION",
+   "compatibilite": {
+    "claude": "INSTALLATION_TESTEE",
+    "codex": "INSTALLATION_TESTEE",
+    "cursor": "NOT_TESTED"
+   },
+   "sha256": "bac564a6adb8abf5e1bf265d94ed21ce47c8ec8fd91e3c13d5de2704185c74f9",
+   "scripts": [],
+   "permissions": [],
+   "reseau": false,
+   "tests": "STRUCTURE_PASS",
+   "date": "2026-12-28",
+   "statut": "UNDER_REVIEW"
+  },
+  {
+   "id": "dsig-tests",
+   "description": "Construire des tests unitaires et E2E reproductibles.",
+   "origine": "DSIG, dev-accelerator/catalog.json",
+   "version": "catalogue 1b1c5f0",
+   "licence": "NOASSERTION",
+   "compatibilite": {
+    "claude": "INSTALLATION_TESTEE",
+    "codex": "INSTALLATION_TESTEE",
+    "cursor": "NOT_TESTED"
+   },
+   "sha256": "a20f7731442a9c8da0dcc7e4b028aea88aa28c6a4f42d73becb1ac726ed5434b",
+   "scripts": [],
+   "permissions": [],
+   "reseau": false,
+   "tests": "STRUCTURE_PASS",
+   "date": "2026-12-28",
+   "statut": "UNDER_REVIEW"
+  },
+  {
+   "id": "dsig-ux",
+   "description": "Qualifier une interface responsive et accessible.",
+   "origine": "DSIG, dev-accelerator/catalog.json",
+   "version": "catalogue 1b1c5f0",
+   "licence": "NOASSERTION",
+   "compatibilite": {
+    "claude": "INSTALLATION_TESTEE",
+    "codex": "INSTALLATION_TESTEE",
+    "cursor": "NOT_TESTED"
+   },
+   "sha256": "463ec342ab0988e1432d6e1e14ad78cd1a7fa05cade1b616210f8020206481fe",
+   "scripts": [],
+   "permissions": [],
+   "reseau": false,
+   "tests": "STRUCTURE_PASS",
+   "date": "2026-12-28",
+   "statut": "UNDER_REVIEW"
+  },
+  {
+   "id": "dsig-offline",
+   "description": "Concevoir la synchronisation offline-first.",
+   "origine": "DSIG, dev-accelerator/catalog.json",
+   "version": "catalogue 1b1c5f0",
+   "licence": "NOASSERTION",
+   "compatibilite": {
+    "claude": "INSTALLATION_TESTEE",
+    "codex": "INSTALLATION_TESTEE",
+    "cursor": "NOT_TESTED"
+   },
+   "sha256": "085d2dfcfbe4e4b1ddf5d5bc7b997edc4c0c23dbfe149452ffd873104c398b59",
+   "scripts": [],
+   "permissions": [],
+   "reseau": false,
+   "tests": "STRUCTURE_PASS",
+   "date": "2026-12-28",
+   "statut": "UNDER_REVIEW"
+  },
+  {
+   "id": "dsig-devops",
+   "description": "Examiner une configuration de livraison Docker.",
+   "origine": "DSIG, dev-accelerator/catalog.json",
+   "version": "catalogue 1b1c5f0",
+   "licence": "NOASSERTION",
+   "compatibilite": {
+    "claude": "INSTALLATION_TESTEE",
+    "codex": "INSTALLATION_TESTEE",
+    "cursor": "NOT_TESTED"
+   },
+   "sha256": "5916d66d4dfa26901a87d5f9466deee71a44ad3550d6254dc54177d81e2d97fb",
+   "scripts": [],
+   "permissions": [],
+   "reseau": false,
+   "tests": "STRUCTURE_PASS",
+   "date": "2026-12-28",
+   "statut": "UNDER_REVIEW"
+  },
+  {
+   "id": "dsig-ci",
+   "description": "Diagnostiquer un échec GitHub Actions ou un long journal de build.",
+   "origine": "DSIG, dev-accelerator/catalog.json",
+   "version": "catalogue 1b1c5f0",
+   "licence": "NOASSERTION",
+   "compatibilite": {
+    "claude": "INSTALLATION_TESTEE",
+    "codex": "INSTALLATION_TESTEE",
+    "cursor": "NOT_TESTED"
+   },
+   "sha256": "dfbfa3dc2b263aacf77001aa705cbb05fcc10c0b04273bcc191947205d6e22a4",
+   "scripts": [],
+   "permissions": [],
+   "reseau": false,
+   "tests": "STRUCTURE_PASS",
+   "date": "2026-12-28",
+   "statut": "UNDER_REVIEW"
+  },
+  {
+   "id": "dsig-review",
+   "description": "Relire une pull request avant intégration.",
+   "origine": "DSIG, dev-accelerator/catalog.json",
+   "version": "catalogue 1b1c5f0",
+   "licence": "NOASSERTION",
+   "compatibilite": {
+    "claude": "INSTALLATION_TESTEE",
+    "codex": "INSTALLATION_TESTEE",
+    "cursor": "NOT_TESTED"
+   },
+   "sha256": "e8dedf110fd0a3e689a823bf57cb76698550971e43a32bf36eb31f57010120d8",
+   "scripts": [],
+   "permissions": [],
+   "reseau": false,
+   "tests": "STRUCTURE_PASS",
+   "date": "2026-12-28",
+   "statut": "UNDER_REVIEW"
+  },
+  {
+   "id": "dsig-conflicts",
+   "description": "Prévenir les conflits de fichiers entre agents.",
+   "origine": "DSIG, dev-accelerator/catalog.json",
+   "version": "catalogue 1b1c5f0",
+   "licence": "NOASSERTION",
+   "compatibilite": {
+    "claude": "INSTALLATION_TESTEE",
+    "codex": "INSTALLATION_TESTEE",
+    "cursor": "NOT_TESTED"
+   },
+   "sha256": "6640ad76d4aa59d4d7ca157adc08d77a496bd35c10fc56a982b9f7b57e821f77",
+   "scripts": [],
+   "permissions": [],
+   "reseau": false,
+   "tests": "STRUCTURE_PASS",
+   "date": "2026-12-28",
+   "statut": "UNDER_REVIEW"
+  },
+  {
+   "id": "dsig-tokens",
+   "description": "Limiter le contexte d'une tâche de développement.",
+   "origine": "DSIG, dev-accelerator/catalog.json",
+   "version": "catalogue 1b1c5f0",
+   "licence": "NOASSERTION",
+   "compatibilite": {
+    "claude": "INSTALLATION_TESTEE",
+    "codex": "INSTALLATION_TESTEE",
+    "cursor": "NOT_TESTED"
+   },
+   "sha256": "2343d54fd3e47c7b49680ab226d54c4adae8868563365d0e9512d060f09f6c85",
+   "scripts": [],
+   "permissions": [],
+   "reseau": false,
+   "tests": "STRUCTURE_PASS",
+   "date": "2026-12-28",
+   "statut": "UNDER_REVIEW"
+  },
+  {
+   "id": "dsig-search",
+   "description": "Localiser une définition et ses usages dans le dépôt.",
+   "origine": "DSIG, dev-accelerator/catalog.json",
+   "version": "catalogue 1b1c5f0",
+   "licence": "NOASSERTION",
+   "compatibilite": {
+    "claude": "INSTALLATION_TESTEE",
+    "codex": "INSTALLATION_TESTEE",
+    "cursor": "NOT_TESTED"
+   },
+   "sha256": "3f33929ae440ff9369ba4451f65886fcecdb3e6427a035f6523be93be9ee2026",
+   "scripts": [],
+   "permissions": [],
+   "reseau": false,
+   "tests": "STRUCTURE_PASS",
+   "date": "2026-12-28",
+   "statut": "UNDER_REVIEW"
+  },
+  {
+   "id": "dsig-memory",
+   "description": "Mettre à jour la mémoire technique versionnée.",
+   "origine": "DSIG, dev-accelerator/catalog.json",
+   "version": "catalogue 1b1c5f0",
+   "licence": "NOASSERTION",
+   "compatibilite": {
+    "claude": "INSTALLATION_TESTEE",
+    "codex": "INSTALLATION_TESTEE",
+    "cursor": "NOT_TESTED"
+   },
+   "sha256": "8594bb4bde58df0041e38afc64a6a5efd640c6468c4e42469bfd6f3d883abb84",
+   "scripts": [],
+   "permissions": [],
+   "reseau": false,
+   "tests": "STRUCTURE_PASS",
+   "date": "2026-12-28",
+   "statut": "UNDER_REVIEW"
+  },
+  {
+   "id": "dsig-parallel",
+   "description": "Répartir des lots entre worktrees indépendants.",
+   "origine": "DSIG, dev-accelerator/catalog.json",
+   "version": "catalogue 1b1c5f0",
+   "licence": "NOASSERTION",
+   "compatibilite": {
+    "claude": "INSTALLATION_TESTEE",
+    "codex": "INSTALLATION_TESTEE",
+    "cursor": "NOT_TESTED"
+   },
+   "sha256": "ae7d6c4070aab267ef8fb3270b4dae5843bf93cf28dea5c467f1dacf184e0bc2",
+   "scripts": [],
+   "permissions": [],
+   "reseau": false,
+   "tests": "STRUCTURE_PASS",
+   "date": "2026-12-28",
+   "statut": "UNDER_REVIEW"
+  },
+  {
+   "id": "dsig-gates",
+   "description": "Vérifier les contrôles qualité requis avant une PR.",
+   "origine": "DSIG, dev-accelerator/catalog.json",
+   "version": "catalogue 1b1c5f0",
+   "licence": "NOASSERTION",
+   "compatibilite": {
+    "claude": "INSTALLATION_TESTEE",
+    "codex": "INSTALLATION_TESTEE",
+    "cursor": "NOT_TESTED"
+   },
+   "sha256": "ea29910cb56bc591ce84dd0e349f387f86c7cf16688f8b3b7f28ce695e07e05e",
+   "scripts": [],
+   "permissions": [],
+   "reseau": false,
+   "tests": "STRUCTURE_PASS",
+   "date": "2026-12-28",
+   "statut": "UNDER_REVIEW"
+  },
+  {
+   "id": "dsig-qualification",
+   "description": "Préparer une décision de qualification production.",
+   "origine": "DSIG, dev-accelerator/catalog.json",
+   "version": "catalogue 1b1c5f0",
+   "licence": "NOASSERTION",
+   "compatibilite": {
+    "claude": "INSTALLATION_TESTEE",
+    "codex": "INSTALLATION_TESTEE",
+    "cursor": "NOT_TESTED"
+   },
+   "sha256": "4be7228c5cb92ea7aa56f88d0ea025d70189d8327cc373b6855118748c7cafb7",
+   "scripts": [],
+   "permissions": [],
+   "reseau": false,
+   "tests": "STRUCTURE_PASS",
+   "date": "2026-12-28",
+   "statut": "UNDER_REVIEW"
+  }
+ ]
+}
