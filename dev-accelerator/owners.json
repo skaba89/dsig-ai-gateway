@@ -62,7 +62,8 @@
       "dev-accelerator/test_devsec_redact.py",
       "dev-accelerator/test_devsec_core.py",
       "dev-accelerator/v48/SECRET-REDACTION-REPORT.md",
-      "dev-accelerator/v48/PR-OWNERSHIP-MATRIX.md"
+      "dev-accelerator/v48/PR-OWNERSHIP-MATRIX.md",
+      "dev-accelerator/v48/mcp-lab.lock.txt"
     ],
     "needs": []
   },
@@ -104,7 +105,9 @@
     "files": [
       "dev-accelerator/devsec/sessions.py",
       "dev-accelerator/test_devsec_sessions.py",
-      "dev-accelerator/v48/MCP-SESSION-ISOLATION-REPORT.md"
+      "dev-accelerator/v48/MCP-SESSION-ISOLATION-REPORT.md",
+      "dev-accelerator/devsec/mcp_lab.py",
+      "dev-accelerator/v48/mcp-lab-vulnerable.txt"
     ],
     "needs": [
       "redaction"
@@ -127,8 +130,7 @@
       "dev-accelerator/test_devsec_inventory.py",
       "dev-accelerator/v48/MCP-DEPENDENCY-INVENTORY.json",
       "dev-accelerator/v48/TRUSTED-SKILLS-REGISTRY.json",
-      "dev-accelerator/v48/SECURITY-SBOM.cdx.json",
-      "dev-accelerator/v48/mcp-lab.lock.txt"
+      "dev-accelerator/v48/SECURITY-SBOM.cdx.json"
     ],
     "needs": [
       "redaction"
