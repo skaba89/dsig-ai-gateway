@@ -1,0 +1,283 @@
+{
+ "schema": 1,
+ "consulted": "2026-12-28",
+ "scope": "Laboratoire MCP jetable. Le module Dev Accelerator n'a aucune dépendance à l'exécution.",
+ "source": "Métadonnées des paquets installés et PyPI",
+ "roots": [
+  "mcp-server-git"
+ ],
+ "project_servers": [],
+ "project_servers_note": "Aucun serveur MCP déclaré dans ce dépôt au 28 décembre 2026.",
+ "packages": {
+  "annotated-types": {
+   "version": "0.8.0",
+   "license": "MIT",
+   "requires_python": ">=3.10",
+   "requires": []
+  },
+  "anyio": {
+   "version": "4.16.0",
+   "license": "MIT",
+   "requires_python": ">=3.10",
+   "requires": [
+    "idna",
+    "typing-extensions"
+   ]
+  },
+  "attrs": {
+   "version": "26.1.0",
+   "license": "MIT",
+   "requires_python": ">=3.9",
+   "requires": []
+  },
+  "cffi": {
+   "version": "2.1.1",
+   "license": "MIT-0",
+   "requires_python": ">=3.10",
+   "requires": [
+    "pycparser"
+   ]
+  },
+  "click": {
+   "version": "8.5.1",
+   "license": "BSD-3-Clause",
+   "requires_python": ">=3.10",
+   "requires": []
+  },
+  "cryptography": {
+   "version": "51.0.1",
+   "license": "Apache-2.0 OR BSD-3-Clause",
+   "requires_python": "!=3.9.0,!=3.9.1,>=3.9",
+   "requires": [
+    "cffi",
+    "typing-extensions"
+   ]
+  },
+  "gitdb": {
+   "version": "4.0.12",
+   "license": "BSD-3-Clause",
+   "requires_python": ">=3.7",
+   "requires": [
+    "smmap"
+   ]
+  },
+  "gitpython": {
+   "version": "3.2.1",
+   "license": "BSD-3-Clause",
+   "requires_python": ">=3.8",
+   "requires": [
+    "gitdb",
+    "typing-extensions"
+   ]
+  },
+  "h11": {
+   "version": "0.16.0",
+   "license": "MIT",
+   "requires_python": ">=3.8",
+   "requires": []
+  },
+  "httpcore2": {
+   "version": "2.18.2",
+   "license": "BSD-3-Clause",
+   "requires_python": ">=3.11",
+   "requires": [
+    "h11",
+    "truststore"
+   ]
+  },
+  "httpx2": {
+   "version": "2.18.2",
+   "license": "BSD-3-Clause",
+   "requires_python": ">=3.11",
+   "requires": [
+    "anyio",
+    "httpcore2",
+    "idna",
+    "truststore",
+    "typing-extensions"
+   ]
+  },
+  "idna": {
+   "version": "3.22",
+   "license": "BSD-3-Clause",
+   "requires_python": ">=3.10",
+   "requires": []
+  },
+  "jsonschema": {
+   "version": "4.26.0",
+   "license": "MIT",
+   "requires_python": ">=3.10",
+   "requires": [
+    "attrs",
+    "jsonschema-specifications",
+    "referencing",
+    "rpds-py"
+   ]
+  },
+  "jsonschema-specifications": {
+   "version": "2025.9.1",
+   "license": "MIT",
+   "requires_python": ">=3.9",
+   "requires": [
+    "referencing"
+   ]
+  },
+  "mcp": {
+   "version": "2.4.1",
+   "license": "MIT",
+   "requires_python": ">=3.11",
+   "requires": [
+    "anyio",
+    "httpx2",
+    "jsonschema",
+    "mcp-types",
+    "opentelemetry-api",
+    "pydantic",
+    "pyjwt",
+    "python-multipart",
+    "sse-starlette",
+    "starlette",
+    "typing-extensions",
+    "typing-inspection",
+    "uvicorn"
+   ]
+  },
+  "mcp-server-git": {
+   "version": "2026.12.25",
+   "license": "MIT",
+   "requires_python": ">=3.11",
+   "requires": [
+    "click",
+    "gitpython",
+    "mcp",
+    "pydantic"
+   ]
+  },
+  "mcp-types": {
+   "version": "2.4.1",
+   "license": "MIT",
+   "requires_python": ">=3.11",
+   "requires": [
+    "pydantic",
+    "typing-extensions"
+   ]
+  },
+  "opentelemetry-api": {
+   "version": "1.46.2",
+   "license": "Apache-2.0",
+   "requires_python": ">=3.10",
+   "requires": [
+    "typing-extensions"
+   ]
+  },
+  "pycparser": {
+   "version": "3.12",
+   "license": "BSD-3-Clause",
+   "requires_python": ">=3.11",
+   "requires": []
+  },
+  "pydantic": {
+   "version": "2.14.4",
+   "license": "MIT",
+   "requires_python": ">=3.10",
+   "requires": [
+    "annotated-types",
+    "pydantic-core",
+    "typing-extensions",
+    "typing-inspection"
+   ]
+  },
+  "pydantic-core": {
+   "version": "2.50.5",
+   "license": "MIT",
+   "requires_python": ">=3.10",
+   "requires": [
+    "typing-extensions"
+   ]
+  },
+  "pyjwt": {
+   "version": "2.15.1",
+   "license": "MIT",
+   "requires_python": ">=3.9",
+   "requires": [
+    "cryptography",
+    "typing-extensions"
+   ]
+  },
+  "python-multipart": {
+   "version": "0.0.37",
+   "license": "Apache-2.0",
+   "requires_python": ">=3.11",
+   "requires": []
+  },
+  "referencing": {
+   "version": "0.37.0",
+   "license": "MIT",
+   "requires_python": ">=3.10",
+   "requires": [
+    "attrs",
+    "rpds-py",
+    "typing-extensions"
+   ]
+  },
+  "rpds-py": {
+   "version": "2026.12.2",
+   "license": "MIT",
+   "requires_python": ">=3.12",
+   "requires": []
+  },
+  "smmap": {
+   "version": "5.0.3",
+   "license": "BSD-3-Clause",
+   "requires_python": ">=3.7",
+   "requires": []
+  },
+  "sse-starlette": {
+   "version": "5.0.0",
+   "license": "BSD-3-Clause",
+   "requires_python": ">=3.11",
+   "requires": [
+    "anyio",
+    "starlette"
+   ]
+  },
+  "starlette": {
+   "version": "1.11.2",
+   "license": "BSD-3-Clause",
+   "requires_python": ">=3.11",
+   "requires": [
+    "anyio",
+    "typing-extensions"
+   ]
+  },
+  "truststore": {
+   "version": "0.10.5",
+   "license": "MIT",
+   "requires_python": ">=3.10",
+   "requires": []
+  },
+  "typing-extensions": {
+   "version": "4.16.0",
+   "license": "PSF-2.0",
+   "requires_python": ">=3.9",
+   "requires": []
+  },
+  "typing-inspection": {
+   "version": "0.4.5",
+   "license": "MIT",
+   "requires_python": ">=3.10",
+   "requires": [
+    "typing-extensions"
+   ]
+  },
+  "uvicorn": {
+   "version": "0.58.0",
+   "license": "BSD-3-Clause",
+   "requires_python": ">=3.11",
+   "requires": [
+    "click",
+    "h11"
+   ]
+  }
+ }
+}
