@@ -1,0 +1,2 @@
+# VERSION VULNÉRABLE (GHSA-wmqp-mjqx-wrvr). Témoin du laboratoire sans réseau. Ne jamais installer ailleurs.
+mcp-server-git==2026.12.18 --hash=sha256:49c48539732edddaf6a36bb2b8fe922f3392b7db024914f2c9b984c4ebe150de
