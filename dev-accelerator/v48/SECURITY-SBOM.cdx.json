@@ -1,0 +1,2567 @@
+{
+ "bomFormat": "CycloneDX",
+ "specVersion": "1.6",
+ "version": 1,
+ "metadata": {
+  "component": {
+   "type": "application",
+   "bom-ref": "dsig-dev-accelerator",
+   "name": "dsig-dev-accelerator",
+   "version": "4.8"
+  },
+  "properties": [
+   {
+    "name": "dsig:runtime-dependencies",
+    "value": "0"
+   },
+   {
+    "name": "dsig:scope",
+    "value": "laboratoire MCP jetable, jamais distribué"
+   }
+  ]
+ },
+ "components": [
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/annotated-types@0.8.0",
+   "name": "annotated-types",
+   "version": "0.8.0",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "purl": "pkg:pypi/annotated-types@0.8.0",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "13b2beaad985e05e2d6407ee4c4f35590b11f8d693a258a561055cac8f64cab7"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/anyio@4.16.0",
+   "name": "anyio",
+   "version": "4.16.0",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "purl": "pkg:pypi/anyio@4.16.0",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "59bb03251907983d1603d27c3087ddb1e93299ea2163adcdba37899a4fb12ffb"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/attrs@26.1.0",
+   "name": "attrs",
+   "version": "26.1.0",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "purl": "pkg:pypi/attrs@26.1.0",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "d03ceb89cb322a8fd706d4fb91940737b6642aa36998fe130a9bc96c985eff32"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/cffi@2.1.1",
+   "name": "cffi",
+   "version": "2.1.1",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "MIT-0"
+    }
+   ],
+   "purl": "pkg:pypi/cffi@2.1.1",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "046bfc24911b37851ee1b51aab8bffe713d89c68c6a057b09484ce9fd5f69b4e"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "06c72bb76605a4b0cd0aad6930b69d4baf7dd5d806cfc409b824191099700e66"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "0beceaabe56af686895136a2de78db54ecd8e4046b236b8fd6d6cb61389e9bf2"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "154852545011f779917b11c78db2358d095da62a9a172b78ad0a583ee5adc0d0"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "194cffa889098ced9976c3fc6340305e43f6303657d298da55366907c05c22d6"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "19ee6127ee34de7d83ce3d371ebc5ed91addbdcc39f9ab15ce4eb35a4e534971"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "1a18a57b58cfb21fc28d72e876acf10eaed67a1ed96226f92af4df681d571c4c"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "1aa5645c30469b09530c4ebca77ebf8f17618293c58f8549cb1a543a50236e7d"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "1dea0e4d7d4f11f619fe8c1d76caf49e24405b4b5743c0e3be16a500ecd930c9"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "208f941bb9d18e768138677f0a6d2ce01f590df56043dda1df1535ac57c88517"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "210019b6c7cf07f081b4c54635c8cf744377001350e29cc0f81c4377b4797735"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "246fa40ce8645a614ff682e0b70f37134e460eaf93a775e0cbe3cca585a67a80"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "25792eac27877609e7bb06d42ff88278a6624fff2ba9bbb523c09616b117e80f"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "27350daa11d4f10c540e6e89dada4c54feb7256ad03e9a4dc075ebad7ba360d1"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "28907ab9bfb6aa13184cfc17c6b8e1023c5ab6fd7076d8c20a35e59fe04f8f29"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "2ae64be792b8966f2c69538199728b290e34726562896df1e5dc8ffd8d8188e8"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "31348097ff5bbe827ccc41795d4dd099d9f0625e7def00ee653c137a490c2a6c"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "3143d81e29e1e20a9ce10901ec369012947876596f75a222235965f2b7ae832e"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "3222ba5d678f80a030e6afbcc33dc1ae5cb45facabb61cee2c7016b8432fde48"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "3311ed60d36f83378794e1009ac6258bafbf81f7888b4caa7b35a521e3f95813"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "334644fbac4eff73d985a17a91226df55d0f394160c4cfb880e084c8f7161cac"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "34e261f78cb6ceaaa36f42f2613f4380d94d9c759a9c73c769ee6e0247364632"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "363e05fa78e15116c3c32c210ee36884fd6b9afa6d440e47112c3bd511d64cb6"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "398aff33cee2767e3e781d2554c54bd0dff386bb437581e0d8011fde1a942ec1"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "3d22a20b1fb1632cc72c22f95f7b0d2961c3e1c235f245ba4c606c4771035659"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "42a494cee34437f05546455144f2b5d9ac09b1face62bcfce597d2e521066688"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "42e2f76b9455f5a9a844f770bf3e200ed3da0e15f5df3db9c31fe80b04b3d004"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "42f6930c31dc7f50732c9ae793c2786c7b6b044195967bbdde40bb9be81c4cc0"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "456a61fa52d579ebf9df2e9552ead5129855dbaff6c1e5a9b1bc408809bdc062"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "471cee653ae88de62096552e6d24ccb4a5adb8c8c9f10b5054d0122c15bf2779"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "49cbc70e6542d4ccccb936558d1064a8012541e78f821f955cff24e357776c94"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "4a7c934f7360e8cd64fe9efadcbd10c7c6364f531e432b9a4bf5ccbc9e0e8b50"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "4be96343e422f2dfcd12ab5c9f5aebe03f82f737c6bffeca6830b3875cb44aab"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "4f42141fc14250de6dde5ee7ea4432be017252d91f19c5ad043c084cea629cac"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "507a24c282e0f42f8ed737cf048572cbf580468da5555764a8331735e9c736b6"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "51b31d1c98274844cfd7838ce00bfc27c7423a4dc00fc0772fc3331c2cc90676"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "58acb8ab8e295e6c5ea12f888cbb13cf21511ef2a3303a23f4325c29d17fe5c1"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "5a59cc1c4442bc3d5c703bf720b51138d0bfc173618807c9ee2490a7541dd3d9"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "5bb4e7ea95dcd6a014a6fef62e62467d67d8e582326443f3d68e71d6320a9fcf"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "5c58fe613dc5e5336357eff555824a314d8e43282600435c8d1cb6a7a2fedd13"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "5e7cecbaadb83884793e05828cee59b210b24583b9c7425d0ba6a754fe22eb4e"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "616f097f2fe415bc92a247f02e11f634e1f9e9a83d327e3c915c15089c87869e"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "63bbfd5ded17c4840ac07cd8f1c21ba9d9708141f840b324f422f41b207e3973"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "64faea20f4e2613363a1a9b9c7dd73058f3ecd00133a511e72ad7c511658f527"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "661c298b4821edebead0c91edd2b00374d67ad7c5a1f7a91d4442633b79d6a72"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "68e62fe11f30d5ca8289242866f0a5291402d8529ca2178ab8afc5c9694ae890"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "6a8dddef476fab96d066d578fc88526767b836ab5ab21754e1d5bf3879c31c7c"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "6e192623c49c94421616a5778fba35cf0d5a8d000650c1967ef4448ee5cdd990"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "7225e4514edb64eb6740324353e0da0711954fd8d7da4576755b1c6e09b697cd"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "75f80557d1389eddbd0de2681f6a390a0c5338c31ddaa821381c203fc3fd50d9"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "770de9db11e84213beec501cfcaa013b019820ca881e03344dea5844f7876d94"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "7750c6449dff7864bb9bb27ddfb0267756189201a3afc911d82b3caacd70dfc3"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "7bde5e4cc5c10140859842b9d383af292b22639a4dffb725314baf45968cef80"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "7ce713ace7c0e4520535b42b77eaa742c16dab813978064913e5a3cf82973b41"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "7da0c5eff80f0197f3b3d1232ec5a682a9325f4ae9016a78f5f5ca35f9ced1f5"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "7dbb61fe3a7699468030f71bbe5f8a0e326a151daa91beb11a6fc1f980c55e1c"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "811bd1e21d32de12efca32393a0ab3f5133b54fce9bd44b8bd77ab07da14bf6a"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "8ef53b2de9bcb9197d31854256575d59dbac0cba72ac627bb291ef5eceb74be4"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "937c0052c05a31ca1daf18de3158eed4dbfcb9cc107adbea227728d647be701e"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "9d2055050ea716bd38b7f7f1579c275386646b4894c155a3e2f3cd62ed41b7c6"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "9f8d177621de5cb38ee3e731eda45d421db093ec0739f46a5594babda7987a98"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "a2d7755bef5a12ed488f4ef1f1b69ee9191d7396083b755a5d2295f6edb4768b"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "a48d62ab9d6f4f98c983223a547af44be6ca3691074c31cecced6facd3ba2dc1"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "a4f00aa42f75d6e4595e8866e748cc1705adc0cddfeb2ca86d0d03993d63ba03"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "a6e721d4b0e45d5b65e87534470e67b18dcd092c83f68fba09f152b9cbc061af"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "a730a083190634c65cca36ba5f489531576ebd79bcd5c8e172130f6453127231"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "a931079504ecc49efed7744c476a5c343a92fabf66dec2db95edb1b2fdc770e2"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "aa9511c62d14da7aacc9b4bf51f3f697a621e83b2d6919008243c3aad168eea3"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "ab36d55f9ed2d067327667c2fea18dda018eb628dd6347aa01dda6cf1f5d3836"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "ad2c86c495b899d862ea0f4b42891b8713a3bd45dd4105c7fd51c2a72f39f3a5"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "aeae0e330c9f6acd681f647d46cefd30c29f93e3392882e792e82080c9691399"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "b0431303acaea1089ad4b3e9ce4e6518193def1118d4073ca848635ee4ea2e96"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "b5bdfd1c873d4e093aabc0ca84c4ca6dbc4f752afb5c86f146d9742580c9da2e"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "baed1e86cc735622097354b9d1281406caf42ff42a886d29faa8e8d1630333be"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "c1453022f490d2459a11819d83ad1d586e9ff65a12ac3e705ffebd46d3685dcf"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "c26608d2222fb1e94487e4a387d85f13eb55d5ed725cb25a0c589ac4ee60e7bc"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "c7659f22557c5a0bc4855cd635f55edec690cc008a40768527762cb9fb263455"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "c8c69575568085ba0b1b10c0249d779a214aea6f6522e949a0fc9fb0fcb449d0"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "c8d2c9fd1f2d16f780d15127abb050d13d1a76c03a4bd87d7e4980e45e511e12"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "ca82be1a1d406ecfe1d25dc16cb33488e5a16bf4438c9fb590484ea29d92478b"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "cc572dace3f60ef98d7b12ff411d20f5362feb31a0439eab0085bbfd349982d7"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "d18e5ac0f2f03f4f518d3e23db0f0cad7faa1da8620e9c09461d443bbf6e6692"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "d28630f5854ab07ab1fd4aba756de52326c82e6be15d414b12793f1975048b54"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "d9c275eaacd24aa73f94ffd6de08fc3f932424d8b6c376f4bed7cde376fe7bc3"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "da0e573f9f97159390c89d9f1a9e41908b66d408cc5b58d08cf3847d844c531b"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "dd31f52ea1086513bb9df30f8fcee9b8918323ae067a3d5b78bc826a000712be"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "dddad92b554513a31f272570678ba307fb9f618f05e3d4a5eacafff9eae03e1d"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "df423d40ee8654634421812bc3b196da3f9bd7d32929da813f8394c4348a5358"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "df913725b79db7bcf03448f36b7bf8815363417d5b58deecf9305e3e30f0f21a"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "e0bcb7e0f677f543555d2adff3bf19c05f66cdb4796e5ff602442ab2fe3c4ef7"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "e2d65b31f36619cda3999b78b2aa9632e76b78448e7a56fc4240824200e7c4fc"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "e6e8cff14d6fb0be70a09c0bdc58096f501952d04624ebf867e0e56da2df8960"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "f16c709686a78c727bbbf059f92b0bf41c6fc60deec706d2dc19f529175a6125"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "f24fb43132a4c6b4cb4eb029492919b2db645be6808d738f244fd146c03c32cb"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "f53e442b08449d42821fa4a4fba000095af9f62742a500f978a9f557ec44339a"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "f5cfbc5fe74540d335175b656c725d74d90e3730c626d92575eea35029d9afaa"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "f81b3b8f3d4e343550fa4baa0e479bba9f2d29ce9c2e9b51d1ce1718d7442fcf"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "f8ec5e643a9a937f64e1999eb9f75d072263751912dc5cd06d3c85f8f44be7c3"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "fb92203a88b3d3053034db775110081c49d28be6551923805e039924093761e4"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "fcd22650c908d7b7da162bbfaab594a1227a15d1643a98c68b122ac642fa2264"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/click@8.5.1",
+   "name": "click",
+   "version": "8.5.1",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ],
+   "purl": "pkg:pypi/click@8.5.1",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "9bbfada76703fd1d784b83eea012e3e8c6a001a876543ef104fa56aaaeb072b4"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/cryptography@51.0.1",
+   "name": "cryptography",
+   "version": "51.0.1",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "Apache-2.0 OR BSD-3-Clause"
+    }
+   ],
+   "purl": "pkg:pypi/cryptography@51.0.1",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "0555f595f0c11827b2560d7f426cb8e7f149647fea4c51c459145864aca46d4c"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "0cef2293d42372bff229bf460f4f54901f57bc5cfdd3ad22db5eae905e28fd1b"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "113c0b44fd338759c34f3abeb13e702f1eafba3208ab17657a837871ce6be955"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "17805e0fa1d90997b0841d4091e7f96b333af9ad5807f6dfee3ea2e630f5ed54"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "1910e35b139d9521455c7883e17b07d11a47ecbf45c75abf31324e27b0987eae"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "1f4ade0139eedcecb3777744c75b200b1886ca5d039f817030f5b6f49fdc40b8"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "1f763c5bcb70bd3edcf94ba085ea576de3e1f8ca77703b7c06838a67762d7483"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "2dee44de9454b6530a36f2eb8cc4945c4240b9c5684f6196b19500c5ab647fff"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "3014ecec309c8d55716d36d0541d18f0bfaf6194e3651b3d4b0a9fe56163e2f7"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "3123f6118e8a944984a6ad1aace9ef2431641702af27538830f2487a3b19bf0d"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "3129a043c0e81426c840e6f0c2d7d90a7e316fe7eef4491338f3d78850d94fdc"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "3616218ba56489bb9c78efea46a3b0e89c0ab9df261a2a8311bd08014eeb2d60"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "3743b3b910d843ff9fd6727b90e19db8c8109d692b017e3389a1632f06eabfb5"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "4378e87a8501905bbc787de83e54bc6e443e414733a761d121f565d6627d75ac"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "4cff43c6fde29acf0466adca952a9be5832e08fc4486d2e2bc500578b15c4854"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "4e802f7997fb7f77fe425df9d5e2da5e32ee2f01225a63ca785b8022cc811d41"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "4f5bfcf5736c4ab02a0fe25ae0fd1f9fc4153632e52bbe4a6f61a2cdd89d8ebe"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "51cc4746ce08b4c6eb6d923e2951e020f4caf4f42a9859a9e24a6fa9ca448536"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "52cbae405ab72281a338266a7a265885389d6fec26c9b74b217a317265b9616f"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "572def0ba14f110ea594f35291e812b934c411f7f02b62142256bfe74787fb73"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "5aab91224c3816f77309554a2ffa0d00df12c335fee028e17d448678a2bd71c3"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "5d2e7fddfe039993a8603acb4f57638a0126705f1f04273325ae8f49cc8941a0"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "5ed059e81573cec7d19f9e98d64579e80350a4ba02d492d4c3de5a9cfd2a961d"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "6751dd8c1aedc60b4fe0bb2cac64cd09aace74025b0d3214c6a958e7ecf724d2"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "68713d40dab5766a3549bd8b1d07e9aa0ba268c149cf72e2e6f074f095dc6104"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "69553d93ce383972bd24714f54eed406a793c6d9e8fe2c0054f9d7d57aa0f43e"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "6fe917cfba469a4a74cb2fd809d8ea31948f6435c3ce188cec79442667ab3490"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "752469503cefd78c5bf8a3fce5891c33e7a8599ea24975baf3a1625c965b72cc"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "7c0ecac00bd3c9701f1c2c81e9c7e7a277522435fac7ae9bbefb89e9fa033679"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "8388960eb7b44bab321f8141dceeca9e10e329d48caf94352ff210ef66e09610"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "890b7fa3558f189b2e23386f4465f43ba1271b94e15b5740b742b29317d4643b"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "8a16167d118419d8d0e1a1b9121259f29eed950cb850f09842f917f8e1922e04"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "8d0835ab911560fe3f05a7788962702100bdc7a0673448f9079fe1daf5218a80"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "98df6c6e677430eb70bdde8311be813fb08cafecd0bd6e702c6c4ab780b9ec3c"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "9eb8ff98ecf6e3e9e6e8b71bf0c5947d9d78fce1ef1ee4f170448d3b3576d733"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "9f4e27da5422095442ac7d68acaa0f132e07ba9504ea9fe6f0950ecc311aab10"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "a9ce87e3b7c2c61e1372b350b2456e8944704f816fb1d9c16e884e783bf013e3"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "ac0637b46738379d47752aba8beeb081fb5872e185616037a9879d5c3bf9d1cd"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "aed7bd2c5880af4e8dca50e56433c2f796a024fd6320f6eec904e228fccecae9"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "b1748ebfe8a32c2540eccc4e6924f7029f8f689d5edf4a76121b00ce66c40198"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "b5490f60ed5d4f30ac82248c09ed32fbf9c6db71d1bf71037063e4bbd7fce94f"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "bd30acaa76c9f3a0037cb2a9250558bf207b98b9fc97dc1322654986f8a789c2"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "c3b5831a0f464c3f1606b7e1bc788cddf4860d24f07c0564ba346bfca9724f92"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "c7c16cd854c7f1108c32deec31d5339cfc776a913b3d6f76fc8a259db11d90d2"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "cb527240fde4208f58f70060afe969f8918d44c040b806fea33f61656364fc3e"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "cbb33b9310d5e7e6a7d3858f5f28d623086f30cecfa96f6907fa140c777384d7"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "cd58d026106a02004e3ddb0e4c117ae6dcd84efb2db406d5732e6410580d5dc9"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "d22a62b50dd47cdc029f83a577a3323c93b68a7f739cc2dce48802e39b86f55c"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "d5de04ef28dd58d97305f2f654da669357e47c60c8f2e4fdb2c5f7dd810e8f91"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "da039a0be9bf0d9f45d9993dc73335791f254049fb0acedf83b8af86d6dd99d4"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "ddebf1cabba0b0b02a1d27f2ecbfe3f50f4fc2adcf05f013af2cbea7107d0692"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "e0b1179e7035bd77020762cf396a32c05f2a6f1baaa81763bd1817b8f9577d2e"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "e144bf3a24ddf7aeec2310e9ffb56d55fc690e8a2e6f6c1b4bb6a565acc152ce"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "e64d87b262b6c63d85fadb2a90d464d0f966c2d57162b4ef5a96de8f3cce6fdb"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "ea75cbfc150a4341ba46e24242031aba4600321941a17b356ee740d9078e1f67"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "ebbced27e4707c8871ba65533b3375a2686592f14a5e928d8006ecce8d548c95"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "f2c7f771c1259e2641bc58beb94fbabb062dffe303f8b2b3c6723c1ba2bee454"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "f2fba05f966c2b3e7f04b7978ffaf79c6c857d1535b8345968bd81958ff3f89b"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "f5e4a92b9082051e025a19452879fb8007059a6b284830e02761ef01afd6981e"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "f6fd4281d300fcdae8e26c8de037ad750eebba51a167199542d3b231992945eb"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "f9c18c710877eb0207015c39cc5bb13d923072e3410fa21c0f8dbccd78ca4ef7"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "fe98363c62de07fa9ac1644432df4981eeefede15d14284b75dd365493b0a4dd"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/gitdb@4.0.12",
+   "name": "gitdb",
+   "version": "4.0.12",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ],
+   "purl": "pkg:pypi/gitdb@4.0.12",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "5ef71f855d191a3326fcfbc0d5da835f26b13fbcba60c32c21091c349ffdb571"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "67073e15955400952c6565cc3e707c554a4eea2e428946f7a4c162fab9bd9bcf"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/gitpython@3.2.1",
+   "name": "gitpython",
+   "version": "3.2.1",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ],
+   "purl": "pkg:pypi/gitpython@3.2.1",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "0f1229ec5c057bdabdeeda8bda4f17bda679ab33dbccc00f24e6a480553c8613"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "d66b0832aa8755c1a84892937282df0befb16c97e5a64aeebd68be9c5e323f53"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/h11@0.16.0",
+   "name": "h11",
+   "version": "0.16.0",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "purl": "pkg:pypi/h11@0.16.0",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "4e35b956cf45792e4caa5885e69fba00bdbc6ffafbfa020300e549b208ee5ff1"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/httpcore2@2.18.2",
+   "name": "httpcore2",
+   "version": "2.18.2",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ],
+   "purl": "pkg:pypi/httpcore2@2.18.2",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "a794e9d7aecebfa87b67cb0d1b4db07eb307ffb7775c6c95c7f9de2e7b1c791d"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "cd1679a427a9ae15145b8c5489d38f1a2e3eaf800c6172ad5047c4eb0fececf9"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/httpx2@2.18.2",
+   "name": "httpx2",
+   "version": "2.18.2",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ],
+   "purl": "pkg:pypi/httpx2@2.18.2",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "2efbda213d2f2d3dc92516b7269b18f038fde2abdaaec9a57f14fa169fee22db"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "fd5a5442460e9ee9ca8c20cb8a804353a6405b53ede0deb63eecc530e357acc9"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/idna@3.22",
+   "name": "idna",
+   "version": "3.22",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ],
+   "purl": "pkg:pypi/idna@3.22",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "136575f565152762663bf6bd8c7f11b78fc2e31c9b7bc2305c5a7bc61b7788ed"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/jsonschema@4.26.0",
+   "name": "jsonschema",
+   "version": "4.26.0",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "purl": "pkg:pypi/jsonschema@4.26.0",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "0c26707e2efad8aa1bfc5b7ce170f3fccc2e4918ff85989ba9ffa9facb2be326"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/jsonschema-specifications@2025.9.1",
+   "name": "jsonschema-specifications",
+   "version": "2025.9.1",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "purl": "pkg:pypi/jsonschema-specifications@2025.9.1",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "b540987f239e745613c7a9176f3edb72b832a4ac465cf02712288397832b5e8d"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/mcp@2.4.1",
+   "name": "mcp",
+   "version": "2.4.1",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "purl": "pkg:pypi/mcp@2.4.1",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "172d0b4eca9ec477363d66482792d4f94fffed40d63983403bf4ed9d179f0681"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "9617ceb4193b1f6600c38749a71a5ec707fbc1201f8ae5bff2d951252eb5030d"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/mcp-server-git@2026.12.25",
+   "name": "mcp-server-git",
+   "version": "2026.12.25",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "purl": "pkg:pypi/mcp-server-git@2026.12.25",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "30978685836de52eaed0576e35141fa9d9ae461597c070c3a92c276afe7196d5"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "7420e1946536158379cb3c3ffc770932b8db39cac3af4a70ab1457e2df5dec19"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/mcp-types@2.4.1",
+   "name": "mcp-types",
+   "version": "2.4.1",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "purl": "pkg:pypi/mcp-types@2.4.1",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "330e190ecf6bf41386cf101fd275545f68479887c2c44d622658d749b367295a"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "7de6ba58ee5448a5609e7b78781c84bea90d6dbf624eaee0f62ff1adc8be8f3a"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/opentelemetry-api@1.46.2",
+   "name": "opentelemetry-api",
+   "version": "1.46.2",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ],
+   "purl": "pkg:pypi/opentelemetry-api@1.46.2",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "8d740299afccbd592fce4e3b37cb48f5f4719ed1ace5415b6e5db9654725ad16"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "fabde235081afc2c5a5203d5df75e15297720295c423a6258ac729b60d6ac15e"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/pycparser@3.12",
+   "name": "pycparser",
+   "version": "3.12",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ],
+   "purl": "pkg:pypi/pycparser@3.12",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "f03387877eab82ce01bbdfd0ba7252ee55a90b1c708d5129e2ce915475cf1db6"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/pydantic@2.14.4",
+   "name": "pydantic",
+   "version": "2.14.4",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "purl": "pkg:pypi/pydantic@2.14.4",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "653a2ad9f6d8858529c77c72717d0ea991d6c6837fe683246b2f4b2bbfc3fadc"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "7c19f1d46f8accf55a4617a6116e1ade64840870f397b846a2c53fb9019414ba"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/pydantic-core@2.50.5",
+   "name": "pydantic-core",
+   "version": "2.50.5",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "purl": "pkg:pypi/pydantic-core@2.50.5",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "004c784d4642bd1112a9fa9a022543aa17793fd32004f7e903ee97df2086bad4"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "00598ae680c6e4a17cda01910e49c0da8ce15610505e6c57cec3f15d83daef88"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "008de9d97f2b0c8e596fb5d93d49b63be158e8be5ac35856903b338cbcfd21f3"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "041f4730fa7a8bf975e88436d439bdc72f3f16e584a470ffbe47392628d99de6"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "05815bbe2c7bec58d1ce456cc0a98f368e6ef9345b1d9311f42b814d34ad7086"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "07a62d44515d674d750cfd86b7ce1dd93111be870f378d7c27b37aeb78d0cb4a"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "09c732c097816c89d46ddb70f89d72e853e3a1bbac6475961c60a88aad9fe612"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "0a7d599d0c5afbab98c0e4441f5b76163c6fcfd2ecf73dd6418e468a7ac452b8"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "0c9f0002e4ec37db931e4ee8b7dafab2c7288ef66354e74fe16484e60eac6616"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "0d4edc3350e21e0ef773ef9395227ca072832f05e484cadcf4d8663b63a231c0"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "0d6e614776c8c99495dcfc6ce8f826277fb4388a5e5cbee23c199cbe39e6dcb3"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "0dd037d96e98f6db8b69a44ab7d5c20a07fb0a2051775746a9e1b5fc8f52867f"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "11806d9b4888f1645d74fc24237f21dad559b42fb8930481b3df414997be6ee5"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "12178e58af383bd4c32b2fe141188bc7e540c5eb33ad550856fa5863b4c31bd5"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "15124b48e0acb6d24664690e052d50be51901286886bc124090960f1df869f30"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "159f6bc1b616e0ca0938eb568d87ca03c633d6f06306ac47b9c3e5dd8c14d39a"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "1793ec63c8f247131aa4dfc8c4da645b9c5872cf26b53ce240f143f59ad116e4"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "1d53befcfd415bd9212e685372c825e62f29b83820db78512c9d3659f13d29e9"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "1deb966176b1b66be4281c83f10a0b6b1cecedeb25f53ee894bf27b22376facd"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "1e740886083ff95530d694e6a3f09ed914bcf92a496d16acd307c6c3484fc36d"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "1f22c36d952f33bac936273ca0be115693a1d7c1c9496ca7d699e6a338656d6e"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "20337f547d79911457cd4739bb6699213a53089f946af87633a48fad3f74f5e1"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "22f5f0c37251611191a55e801a5150aa21f348fa10eac8eac9fa43c29937a7b1"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "24d23de96195ff9637e5940a7fbde3bea6a355b26fb5f491737dd803aa5d5a93"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "252ce30d79b47954cc3a49f8a0d812ac24a356627391fcec90a68733c755707e"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "27bc22dc8d50335bc62296261a7dc4c2572149910ba7c274ef0f945b5be0d570"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "2cb80e0323b31d4669c4d72a466d99c885e13deb06205aa079ea6594e7ad1ef8"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "2d785ae9ff0ac485567f27f4fc53712268916e04be4a590160e5bf55b096225a"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "2f0a86887c644247eff4cc7b9e609042a49833dcd72f84574e7b8beea89729ab"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "2f5f29ff80ce0cf93102198cddebdbb3411881de177359c770e5c9c99495a6b3"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "2f6a8c9b8647378c0dc128805e6b98da39d36019a0e7cac134badeaedb14f849"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "302517f9f5589e07ead02d38fbb443947a211461b39b18f46948b20941fa8d98"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "30988977d38909df645183a9869a9d12211485639ac4757de18585f0ccb6f3dc"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "3129b52ee2861d0270db8bd140fc9b53ee9821247ca47fda2613a899ce9a1ea3"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "372f4ab3e67b2387871950cfa27d94d644c3475e650836ea52e25c2e4fbd7975"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "3cf575867ecaf89aca440e5a4253d2facf1ca37bab30a4e8c205ec611228126a"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "3f800fc0f304f3b0e09d07d4287f9f0bc9bfe5319d1d7cabeaf265737c516083"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "40d5da89a632e6c6c938f93fdf54c534882d258a80f51ccfe1650cdedc12e82c"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "43917f090dfda561575a72f75814f76a0680964b70d7b44c84e44d217bdeade7"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "43a6eaee9eeac4a54f2ff6567e1b0ec51651b37a40d862cab2e6fd16109e6528"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "44e6c35bf3a9b6785db0c083df8a6929343f9c8fc27186991d21653242c77c19"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "470bbc2495367f60d3ca849a8039e4c164701d10637e7743f4427d92651bdb6d"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "47f4d79fe4876feace216a5b2263c40d792476b4a6508c38d66a2facd3f1f4cc"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "488319076ec92908b91fc6265ce761f1d78748f69f85518564fd16bf333e1b70"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "4888829471cd8d85c096ef0e1f41a066c7d76e88309a4fbff4069f70d07673be"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "48b5deaaee4f1b99603173cd291127523e43ee9f51db58c7ff98d16dc5c6fc93"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "4ac243e358837f62d085f07b98625fa3831abdb28e8f77196934345bbff0fb0b"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "4ae5c9f84dfa43643d10328a212f709c7602c5e70df376d217ae5770d374ccd9"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "4dcf7b2cdfb9c59c1d377de318f3c8462121f32db939299999484ea0b1eadf18"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "5027c263fbceb821cfb4b385d36d485e19efca1d9adcc4e5bec69c04ca3cdc83"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "50d12ba7cab98b355ba65d65655e969f66934ab7a3d2d0c8abd61ae2282efce5"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "5274f8314ce3be1df07ae8ebceeb97a73b8409d842fd7677c5d0a85a68793ec1"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "55e0d60384a9b14641749d2ba6721f82409248288f066b95d555c6dd484273d2"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "568e928322f0b6b94671fc1a4dbc867627af74695b0c060ac6d4f25b6a7425d8"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "57b79401d870c9df395799c596d81875b647ecf3030129d86659a54f6bfcc0db"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "57d4350167130c9c136b7efa35e6e7ee9539779698755b01007834d32c7a1f7d"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "5da0e7da9d7cdc39df85d1b927b77d40218cf40acbfc523048c95ce44d33abb9"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "5eafde2cd1d97b7f60efc423d8504b22defd9d2fb9c4a358ffd1230e5fe65311"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "5ec2e8caf5eadea7be683fc7025d60563e920f1f52fe18ae46c49558e67b8cd0"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "5f33c92da4aa5714fb6fcb086358274598e8ff62b6607afd132a38657aa64f02"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "639a51931869c0594d8723b2f529c547db1aa33dc9571d001dc205d896170c08"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "63a0ba0d7ccf37c8c724bb7ed13c3aa0aa4c743f4f5f376c92c47e584844c7b1"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "655d0cc2ddbc3fb1f4f8a8e3724552ee2ba6b8561289e9e6e06186982b27bceb"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "65b0f52abcd06dbb53961db9cc3610929f4f6518c3726d965a9babdaf7bd79c9"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "679f15dd3bd2a82bde350ec8c94c0f8f05f05dba39fb3464cd4136a724da9844"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "68334f281460fb2a85bbb9e2545438bf2fd2c9a166823a60b84541a3c8f2d2e0"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "6a069ceeca397bd8da2e8ef6383595c63ea17de37d5f2d5cde729bdc0dfe6774"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "6e01a2033691ea2cbd91e499d6b6573f446dc926ccdfc670ed576991cef85cdb"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "706c75cd9f8bd1798367f463ea81df52eff5fb2e4c4ef83997dd4ae538adc109"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "71633f82d51d4796a48026bd6eca5ec83e4a0edbe6187d59bbc45ace1111ebae"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "736782cfbca37b4d81e6f3c7a3414de25db045dcdb7a05e55b64191a33c5ac45"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "7c3faea08d44b4a7b57b30f1113e6404e6aa62a4f3489a22359fb27d6003d8b1"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "7dfc0431e94659ae8449303ca4fb1588dc1e00282d6636d00d72bb4bd6459b4d"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "851a78a30265bb203186fd0e19712c1a4431083eb5a1e1715f758a029cd8aa6e"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "86bd5aad5ccbaced98139d08b4314f253c086897830f4bcf9c1d1f02f740683d"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "887424ba7c2145e97f131bc2cc73383a8c464d7bcd56eb98bbd941afb6868b95"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "88b543705849d0c59343f97c38296dbf59eb7b3c9565bd4fe1ed638ba38da5ed"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "8ba2dcbeea0ab8836e804c54e905075125c702cf78e592d998eecf2764b64144"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "8bbe282e79dc71b24ba7be284eacf27c8ddff8f26911e2030a0dd123c6aed326"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "8c7244134b93ce028e9166c1b5d3e4537349307ccf3e65d746b4c6b1bbed8c89"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "90dabbf4f38f37de1663ce932d37c6f694a005f6470ae2f0d97755d9e3f90ffd"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "90ff55049623eccbfa997332e2b91358dc2c4c30ca6e664b45438723cbe181df"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "922455cc5baddb0f2c82b7ba649e57e89183442b32fe512670db6ebb9b66b251"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "92c0ebab606f982730aaaa741a30cd5e0f68dc7c005a5baa9b332fc182232c61"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "93a10c0b967c0dc6c2253d3a82b9117d2a841b8e344c637edc0a14220852b115"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "93ee3b4f9c64fb1c39892413c4196d0a84790a7e0e5d72b463882c432c1ffafe"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "98b92dad690e6578cc0b504eda53d53adaa4f34bd09c97a547a957e419544eb7"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "9e255e7c32d9c2f396d3daa833e7d8d701eec7bf8e13ca092b4b83ce7d9487fd"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "9f2bf218dbc93363fe3e31cc53d36db8d6ff4122179406bec05f33bb79c0e2c1"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "a5f6622451fa3cd71c8ff15df24307cb3f8b5dc35a723de281646c34872d7179"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "a9bcf23628860d5a90cacdc188ee3b7d0547a38eb985214f03e7002a6ca0e558"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "aa69eaeed433cfe5de809fb84c95536a5aed991b28290d0db059fe6766c69274"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "ad0e0221deec2a2385300d76b9259da7036c0ed784502c154ae237dafd67605f"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "af453c0c20372ca8acf3c46de2a89b242491853dc61d0171ba24608d33310e09"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "b2910ec0fa5aeb9bef70156f2b79f4783978fdcfaa7b2f1b5d1814458d2e79a1"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "b2b64d3204f9c33f03ed3111eb754902ea76ca5aa61ab4b2bdf9f767a4a1f279"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "b43115385de7db83bd2fe7a08dea8580bce3acc3f54200c4f4fe32a4a49688d4"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "b66f2434c895652ac21c030d5a3a92c7811f0f9b98af41bf35be899c2d34aa4c"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "b6f48c4bf1c77ace644b125f168418438fbc9b8e4c3b290915cc7d055d83c8b1"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "b7e6a76b77513cd633a08addfda8409623ad884a4d91ee3664fb05cf094b2c35"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "b9348cfd798b8199d34da5258becf2fc8f5e4e7a3b51da30c34b81b996a07b34"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "ba2b34529984a8e3cb1bc62a7687617722695a2cb4e57958de32a0eba128a07a"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "baa107902f8e38011a5f79836d905eb6bfaac1d4b0bd09fc86509b711d0b09c8"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "bb103c150e1a0f1b8b2710a66ce1f741c7922b22ef07a290aea0e6cf702d8bbf"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "bcc830e4f48499fd30a870f07c30752273ae2ddccce34d65d51c9fc880c380ab"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "bcd9d9b38e61dfd43e00f621ce00da2ffed35047fad532c4afcadf4f9ca0d672"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "bdafd6b05bf012772b7d7325a98d26f19b7918e21dabdd5970c885262245aae3"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "be4615d4b5f90c65dce2295dcf32eff7f05ea5d0d3a82421c03c572785cb9bf8"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "c334b8759496f9e597b68e1309b2fb3d824fd24a29e562afa86b61005eb9d54d"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "c415a8da7c89a3dd32d988a9117bf0a52371769b77b0943bcfd50b281ecefb8d"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "c4c4313dc66f45822b3d7f39aa74e59e7987cf7572b3309005b26d956a0098a9"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "c69eb2e09d2830949e6e8f395d4eb8c714ba083213ccff64932ded681fe69a4e"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "cbec4aad328be58961c738b83fc2c7bd993242d2366f949d914e8c09266dee0e"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "cbfde3ad127786f1dea1a6cd89a5eb824a16203f24743ad2b4e07506f43bc844"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "d16cb794449c2bc0e5cb0ab0022813419bf5283266f2a7ff1fc54e5c6e27dcee"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "d34c0d4dd4a318f2be788a60a972c3a1ed5da0155a7c06d6dd810dc5d60ad704"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "d3ada66d0601feeeba504a6daac73e47ed164357e46930366f135c4121594d53"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "d4ebf349b1b60049e80df5d9ea6725b1b7e434a7d006474b0f664fa72a6b3c75"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "d7826407ed74ff8e6cc6e6df7ffbf180e9b449ab1516f28eb5f6e2a489bc5129"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "d84b427c6badf48adc2586be1dc5c8677fc2f22a09da50e5d3f342d3daf3b2b4"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "dac78f91e263c4c9a4d587b9d97b3b5b2561293b33247452cc3cfe5b500e8cfb"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "dc5717ed8981efdbbafc15a2533a690703cf80e96b886a158c61c9ec9bafcc28"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "e0a7ae307b4e1eff195cd23a757da07f70a115e45175039caf5f3979a20c7edb"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "e5d5d77a9446f44688a5ef420d92c9facac0865ef5565215db54be184ab7906f"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "e65f78eb3d930ac30ff3557fc74a0771300096fb002f588a6fe8d946e83f14ad"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "e7dd59f498ef42077f22db607571249db41997227018cb84644ba0059f8b5719"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "e8faa73de2e9231f604cfa44c471d0986e7e9c45129d7888839a34196e46a7df"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "e8fe516a4b3b06e4ff83b9adee4a786d28a617e5fb5fe90bda49fb6f52a5ac19"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "e93587aaa5660536b9188686e8fe0544b577ec57d896d424b5b2118b151a6845"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "ea215f7f5d2df866e3b5448c0bbb4a35285086ac6ab18687796704cbd5f2c5a3"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "ea7429e3adb2f2fd81e2d6e8942e5c1cd760a6e6be5b7574d2ee5499b5e19e67"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "ed4a01922af0d41b2a3b9433818cbb73b6b28e8dea344c90917c1fdcceb9960f"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "ef461e9299ae665fab67c6f054847178b8fd510da10b4ef745a074b922efbf0a"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "f20c692c599ebac7f04f3a0102b969f3f9d6667ffe1e72629fc7fbf8b6375234"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "f33be114a0ee27870cffd31057ed60bf5a0cd522dcbdc1dda0bdad70f8302cb0"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "f7509c6f8a0f9d9eac58340dd567f0eb71ce2f762df09f0d51280e30da3fe687"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "f8dc2008577c5e02eaa1eb3fbfa8fe0eba9af27ff6a740e9f1dae6661e88efcb"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "f8fd7e9c44bb4c9214d41c3bef79cba5a513b29c3bcbfdaaf0440ca6f5fb65ea"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "fa66340c6d3e08a276803812e7665312dfc75dd24eedfa8e09f18a0f8e3e0e8f"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "feb8c87dbc4684777ddafbf37c922d9e2748272ba61e362ebf85db73ebda6234"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/pyjwt@2.15.1",
+   "name": "pyjwt",
+   "version": "2.15.1",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "purl": "pkg:pypi/pyjwt@2.15.1",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "42d59d631f7768a1028a64c7ff581a9bf7519804daf91fc5b6c56e30eec5e193"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "4f259e80cdfb6b3fc18a7de51fd1ef9ec79652f25019bae68975ca2468a34df8"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/python-multipart@0.0.37",
+   "name": "python-multipart",
+   "version": "0.0.37",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ],
+   "purl": "pkg:pypi/python-multipart@0.0.37",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "d5b93904aa435d764f9fe8136daf870671aeaba51655be8c1112131bfe8369cd"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "fb853e2f2e160cd6139a296c638bb656ab78c5fd37ae07b73e50801b7d936808"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/referencing@0.37.0",
+   "name": "referencing",
+   "version": "0.37.0",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "purl": "pkg:pypi/referencing@0.37.0",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "381329a9f99628c9069361716891d34ad94af76e461dcb0335825aecc7692231"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "44aefc3142c5b842538163acb373e24cce6632bd54bdb01b21ad5863489f50d8"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/rpds-py@2026.12.2",
+   "name": "rpds-py",
+   "version": "2026.12.2",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "purl": "pkg:pypi/rpds-py@2026.12.2",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "018b16474b9d935917641e695165bfa2a6e45753635e730129defd5f420530d6"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "036d61b66db5b90dd2eaf7a5fec81e42b9e67343f9b8e51891779a944538276e"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "0e7f05a02fef2e097311b818ac20f36f0046b3ae8cb6225e23421f0f1f168d4f"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "108ed56193ac9132daa3cc705ab08359f401c3925426ca6c5e1ff71cb1a608b9"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "11b5a280bea0aca3bd83feeb6242936e89ff03a527ad27cade040e2d59d195e4"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "11b6ef70898e968797063467b9c50f4c00434b4c8a5fd52e9aed2e9279da3f3b"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "1500e6720fc7b27ae15dbfaa4f471b4ec60b60d745cc015bc3d9a78197204990"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "16c4ea39568a4bc5c27882de5dba350f04f58411a0138c036874247f66081b2b"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "19ccf274c9a36c24223c91e94952edbe09104d183230099c51210fded2d5b065"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "1bd90b252b839a39961a303bfab6c3146fb752e1b17c4c2eeffcbaaa92b8e4aa"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "1da02b44c0d416732e6175f664e7d3c05b73df1f1fdd1dd480e193caafd21f0f"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "201561c1220434dfc7c6155e745f21bf18204ce23d378df675f3b79ab1e7a053"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "2458da8e1cded08d5b757230e6328679832ebca0763d65289ac2a4bbb9a34f5c"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "24cc9c3d3b82dbdb76f6ffa7755bfa8713763da69a099be2d467cbcaaca52190"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "25ef24f80492d603a231817ccbbb31c89807cc871b4cc092f326eb16d2682f81"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "262c7591f7f1bdb2c98f7150c42d22027d477920b232c5f0d96cec35d2902b6b"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "2bf8492dd919de30588bf6403a023f81368d2eee63c5bdd75355ee5feb4a48ad"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "2c9249f58a0d38175953cf835ed41e6c24b472f893a48bba5a5db08065502a47"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "2ef6f9f21cc1cdbf18432c7a0f1c4b05af532fffa93e653b15dad2ee17bfd4b9"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "32f32857c9d6cdff74572e0e9c5e579c6aa482759473f9563707a941c190a8e1"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "3502677c209dba2e394595f670c83045d59c16e288760f9bb75ebb3243b04b01"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "3d9466a71d303e5a4f5d99bc18daed5efe622f98ea44665f75531271169d8a49"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "3f5108ff4b468c24c1b4d619557c4d4382d10b2bba8a9dbdcd679959c23a600e"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "41d75bbd0b1bb19a3bfd7af999e1ba7e479390e1d1fc0e06d472ea986c54eaf2"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "41f11d55d32763699fc86a6d268d7bb245ae514f88b06d8caa9eb5d4ccdd65f0"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "428b6d0bc96e0d54f80ad30fb55baf0838482aac0f866485f4d532346a04e6fd"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "44cd874334bfc2c68f2a0cad5b6539c8217509c62b582c339bcdda9e4ad9fbc9"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "48a61227b15f50725f121642ce1d46f4f031d452bacee148c9728655a11563b0"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "4cc925981af0aae7df254f53ce702c1f4215ebf295b7f3284c6af85aaf51642a"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "4cead6bd60b7fb0914ff0ed1277ad76d3e11f4db7a02dd1de7d63a90abe63d86"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "4fa401be79e362a6abcce9150dbfe5d3ca14518dbccfa4100333f50896b357a8"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "54beb15fb882fd2439d6b1d3d8c7290a3e36a2447ce0ef95fdc31e864223686e"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "6885748ebe0e4e703fa4837496f44833e9b11a6a45be63414f98e8f0c9a98487"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "6b3cd73fefd98fc0ee2b0090176ae9384fdd2c13780ab2cc7e6f6f6b9ccf7ef2"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "6bcf0e259f6fddd79251aefc486ba7cbefff2e9ab307b48ce35d7d0571c272fe"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "6dd2f03b32ceaa1845a67a3e86fb223d4a4b31477c47fd5685a24cb5426e23ce"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "6ee5e50b9fe4a4aee61ce9fbf034a72ce0a41974a1160370da8d6eac5d00b1fe"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "6fc6708368acfc35278c267228c1276ad9de9e00dcc4900771984c2a4bf6f7fd"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "7190d32c4314b4fb02bc427d698348d54fd956ae67336c4226285402d6058ca3"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "71dd5c24ac896e72bf18170a1b2f3ae351650673a297ac9886d77f5d205f3d2f"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "759e9f56461ee91237e666a68ecaed19a45da2ae4c9090d63b60d5639942eb60"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "766949b55603920e450a9f38025af80cedd35d0af0237162067d929efa82aa9f"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "78f2731cb0a027b3b8baf7728de2bad523d741ea568664a272e9c2dafa8126e0"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "7d31ac5ce3b70d7debae9efb94cb5a5f4309428a4b144f3043cfc011e0705d6b"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "7e8d536eaa469569ad4a924840126d2cd45d95e07ecfd257f5251c31656c755f"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "7fcb971751b22e34ecb7aa946dfb9c9d3f5c5cb5bad228bd4669bc926871afd1"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "8075952be3782347db3c357edafd7807f4122530b5914a25ba99f11fbe59c257"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "838d81f50e9d3795f527a7fd194555f91505ff62f05587761df5b27cca709a6c"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "83ed7c4f3693be0057e0a343118cc2393419cd16ab63eed4c208e04f6493c6e0"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "8615a9994ed5b5f15d9be720a98e531c7716dbe535f87307b81138caaf616664"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "8870161918778a88dadabbebc59ba8b9dd3104e6ea6fcff1efeadfb451c8b70e"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "88d8b8889603823aa82276c2e034f75038af90681120463b72debbdbce8ee646"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "8a7fcbd55647b15520c6045aa094fe5ae09ad29c1715e31e507074ed8d0a7ff2"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "8aa1bd945f1f07aa9c16317034ce23c783804d7b928bed2ed1bad687d3cb72c2"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "8b55aa807ec85ed4580c9cf9f94415956bc35f99cde4558d05d7a196668c0393"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "94f02e36e78c3da7d0b2121d5ceb98602c459f3ff73da535482ebf8d1579b60b"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "9559655200583d29e16a397691ba259b8ceb34a7b63bd263c5d65d4fa50b42f0"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "96a05f9ba5bdf0b5e4f89054636345501eadde01320deef103d25d2f28a11eae"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "976bba49d90acb2347972c7fdad835989690fcd40d4cc91e8d0e9dfc3e091203"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "99f2827a6114fb7fae14931193494888d83f0ab1535f90018665ad356213dff3"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "9a2c3dd479c71beeee777075b021840dad7d79b70bca005c987ee874d7debaa4"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "9a38ff1b4990b53b3ce0998a9e0bdd4e411b44549abf39a890c7020218b52999"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "a056e64e60f8bade5b76268b5406d1aa8ccf1146744cfd9230dd069570277e3d"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "a4cf7ad0bfc3a08da02671ac42611b54146c7c7b3112f3b1e874e7f811a1de7d"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "a98e13c3c00ceb5cda46f1648aa807ca1d96f222324c272c91eaec52bdf8d481"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "ab65e50ee17fdc6bffc64aaf4b5c904b1f0b022f9f823fdfe01929f8e6c2752c"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "ab66d4c2ae131421f0ceff48c57bf55b135b579ed2e81c84fb489c3025d52679"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "ac3465d9dc9b59ecc780b2cd22e3d6e21dcdcede709c4242a49cc100c6b7a4bd"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "ac5e2b50191e04039f0c4078cd4ebbae30adbdc06a274aea86ee498c4c8702d6"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "ad77fa8aaf9501e09693cf03a7fa100b6089bdb4fe79f59798d53d2b437b29f5"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "ad95771fe01e8c5c0cb0a411169075638c1ee7bec0d97566263d38efb4edce8f"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "af0037f7b03429856e2de28476a5517cc6f9abab37e07b160150853b491264b4"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "b0213088efe9bc51cc9ac9992f8bdcf37b1cf896687c8dec7a727bda94625517"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "b0ea6b19c11111c15621bf324b718cc01352a2ff371faa42f3e8e27b422388d5"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "b5289c2b95c6a01767c6831440276027c80d06084104003e5082b0072a263931"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "b57a3f3a44ecaeb6667d83f5720b3cc9642db65a621dcf6ea220d8f8c3370ccc"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "b77b4fe7b50ebc8c4c312be74123121220ab80070f3071cc5d15fbf60c2f4313"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "b93f0bbbd7962d3c3d8de74de5525158010661714b16b5617c62571d1129e3ce"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "bb13574bcd90c487a295e0034158e20b33a444cb7b019e38e43f3456641cc4c2"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "bdf2c45b9d9e2b1dce4416701cad07d121f7ea90b1f9070ad29d41868aff26aa"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "c089fd7b3c7443037394d1815a35752ffab7184c905cca7ac57fa285490f7256"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "c222e712ba2ebab2d3cacdca042f2efff3b1b75dbf49c6754b476ad77671dbff"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "c54adb40529fa96cd74969edb3f3f78af8576d6b0b328f900993ac06e49ccc5b"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "c7e0b1404e32fc938333228a82ba8d7a9c76cec2b1a46e2dfb615e796410cf0b"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "ca588408c062b341480949b2192de96ef6c41bd4cd0d328bf5b3a09787ca3b83"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "ce46fafe46a7146aa16a08b81b3fc78c13672cb49a63c1ad4adaa73634c688b9"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "d041dada5af6852c0b280e3ad6f4185464f3331c77c6ba23431e6c4b35d3aaaf"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "d266dc32a6e6b96ea9d5d6a507619845cdd1f87e908cc0a4a50d4c065b55c7d0"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "d38d8eef8b7669636f7e5db7072a4837662d497b1867e8d2a4736cf12a19eb56"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "d476b034109e29472df4374d76fc616bc66494b25ccfa0456eaa8bb641dc8d30"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "d5edff78afc5c5d28dd91ad75f991c6feb26ee4810d28cb5ea0db3e989e125dd"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "d733bc4c788eeaec4b7a6b01db794331d929340f5aafc6f3b76a1a036d88b483"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "d7900d6522842245b2b511b18f73e32b80f6d145556395a0869b9c989c0a1097"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "d9a624fc54b75cbcb0b267cd7b5ab912dd339a77c62534620dfa05bcf8f929c4"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "dd347b9e3371ddc7a4730e5f34f5c3242dc72fa2f23bccbd539e865574cfec28"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "e1a9d27bf38aee4b3396bf4501c277a56ac9c3b096a6f26b5e9a8a982b42d16e"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "e2641ff205ef2f836f4b41e5c56345484190fea00b4ed77ff9d52261a885989e"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "e3ed3e61f29b8f22d91e800cf27b775dfe6069462a86bb5a4121c8ff0a6ee751"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "e4c02e03df1609ca4d9492a98584a8b55b2d599ecee677d85b1c5951aa9623e7"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "e727c5e0e9f48b2b115d28b8dccb2b81af0ec4f750994830bba51466efa768bc"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "e8d29c623aa34ae48d410c3b06bcbd75b602745771e91850bf0a12096bb617dd"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "ec4cec6f2b708358e6312308022fcd501cd65112ec06a7d561f8a954e9b8f6cf"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "ee2d90554d300fbe56bf8ab1b9a3032b412578fba6cb0adf1d95241d67bafefe"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "f3bb7eb44fcec13457fde9e215f7e7543cdc0f7ce6881aa4c78c3ca6b0088c31"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/smmap@5.0.3",
+   "name": "smmap",
+   "version": "5.0.3",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ],
+   "purl": "pkg:pypi/smmap@5.0.3",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "4d9debb8b99007ae47165abc08670bd74cb74b5227dda7f643eccc4e9eb5642c"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "c106e05d5a61449cf6ba9a1e650227ecfb141590d2a98412103ff35d89fc7b2f"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/sse-starlette@5.0.0",
+   "name": "sse-starlette",
+   "version": "5.0.0",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ],
+   "purl": "pkg:pypi/sse-starlette@5.0.0",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "b661fdea3bca44a2f5e3c0bfdcdab74437ae2562351e65dd14322acbe27608fd"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "de880ef8eb8e4385ef5eac4f45a6a017096635e50a18853d4b14cbf8de205695"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/starlette@1.11.2",
+   "name": "starlette",
+   "version": "1.11.2",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ],
+   "purl": "pkg:pypi/starlette@1.11.2",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "1b1fea89bb142be4c71d5f5570ad4f113a418c5909c5bb351a69a041a4cd89dc"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "90b90d0111f9dee1411d613b4a57efb31e6cd8c3f506efddd5f7b15dd32e1aa1"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/truststore@0.10.5",
+   "name": "truststore",
+   "version": "0.10.5",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "purl": "pkg:pypi/truststore@0.10.5",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "30d36967ccaded5cbb38d602c433f53600036c79d502f4533a49b60a03bbefcd"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/typing-extensions@4.16.0",
+   "name": "typing-extensions",
+   "version": "4.16.0",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "PSF-2.0"
+    }
+   ],
+   "purl": "pkg:pypi/typing-extensions@4.16.0",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "dc983d19a509c94dba722ee6abd33940f7c05a89e243c47e907eb4db6f1a43e5"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/typing-inspection@0.4.5",
+   "name": "typing-inspection",
+   "version": "0.4.5",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "purl": "pkg:pypi/typing-inspection@0.4.5",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "7f16c411e7930dc79596d42ab44672a3fe5f60eb34b781a1647e7872363120c7"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "bc210535442b39e1bf2805e0c7a17dfd6a4ace760c84c7f7d16245d23a6b1c39"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:pypi/uvicorn@0.58.0",
+   "name": "uvicorn",
+   "version": "0.58.0",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ],
+   "purl": "pkg:pypi/uvicorn@0.58.0",
+   "properties": [
+    {
+     "name": "dsig:sha256",
+     "value": "438461e63406d4d7688c70cfe5b83ac9bbb3dae0554e653fe4d154c64665603e"
+    },
+    {
+     "name": "dsig:sha256",
+     "value": "fa388b2da85283ab6fe2d656cff2c5e067c510b10db907ef71b5903deca4c62f"
+    }
+   ]
+  }
+ ],
+ "dependencies": [
+  {
+   "ref": "dsig-dev-accelerator",
+   "dependsOn": [
+    "pkg:pypi/mcp-server-git@2026.12.25"
+   ]
+  },
+  {
+   "ref": "pkg:pypi/annotated-types@0.8.0",
+   "dependsOn": []
+  },
+  {
+   "ref": "pkg:pypi/anyio@4.16.0",
+   "dependsOn": [
+    "pkg:pypi/idna@3.22",
+    "pkg:pypi/typing-extensions@4.16.0"
+   ]
+  },
+  {
+   "ref": "pkg:pypi/attrs@26.1.0",
+   "dependsOn": []
+  },
+  {
+   "ref": "pkg:pypi/cffi@2.1.1",
+   "dependsOn": [
+    "pkg:pypi/pycparser@3.12"
+   ]
+  },
+  {
+   "ref": "pkg:pypi/click@8.5.1",
+   "dependsOn": []
+  },
+  {
+   "ref": "pkg:pypi/cryptography@51.0.1",
+   "dependsOn": [
+    "pkg:pypi/cffi@2.1.1",
+    "pkg:pypi/typing-extensions@4.16.0"
+   ]
+  },
+  {
+   "ref": "pkg:pypi/gitdb@4.0.12",
+   "dependsOn": [
+    "pkg:pypi/smmap@5.0.3"
+   ]
+  },
+  {
+   "ref": "pkg:pypi/gitpython@3.2.1",
+   "dependsOn": [
+    "pkg:pypi/gitdb@4.0.12",
+    "pkg:pypi/typing-extensions@4.16.0"
+   ]
+  },
+  {
+   "ref": "pkg:pypi/h11@0.16.0",
+   "dependsOn": []
+  },
+  {
+   "ref": "pkg:pypi/httpcore2@2.18.2",
+   "dependsOn": [
+    "pkg:pypi/h11@0.16.0",
+    "pkg:pypi/truststore@0.10.5"
+   ]
+  },
+  {
+   "ref": "pkg:pypi/httpx2@2.18.2",
+   "dependsOn": [
+    "pkg:pypi/anyio@4.16.0",
+    "pkg:pypi/httpcore2@2.18.2",
+    "pkg:pypi/idna@3.22",
+    "pkg:pypi/truststore@0.10.5",
+    "pkg:pypi/typing-extensions@4.16.0"
+   ]
+  },
+  {
+   "ref": "pkg:pypi/idna@3.22",
+   "dependsOn": []
+  },
+  {
+   "ref": "pkg:pypi/jsonschema@4.26.0",
+   "dependsOn": [
+    "pkg:pypi/attrs@26.1.0",
+    "pkg:pypi/jsonschema-specifications@2025.9.1",
+    "pkg:pypi/referencing@0.37.0",
+    "pkg:pypi/rpds-py@2026.12.2"
+   ]
+  },
+  {
+   "ref": "pkg:pypi/jsonschema-specifications@2025.9.1",
+   "dependsOn": [
+    "pkg:pypi/referencing@0.37.0"
+   ]
+  },
+  {
+   "ref": "pkg:pypi/mcp@2.4.1",
+   "dependsOn": [
+    "pkg:pypi/anyio@4.16.0",
+    "pkg:pypi/httpx2@2.18.2",
+    "pkg:pypi/jsonschema@4.26.0",
+    "pkg:pypi/mcp-types@2.4.1",
+    "pkg:pypi/opentelemetry-api@1.46.2",
+    "pkg:pypi/pydantic@2.14.4",
+    "pkg:pypi/pyjwt@2.15.1",
+    "pkg:pypi/python-multipart@0.0.37",
+    "pkg:pypi/sse-starlette@5.0.0",
+    "pkg:pypi/starlette@1.11.2",
+    "pkg:pypi/typing-extensions@4.16.0",
+    "pkg:pypi/typing-inspection@0.4.5",
+    "pkg:pypi/uvicorn@0.58.0"
+   ]
+  },
+  {
+   "ref": "pkg:pypi/mcp-server-git@2026.12.25",
+   "dependsOn": [
+    "pkg:pypi/click@8.5.1",
+    "pkg:pypi/gitpython@3.2.1",
+    "pkg:pypi/mcp@2.4.1",
+    "pkg:pypi/pydantic@2.14.4"
+   ]
+  },
+  {
+   "ref": "pkg:pypi/mcp-types@2.4.1",
+   "dependsOn": [
+    "pkg:pypi/pydantic@2.14.4",
+    "pkg:pypi/typing-extensions@4.16.0"
+   ]
+  },
+  {
+   "ref": "pkg:pypi/opentelemetry-api@1.46.2",
+   "dependsOn": [
+    "pkg:pypi/typing-extensions@4.16.0"
+   ]
+  },
+  {
+   "ref": "pkg:pypi/pycparser@3.12",
+   "dependsOn": []
+  },
+  {
+   "ref": "pkg:pypi/pydantic@2.14.4",
+   "dependsOn": [
+    "pkg:pypi/annotated-types@0.8.0",
+    "pkg:pypi/pydantic-core@2.50.5",
+    "pkg:pypi/typing-extensions@4.16.0",
+    "pkg:pypi/typing-inspection@0.4.5"
+   ]
+  },
+  {
+   "ref": "pkg:pypi/pydantic-core@2.50.5",
+   "dependsOn": [
+    "pkg:pypi/typing-extensions@4.16.0"
+   ]
+  },
+  {
+   "ref": "pkg:pypi/pyjwt@2.15.1",
+   "dependsOn": [
+    "pkg:pypi/cryptography@51.0.1",
+    "pkg:pypi/typing-extensions@4.16.0"
+   ]
+  },
+  {
+   "ref": "pkg:pypi/python-multipart@0.0.37",
+   "dependsOn": []
+  },
+  {
+   "ref": "pkg:pypi/referencing@0.37.0",
+   "dependsOn": [
+    "pkg:pypi/attrs@26.1.0",
+    "pkg:pypi/rpds-py@2026.12.2",
+    "pkg:pypi/typing-extensions@4.16.0"
+   ]
+  },
+  {
+   "ref": "pkg:pypi/rpds-py@2026.12.2",
+   "dependsOn": []
+  },
+  {
+   "ref": "pkg:pypi/smmap@5.0.3",
+   "dependsOn": []
+  },
+  {
+   "ref": "pkg:pypi/sse-starlette@5.0.0",
+   "dependsOn": [
+    "pkg:pypi/anyio@4.16.0",
+    "pkg:pypi/starlette@1.11.2"
+   ]
+  },
+  {
+   "ref": "pkg:pypi/starlette@1.11.2",
+   "dependsOn": [
+    "pkg:pypi/anyio@4.16.0",
+    "pkg:pypi/typing-extensions@4.16.0"
+   ]
+  },
+  {
+   "ref": "pkg:pypi/truststore@0.10.5",
+   "dependsOn": []
+  },
+  {
+   "ref": "pkg:pypi/typing-extensions@4.16.0",
+   "dependsOn": []
+  },
+  {
+   "ref": "pkg:pypi/typing-inspection@0.4.5",
+   "dependsOn": [
+    "pkg:pypi/typing-extensions@4.16.0"
+   ]
+  },
+  {
+   "ref": "pkg:pypi/uvicorn@0.58.0",
+   "dependsOn": [
+    "pkg:pypi/click@8.5.1",
+    "pkg:pypi/h11@0.16.0"
+   ]
+  }
+ ]
+}
