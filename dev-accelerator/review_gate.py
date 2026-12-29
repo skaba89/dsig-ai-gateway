@@ -47,7 +47,7 @@ def review(base, head):
                 continue  # déjà bloqué par guard
             try:
                 # Ne pas utiliser le fichier du worktree ni retirer son indentation.
-                source = subprocess.check_output(
+                source = subprocess.check_output(  # noqa: S603 - Git, SHA vérifié, sans shell
                     [shutil.which("git"), "cat-file", "blob", blob], stderr=subprocess.DEVNULL
                 )
                 with warnings.catch_warnings():

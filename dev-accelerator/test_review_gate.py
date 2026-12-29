@@ -34,8 +34,8 @@ class ReviewGate(unittest.TestCase):
         git("commit", "-qm", "candidate")
         for name in files:
             Path(name).unlink()
-        result = subprocess.run(
-            [sys.executable, "-B", str(CLI), "--base", base],
+        result = subprocess.run(  # noqa: S603 - CLI locale, arguments de test fixes
+            [sys.executable, "-B", str(CLI), "--base=" + base],
             capture_output=True, check=False, timeout=20,
         )
         self.assertEqual(result.returncode, expected, result.stderr)
@@ -68,3 +68,6 @@ class ReviewGate(unittest.TestCase):
 
     def test_invalid_ref(self):
         self.check_cli({"sample.txt": "ok"}, 2, "missing")
+
+    def test_option_is_not_a_revision(self):
+        self.check_cli({"sample.txt": "ok"}, 2, "--help")
