@@ -9,12 +9,14 @@ import subprocess
 import tempfile
 import unittest
 import urllib.error
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
 from devsec import advisories, mcpgate
 from devsec.advisories import CLEAN, UNKNOWN, VULNERABLE, assess, refresh
+
+UTC = timezone.utc  # noqa: UP017 (datetime.UTC n'existe qu'à partir de Python 3.11)
 
 NOW = datetime(2026, 12, 28, 12, tzinfo=UTC)
 TODAY = NOW.date()
@@ -435,6 +437,25 @@ class Gate(unittest.TestCase):
         self.put(path, register())
         self.git("commit", "-qm", "x")
         self.assertEqual(mcpgate.base_register(self.root, "HEAD"), register())
+
+
+class Python310(unittest.TestCase):
+    """La CI qualifie Python 3.10 : datetime.UTC (3.11+) y lève ImportError dès l'import du module."""
+
+    def test_no_datetime_utc_alias(self):
+        import ast
+
+        here = Path(__file__).resolve().parent
+        found = []
+        for path in sorted([*here.glob("devsec/*.py"), *here.glob("test_devsec_*.py")]):
+            for node in ast.walk(ast.parse(path.read_text("utf-8"))):
+                imported = isinstance(node, ast.ImportFrom) and node.module == "datetime"
+                if imported and any(alias.name == "UTC" for alias in node.names):
+                    found.append(f"{path.name}:{node.lineno}")
+                elif isinstance(node, ast.Attribute) and node.attr == "UTC":
+                    if isinstance(node.value, ast.Name) and node.value.id == "datetime":
+                        found.append(f"{path.name}:{node.lineno}")
+        self.assertEqual(found, [])
 
 
 if __name__ == "__main__":
