@@ -51,5 +51,116 @@
       "dev-accelerator/test_memory.py"
     ],
     "needs": []
+  },
+  "redaction": {
+    "files": [
+      "dev-accelerator/devsec/__init__.py",
+      "dev-accelerator/devsec/redact.py",
+      "dev-accelerator/devsec/evidence.py",
+      "dev-accelerator/devsec/versions.py",
+      "dev-accelerator/devsec/configs.py",
+      "dev-accelerator/test_devsec_redact.py",
+      "dev-accelerator/test_devsec_core.py",
+      "dev-accelerator/v48/SECRET-REDACTION-REPORT.md",
+      "dev-accelerator/v48/PR-OWNERSHIP-MATRIX.md",
+      "dev-accelerator/v48/mcp-lab.lock.txt"
+    ],
+    "needs": []
+  },
+  "git-credential-guard": {
+    "files": [
+      "dev-accelerator/devsec/gitcred.py",
+      "dev-accelerator/test_devsec_gitcred.py",
+      "dev-accelerator/v48/GIT-CREDENTIAL-SECURITY.md"
+    ],
+    "needs": [
+      "redaction"
+    ]
+  },
+  "mcp-security-gate": {
+    "files": [
+      "dev-accelerator/devsec/advisories.py",
+      "dev-accelerator/devsec/mcpgate.py",
+      "dev-accelerator/test_devsec_mcpgate.py",
+      "dev-accelerator/v48/MCP-SECURITY-REGISTER.json",
+      "dev-accelerator/v48/advisories-cache.json"
+    ],
+    "needs": [
+      "redaction"
+    ]
+  },
+  "python-compatibility": {
+    "files": [
+      "dev-accelerator/devsec/pycompat.py",
+      "dev-accelerator/test_devsec_pycompat.py",
+      "dev-accelerator/v48/python-requirements.json",
+      "dev-accelerator/v48/PYTHON-COMPATIBILITY-MATRIX.md",
+      "dev-accelerator/v48/WINDOWS-NON-ADMIN-GUIDE.md"
+    ],
+    "needs": [
+      "redaction"
+    ]
+  },
+  "session-isolation": {
+    "files": [
+      "dev-accelerator/devsec/sessions.py",
+      "dev-accelerator/test_devsec_sessions.py",
+      "dev-accelerator/v48/MCP-SESSION-ISOLATION-REPORT.md",
+      "dev-accelerator/devsec/mcp_lab.py",
+      "dev-accelerator/v48/mcp-lab-vulnerable.txt"
+    ],
+    "needs": [
+      "redaction"
+    ]
+  },
+  "git-regression": {
+    "files": [
+      "dev-accelerator/devsec/worktree.py",
+      "dev-accelerator/test_devsec_worktree.py",
+      "dev-accelerator/v48/GIT-REGRESSION-REPORT.md"
+    ],
+    "needs": [
+      "redaction"
+    ]
+  },
+  "dependency-inventory": {
+    "files": [
+      "dev-accelerator/devsec/inventory.py",
+      "dev-accelerator/devsec/skills.py",
+      "dev-accelerator/test_devsec_inventory.py",
+      "dev-accelerator/v48/MCP-DEPENDENCY-INVENTORY.json",
+      "dev-accelerator/v48/TRUSTED-SKILLS-REGISTRY.json",
+      "dev-accelerator/v48/SECURITY-SBOM.cdx.json"
+    ],
+    "needs": [
+      "redaction"
+    ]
+  },
+  "cross-agent-qualification": {
+    "files": [
+      "dev-accelerator/dsig.py",
+      "dev-accelerator/dsig.ps1",
+      "dev-accelerator/dsig.sh",
+      "dev-accelerator/devsec/hook.py",
+      "dev-accelerator/devsec/qualify.py",
+      "dev-accelerator/test_devsec_cli.py",
+      "dev-accelerator/v48/README.md",
+      "dev-accelerator/v48/SECURITY-BASELINE-V48.md",
+      "dev-accelerator/v48/GHSA-WMQP-MJQX-WRVR-AUDIT.md",
+      "dev-accelerator/v48/CROSS-AGENT-COMPATIBILITY.md",
+      "dev-accelerator/v48/TEST-EVIDENCE-V48.json",
+      "dev-accelerator/v48/RESOURCE-IMPACT-REPORT.md",
+      "dev-accelerator/v48/RELEASE-NOTES-V48.md",
+      "dev-accelerator/v48/MATURITY-FINAL99-V48.md",
+      "dev-accelerator/v48/GO-NO-GO-V48.md"
+    ],
+    "needs": [
+      "git-credential-guard",
+      "mcp-security-gate",
+      "python-compatibility",
+      "session-isolation",
+      "git-regression",
+      "dependency-inventory"
+    ]
   }
 }
