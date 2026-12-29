@@ -1,16 +1,46 @@
 version: 2
+# Mineures et correctifs regroupés en une PR par écosystème et par semaine ;
+# les versions majeures restent isolées pour une relecture séparée.
 updates:
   - package-ecosystem: pip
     directory: /app
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
+    groups:
+      app-pip:
+        patterns: ["*"]
+        update-types: [minor, patch]
   - package-ecosystem: pip
     directory: /ml
     schedule: { interval: weekly }
     open-pull-requests-limit: 3
+    groups:
+      ml-pip:
+        patterns: ["*"]
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: /cockpit
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 3
+    groups:
+      cockpit-npm:
+        patterns: ["*"]
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: /sdk/typescript
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 3
+    groups:
+      sdk-npm:
+        patterns: ["*"]
+        update-types: [minor, patch]
   - package-ecosystem: docker
     directory: /app
     schedule: { interval: weekly }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    groups:
+      actions:
+        patterns: ["*"]
+        update-types: [minor, patch]
