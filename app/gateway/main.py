@@ -28,8 +28,11 @@ from .structured import load_registry as load_structured_registry
 
 log = logging.getLogger("dsig.gateway")
 
-# Upload routes (V05) declare their own larger limit here.
-BODY_LIMIT_OVERRIDES: dict[str, int] = {}
+
+def body_limit(path: str, overrides: dict[str, int], default: int) -> int:
+    """Limite de corps applicable : un préfixe ne couvre que lui-même et ses sous-chemins
+    (`/v1/documents` couvre `/v1/documents/extract`, jamais `/v1/documentsX`)."""
+    return next((v for p, v in overrides.items() if path == p or path.startswith(p + "/")), default)
 
 # Identifiant de corrélation accepté d'un appelant (SaaS DSIG) : borné et sans
 # caractère spécial, pour ne jamais injecter quoi que ce soit dans les journaux.
@@ -50,6 +53,8 @@ def create_app(
     redis_client=None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
+    # Routes d'envoi (V05) : limite plus large, propre à cette application (aucun état global).
+    body_limits: dict[str, int] = {}
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -126,10 +131,7 @@ def create_app(
         request.state.request_id = rid
         started = time.monotonic()
         if request.method in {"POST", "PUT", "PATCH"}:
-            limit = next(
-                (v for p, v in BODY_LIMIT_OVERRIDES.items() if request.url.path.startswith(p)),
-                settings.body_limit_bytes,
-            )
+            limit = body_limit(request.url.path, body_limits, settings.body_limit_bytes)
             try:
                 size = int(request.headers.get("content-length", "-1"))
             except ValueError:
@@ -212,9 +214,9 @@ def create_app(
     app.include_router(models.router)
     app.include_router(jobs.router)
     app.include_router(documents.router)
-    BODY_LIMIT_OVERRIDES[documents.router.prefix] = documents.UPLOAD_BODY_LIMIT
+    body_limits[documents.router.prefix] = documents.UPLOAD_BODY_LIMIT
     app.include_router(rag.router)
     app.include_router(admin.router)
     app.include_router(quality.router)
-    BODY_LIMIT_OVERRIDES[rag.router.prefix + "/documents"] = documents.UPLOAD_BODY_LIMIT
+    body_limits[rag.router.prefix + "/documents"] = documents.UPLOAD_BODY_LIMIT
     return app

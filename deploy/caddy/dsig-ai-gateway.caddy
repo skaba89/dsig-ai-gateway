@@ -12,7 +12,7 @@ ia.example.dsig.gn {
 	@allowed remote_ip 203.0.113.10
 	handle @allowed {
 		# Jamais d'accès public aux métriques ni à la documentation interactive.
-		@internal path /metrics /docs /redoc /openapi.json
+		@internal path /metrics /docs /redoc /openapi.json /v1/openapi.json
 		respond @internal 404
 
 		request_body {
