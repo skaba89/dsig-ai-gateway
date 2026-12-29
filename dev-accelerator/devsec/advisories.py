@@ -10,10 +10,12 @@ import os
 import re
 import urllib.error
 import urllib.request
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from .versions import InvalidVersion, in_range
+
+UTC = timezone.utc  # noqa: UP017 (datetime.UTC n'existe qu'à partir de Python 3.11)
 
 MAX_AGE = timedelta(days=7)
 OSV = "https://api.osv.dev/v1/query"

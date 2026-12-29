@@ -6,12 +6,14 @@ import re
 import shutil
 import subprocess
 import sys
-from datetime import UTC, date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from . import advisories, configs
 from .redact import redact, redact_obj
 from .versions import InvalidVersion, compare, in_range, is_prerelease
+
+UTC = timezone.utc  # noqa: UP017 (datetime.UTC n'existe qu'à partir de Python 3.11)
 
 FOLDER = Path(__file__).resolve().parents[1] / "v48"
 REGISTER, CACHE = FOLDER / "MCP-SECURITY-REGISTER.json", FOLDER / "advisories-cache.json"
