@@ -3,13 +3,16 @@
 import contextlib
 import io
 import json
+import os
 import tempfile
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
-from devsec import sessions
+from devsec import mcp_lab, sessions
 from devsec.configs import _server
 from devsec.sessions import Owner, Policy, Refused, SessionStore
 
@@ -206,6 +209,68 @@ class Transports(unittest.TestCase):
             (root / ".mcp.json").write_text("{")
             self.assertEqual(sessions.main(["--root", folder, "--projet"]), 1)
         self.assertIn("illisibles", out.getvalue())
+
+
+class LabProtocol(unittest.TestCase):
+    """Chemins d'erreur du laboratoire, que le laboratoire réel (CI, réseau coupé) n'emprunte pas."""
+
+    def test_stdio_skips_unrelated_messages_then_reports_a_stopped_server(self):
+        client = mcp_lab.Stdio.__new__(mcp_lab.Stdio)
+        client.count = 0
+        notice = {"jsonrpc": "2.0", "method": "notifications/message"}
+        lines = json.dumps(notice) + "\n" + json.dumps({"jsonrpc": "2.0", "id": 1, "result": {}}) + "\n"
+        client.process = SimpleNamespace(stdin=io.StringIO(), stdout=io.StringIO(lines))
+        self.assertEqual(client.request("tools/list", {})["id"], 1)
+        self.assertEqual(json.loads(client.process.stdin.getvalue())["method"], "tools/list")
+        with self.assertRaisesRegex(RuntimeError, "serveur arrêté"):
+            client.request("tools/list", {})
+
+    def test_wait_port_gives_up(self):
+        with (
+            mock.patch.object(mcp_lab.socket, "create_connection", side_effect=OSError),
+            mock.patch.object(mcp_lab.time, "sleep") as sleep,
+            self.assertRaisesRegex(RuntimeError, "serveur HTTP absent"),
+        ):
+            mcp_lab.wait_port(1)
+        self.assertEqual(sleep.call_count, 150)
+
+    def test_network_probe(self):
+        with mock.patch.object(mcp_lab.socket, "create_connection", side_effect=OSError):
+            self.assertTrue(mcp_lab.network_is_closed())
+        with mock.patch.object(mcp_lab.socket, "create_connection", return_value=contextlib.nullcontext()):
+            self.assertFalse(mcp_lab.network_is_closed())
+
+    def test_vulnerable_witness_only_replays_the_advisory(self):
+        replay = mock.Mock(return_value=[{"cas": "témoin", "ok": True}])
+        never = mock.Mock(side_effect=AssertionError("isolation non attendue sur le témoin"))
+        out = io.StringIO()
+        with (
+            mock.patch.dict(os.environ),
+            mock.patch.object(mcp_lab, "network_is_closed", return_value=True),
+            mock.patch.object(mcp_lab, "ghsa", replay),
+            mock.patch.object(mcp_lab, "stdio_isolation", never),
+            mock.patch.object(mcp_lab, "http_isolation", never),
+            mock.patch.object(mcp_lab, "authenticated", never),
+            mock.patch.object(mcp_lab, "version", return_value="0"),
+            contextlib.redirect_stdout(out),
+        ):
+            self.assertEqual(mcp_lab.main(["--attendu", "vulnerable"]), 0)
+        self.assertIs(replay.call_args.args[1], True)
+        report = json.loads(out.getvalue())
+        self.assertEqual(report["statut"], "PASS")
+        self.assertNotIn("stdio", report)
+
+    def test_failed_case_fails_the_lab(self):
+        out = io.StringIO()
+        with (
+            mock.patch.dict(os.environ),
+            mock.patch.object(mcp_lab, "network_is_closed", return_value=True),
+            mock.patch.object(mcp_lab, "ghsa", return_value=[{"cas": "x", "ok": False}]),
+            mock.patch.object(mcp_lab, "version", return_value="0"),
+            contextlib.redirect_stdout(out),
+        ):
+            self.assertEqual(mcp_lab.main(["--attendu", "vulnerable"]), 1)
+        self.assertEqual(json.loads(out.getvalue())["statut"], "FAIL")
 
 
 if __name__ == "__main__":
