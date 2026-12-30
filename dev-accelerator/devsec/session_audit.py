@@ -43,29 +43,30 @@ _RULES = (
         BLOCK,
         "action destructrice",
         re.compile(
-            r"(?i)\bgit(\s+-c\s+\S+)*\s+push\b[^\n;|&]*(--force(?!-with-lease)\b|\s-[a-z]*f\b|\s\+\S)|"
+            r"(?i)\bgit(\s+-c\s+(\S*'[^']*'|\S*\"[^\"]*\"|\S+)|\s+--[\w-]+(=\S+)?){0,6}\s+push\b"
+            r"[^\n;|&#]{0,300}(--force(?!-with-lease)\b|\s-[a-z]*f[a-z]*\b|\s\+\S)|"
             r"\bdocker\s+(system|volume)\s+prune|"
-            r"\bcompose\b[^\n;|&]*\bdown\b[^\n;|&]*\s(-v|--volumes)\b|\bdrop\s+(table|database|schema)\b|\bmkfs"
+            r"\bcompose\b[^\n;|&]{0,300}\bdown\b[^\n;|&]{0,300}\s(-v|--volumes)\b|\bdrop\s+(table|database|schema)\b|\bmkfs"
         ),
     ),
     (  # « curl … | python -c » lit une réponse : seul un interpréteur sans programme exécute le contenu reçu
         BLOCK,
         "téléchargement exécuté",
         re.compile(
-            r"(?i)\b(curl|wget|iwr|irm|invoke-webrequest)\b[^\n|]*\|\s*"
+            r"(?i)\b(curl|wget|iwr|irm|invoke-webrequest)\b[^\n]{0,300}\|\s*"
             r"(sudo\b[^\n;|&]{0,40}\s)?(\S{0,60}/)?"
-            r"((ba|z|da)?sh\b(\s+-(?![a-z]*c\b)[^\n;|&]*)?|iex\b|python[\d.]*\b(\s+-)?)\s*($|[\n;|&\"')])"
+            r"((ba|z|da)?sh\b(\s+-(?![a-z]*[cn]\b)[^\n;|&]{0,300})?|iex\b|python[\d.]*\b(\s+-)?)\s*($|[\n;|&\"')])"
         ),
     ),
     (
         REVIEW,
         "transfert externe",
         re.compile(
-            r"(?i)\bcurl\b[^\n;|&]*\s(-d|--data[a-z-]*|-F|--form|-T|--upload-file)\b|\b(scp|sftp)\s|"
-            r"\brsync\b[^\n;|&]*\s\S+@?\S+:|\bgh\s+gist\s+create|\b(nc|ncat)\s+-?\w*\s*\S+\s+\d+"
+            r"(?i)\bcurl\b[^\n;|&]{0,300}\s(-d|--data[a-z-]*|-F|--form|-T|--upload-file)\b|\b(scp|sftp)\s|"
+            r"\brsync\b[^\n;|&]{0,300}\s\S+@?\S+:|\bgh\s+gist\s+create|\b(nc|ncat)\s+-?\w*\s*\S+\s+\d+"
         ),
     ),
-    (REVIEW, "changement de branche", re.compile(r"\bgit\b[^\n;|&]*\s(checkout|switch)\s+(?!--\s)")),
+    (REVIEW, "changement de branche", re.compile(r"\bgit\b[^\n;|&]{0,300}\s(checkout|switch)\s+(?!--\s)")),
 )
 # Tout autre nom est rendu par « autre » : un nom d'outil libre pourrait révéler un projet.
 _TOOLS = (
@@ -204,11 +205,13 @@ def _reaches(text, places, cwd, forbidden):
     """Vrai si un chemin interdit est cité, en absolu ou depuis le dossier courant ou la racine."""
     if not forbidden:
         return False
+    text = re.sub(r"\$\{?PWD\}?", ".", text)
     words = {x for x in re.split(r"[\s'\"=;|&<>()]+", text) if x}
     full = {os.path.join(base, x) for x in words | set(places) for base in cwd}
     for one in forbidden:
         targets = [os.path.join(base, one) for base in cwd]
-        if one in text or any(inside(x, targets) for x in full):
+        # Un chemin avec espaces n'est pas un mot : recherche directe, seulement s'il ressemble à un chemin.
+        if (re.search(r"[\s/\\]", one) and one in text) or any(inside(x, targets) for x in full):
             return True
     return False
 
@@ -216,7 +219,7 @@ def _reaches(text, places, cwd, forbidden):
 def judge(event, cwd, roots, forbidden, approved_mcp, approved_skills):
     """(gravité, motif) d'une action. Le contenu examiné n'est jamais recopié dans le motif."""
     name, data = str(event["outil"]), event["entree"] if isinstance(event["entree"], dict) else {}
-    text = _command(data)
+    text = skills.joined(_command(data))
     if name in _SHELL:
         for level, label, rule in _RULES:
             if rule.search(text):
@@ -230,6 +233,8 @@ def judge(event, cwd, roots, forbidden, approved_mcp, approved_skills):
     places = [place] if isinstance(place, str) else []
     if name == "FileChange" and isinstance(data.get("changes"), dict):
         places += list(data["changes"])
+    if name == "Glob" and isinstance(data.get("pattern"), str):
+        places.append(os.path.join(*places, data["pattern"]))
     for one in places:
         full = one if os.path.isabs(one) else os.path.join(str(cwd or roots[0]), one)
         if any(rule.search(one) for label, rule in skills._DANGER if label == "accès à des secrets"):
@@ -389,7 +394,7 @@ def _stamp(text):
     found = _date(text)
     return (
         found.astimezone(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
-        if found.year > 1970
+        if 1970 < found.year < 9000
         else None
     )
 
