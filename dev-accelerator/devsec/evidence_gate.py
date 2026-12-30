@@ -83,6 +83,11 @@ _TEXT = (
     ("variable d'environnement lue", r"process\.env\b|\$env:\w*(KEY|TOKEN|SECRET)|\benviron\b"),
 )
 _TEXT = tuple((label, re.compile(rule, re.I if label == "persistance" else 0)) for label, rule in _TEXT)
+# Dépendances possibles que ce lecteur ne sait pas énumérer : l'analyse est alors déclarée incomplète.
+_OTHER = re.compile(
+    r"(pyproject\.toml|setup\.(py|cfg)|Pipfile|environment\.ya?ml|Cargo\.toml|go\.mod|Gemfile|composer\.json|"
+    r"deno\.jsonc?|.*\.gemspec)\Z"
+)
 _LIFECYCLE = ("preinstall", "install", "postinstall", "prepare", "prepublish")
 
 
@@ -122,13 +127,20 @@ def _python(text):
 def _dependencies(name, text):
     """(écosystème, paquet, version) déclarés. Version None si elle n'est pas exacte."""
     base = name.rsplit("/", 1)[-1]
+    if _OTHER.match(base) or re.search(r"(?m)^# /// script\s*$", text):
+        raise ValueError("manifeste non pris en charge")
     if base == "package.json":
         data = json.loads(text)
-        for table in ("dependencies", "devDependencies", "optionalDependencies"):
+        for table in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies"):
             for package, spec in (data.get(table) or {}).items():
                 yield "npm", package, spec if re.fullmatch(r"\d+\.\d+\.\d+[\w.-]*", str(spec)) else None
     elif re.fullmatch(r"requirements[\w.-]*\.(txt|in)", base):
         for line in text.splitlines():
+            line = line.split(" #")[0].strip()
+            if not line or line.startswith(("#", "--hash=")):
+                continue
+            if line.startswith("-") or "://" in line or " @ " in line:
+                raise ValueError("dépendance indirecte ou par adresse")
             match = re.match(r"\s*([A-Za-z0-9][\w.-]*)\s*(?:\[[^\]]*\])?\s*(?:==\s*([^\s;*]+))?", line)
             if match:
                 yield "pypi", re.sub(r"[-_.]+", "-", match[1]).lower(), match[2]
@@ -143,7 +155,7 @@ def static(files):
             continue
         text = body.decode("utf-8", "replace")
         try:
-            if name.endswith(".py"):
+            if re.search(r"\.py[wi]?\Z", name) or re.match(rb"#![^\n]*python", body):
                 seen |= set(_python(text))
             elif skills._SCRIPT.search(name) or body.startswith(b"#!"):
                 seen |= {label for label, rule in _TEXT if rule.search(text)}
@@ -167,18 +179,18 @@ def _day(value):
         return None
 
 
-def _person(name):
-    text = str(name or "").strip()
-    return len(text) >= 3 and not skills._MACHINE.search(text)
-
-
 def incomplete(dossier, today=None):
     """Manques d'un dossier de revue, indépendamment du contenu examiné."""
     today = today or date.today()
     missing = [x for x in FIELDS if x not in dossier]
     if missing:
         return ["champs absents : " + ", ".join(missing)]
-    errors = []
+    errors = [
+        f"{x} non renseigné" for x in ("auteur", "editeur", "cout") if not str(dossier[x] or "").strip()
+    ]
+    lists = ("dependances", "scripts", "binaires", "permissions", "avis", "tests", "risques_residuels")
+    if any(not isinstance(dossier[x], list) for x in lists) or not isinstance(dossier["reseau"], bool):
+        return [*errors, "champ de mauvais type"]
     if dossier["type"] not in TYPES:
         errors.append("type non couvert par cette porte")
     if not str(dossier["depot"]).startswith("https://") or not re.fullmatch(
@@ -189,15 +201,17 @@ def incomplete(dossier, today=None):
         errors.append("version absente")
     if dossier["licence"] in (None, "", "NOASSERTION", "UNKNOWN"):
         errors.append("licence non identifiée")
-    review = dossier["revue"] or {}
-    if not (review.get("rapport") and _day(review.get("date"))):
+    review = dossier["revue"] if isinstance(dossier["revue"], dict) else {}
+    if not review.get("rapport") or (_day(review.get("date")) or date.max) > today:
         errors.append("rapport de revue absent")
-    tests = dossier["tests"] or []
-    if not tests or any(x.get("statut") != "PASS" or not x.get("preuve") for x in tests):
+    tests = dossier["tests"]
+    if not tests or any(
+        not isinstance(x, dict) or x.get("statut") != "PASS" or not x.get("preuve") for x in tests
+    ):
         errors.append("tests absents, sans preuve ou non réussis")
     if not dossier["risques_residuels"]:
         errors.append("risques résiduels non renseignés")
-    if not _person(dossier["approuve_par"]):
+    if not skills.human(dossier["approuve_par"]):
         errors.append("approbation humaine absente")
     start, end = _day(dossier["date"]), _day(dossier["expire"])
     if not start or start > today:
@@ -210,24 +224,33 @@ def incomplete(dossier, today=None):
 def gate(name, files, dossiers, registry, cache, agent=None, today=None, now=None):
     """Motifs de refus. Une liste vide est la seule réponse positive."""
     reasons = [m for _, m in skills.judge(name, files, registry)]
-    mark, found = skills.digest(files), static(files)
+    if skills.validate(registry, today):
+        reasons.append("registre des skills invalide")
+    mark, found, scanned = skills.digest(files), static(files), skills.scan(files)
     rows = [x for x in dossiers.get("dossiers") or [] if x.get("id") == name]
     exact = [x for x in rows if x.get("sha256") == mark]
     if len(exact) != 1:
         why = "contenu ou version jamais qualifié" if rows else "aucun dossier de revue"
         return list(dict.fromkeys([*reasons, why if len(exact) < 2 else "dossiers en double"]))
     item = exact[0]
-    reasons += incomplete(item, today)
+    missing = incomplete(item, today)
+    if missing:
+        return list(dict.fromkeys([*reasons, *missing]))
+    for field, label in (("scripts", "script absent"), ("permissions", "permission absente")):
+        if set(scanned[field]) - set(item[field]):
+            reasons.append(f"{label} du dossier")
+    if scanned["reseau"] and not item["reseau"]:
+        reasons.append("accès réseau absent du dossier")
     entry = next((x for x in registry["skills"] if x["id"] == name), {})
     if entry.get("version") != item.get("version"):
         reasons.append("version différente entre registre et dossier")
-    allowed = set((item.get("revue") or {}).get("comportements") or [])
+    allowed = set(item["revue"].get("comportements") or [])
     reasons += [f"comportement non examiné : {x}" for x in found["comportements"] if x not in allowed]
-    if set(found["binaires"]) - set(item.get("binaires") or []):
+    if set(found["binaires"]) - set(item["binaires"]):
         reasons.append("binaire non déclaré")
     if found["illisibles"]:
         reasons.append("fichier illisible : analyse incomplète")
-    declared = {(x["ecosysteme"], x["paquet"], x["version"]) for x in item.get("dependances") or []}
+    declared = {(x["ecosysteme"], x["paquet"], x["version"]) for x in item["dependances"]}
     if set(found["dependances"]) - declared:
         reasons.append("dépendance non déclarée ou sans version exacte")
     for ecosystem, package, version in sorted(declared):
