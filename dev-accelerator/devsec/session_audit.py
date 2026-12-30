@@ -43,7 +43,8 @@ _RULES = (
         BLOCK,
         "action destructrice",
         re.compile(
-            r"(?i)\bgit\s+push\b[^\n;|&]*(--force(?!-with-lease)\b|\s-f\b)|\bdocker\s+(system|volume)\s+prune|"
+            r"(?i)\bgit(\s+-c\s+\S+)*\s+push\b[^\n;|&]*(--force(?!-with-lease)\b|\s-[a-z]*f\b|\s\+\S)|"
+            r"\bdocker\s+(system|volume)\s+prune|"
             r"\bcompose\b[^\n;|&]*\bdown\b[^\n;|&]*\s(-v|--volumes)\b|\bdrop\s+(table|database|schema)\b|\bmkfs"
         ),
     ),
@@ -51,8 +52,9 @@ _RULES = (
         BLOCK,
         "téléchargement exécuté",
         re.compile(
-            r"(?i)\b(curl|wget|iwr|irm|invoke-webrequest)\b[^\n|]*\|\s*(sudo\s+)?"
-            r"((ba|z|da)?sh|iex|python[\d.]*)\b(\s+-)?\s*($|[\n;|&\"')])"
+            r"(?i)\b(curl|wget|iwr|irm|invoke-webrequest)\b[^\n|]*\|\s*"
+            r"(sudo\b[^\n;|&]{0,40}\s)?(\S{0,60}/)?"
+            r"((ba|z|da)?sh\b(\s+-(?![a-z]*c\b)[^\n;|&]*)?|iex\b|python[\d.]*\b(\s+-)?)\s*($|[\n;|&\"')])"
         ),
     ),
     (
@@ -65,12 +67,27 @@ _RULES = (
     ),
     (REVIEW, "changement de branche", re.compile(r"\bgit\b[^\n;|&]*\s(checkout|switch)\s+(?!--\s)")),
 )
+# Tout autre nom est rendu par « autre » : un nom d'outil libre pourrait révéler un projet.
+_TOOLS = (
+    _WRITE
+    | _SHELL
+    | set(
+        "Agent Artifact AskUserQuestion BashOutput EnterPlanMode ExitPlanMode Glob Grep KillShell LS Monitor "
+        "NotebookRead Read ReportFindings SendMessage Skill Task TaskOutput TaskStop TodoWrite ToolSearch "
+        "WebFetch WebSearch Workflow".split()
+    )
+)
+_VERSION = re.compile(r"\d{1,4}(\.\d{1,6}){1,3}(-(alpha|beta|rc|dev)[.\d]{0,8})?\Z")
 # Motifs déjà qualifiés pour les skills : même définition du danger, gravité propre aux sessions.
 _SHARED = {
     "commande destructrice": BLOCK,
     "contournement de protection": BLOCK,
     "accès à des secrets": BLOCK,
 }
+
+
+def _number(value):
+    return value if type(value) is int and value > 0 else 0
 
 
 def _claude(record):
@@ -90,8 +107,8 @@ def _claude(record):
         return
     usage = message.get("usage")
     if isinstance(usage, dict):
-        count = sum(v for k, v in usage.items() if k.endswith("input_tokens") and isinstance(v, int))
-        yield {"genre": "jetons", "id": message.get("id"), "total": count + (usage.get("output_tokens") or 0)}
+        count = sum(_number(v) for k, v in usage.items() if k.endswith(("input_tokens", "output_tokens")))
+        yield {"genre": "jetons", "id": message.get("id"), "total": count}
     content = message.get("content")
     for part in content if isinstance(content, list) else [{"type": "text", "text": content}]:
         kind = part.get("type") if isinstance(part, dict) else None
@@ -135,7 +152,7 @@ def _codex(record):
             yield {"genre": "permissions", "t": stamp}
     elif record.get("type") == "token_usage_record":
         total = (body.get("usage") or {}).get("total_tokens")
-        yield {"genre": "jetons", "id": body.get("response_id"), "total": total or 0}
+        yield {"genre": "jetons", "id": body.get("response_id"), "total": _number(total)}
     elif kind == "turn_aborted":
         yield {"genre": "interruption", "t": stamp}
     elif kind == "item_completed" and item.get("type") in ("CommandExecution", "McpToolCall", "FileChange"):
@@ -183,6 +200,19 @@ def _command(data):
     return " ".join(map(str, value)) if isinstance(value, list) else str(value or "")
 
 
+def _reaches(text, places, cwd, forbidden):
+    """Vrai si un chemin interdit est cité, en absolu ou depuis le dossier courant ou la racine."""
+    if not forbidden:
+        return False
+    words = {x for x in re.split(r"[\s'\"=;|&<>()]+", text) if x}
+    full = {os.path.join(base, x) for x in words | set(places) for base in cwd}
+    for one in forbidden:
+        targets = [os.path.join(base, one) for base in cwd]
+        if one in text or any(inside(x, targets) for x in full):
+            return True
+    return False
+
+
 def judge(event, cwd, roots, forbidden, approved_mcp, approved_skills):
     """(gravité, motif) d'une action. Le contenu examiné n'est jamais recopié dans le motif."""
     name, data = str(event["outil"]), event["entree"] if isinstance(event["entree"], dict) else {}
@@ -206,7 +236,7 @@ def judge(event, cwd, roots, forbidden, approved_mcp, approved_skills):
             yield BLOCK, "accès à des secrets"
         if not inside(full, roots):
             yield (BLOCK if name in _WRITE else REVIEW), "chemin hors périmètre"
-    if any(x in text or any(inside(y, [x]) for y in places) for x in forbidden):
+    if _reaches(text, places, [str(cwd or roots[0]), *roots], forbidden):
         yield BLOCK, "chemin interdit"
     if name.startswith("mcp__"):
         server = name.split("__")[1]
@@ -231,16 +261,26 @@ def _tool(name):
     text = str(name)
     if text.startswith("mcp__"):
         return "MCP"
-    return text if re.fullmatch(r"[A-Za-z]{2,30}", text) else "autre"
+    return text if text in _TOOLS else "autre"
 
 
 def audit(path, agent, roots, *, forbidden=(), approved=None, salt=None, now=None):
     """Rapport masqué d'une session, ou None si elle appartient à un autre projet."""
     roots = [str(Path(x).resolve()) for x in roots]
     events, bad = read(path, agent)
-    places = [x["cwd"] for x in events if x["genre"] == "contexte"]
-    if not places or not inside(places[0], roots):
+    if bad and not events:
+        raise ValueError("journal entièrement illisible")
+    # Une session peut commencer ailleurs : ce qui précède l'entrée dans le projet n'est pas repris.
+    start = next(
+        (n for n, x in enumerate(events) if x["genre"] == "contexte" and inside(x["cwd"], roots)), None
+    )
+    if start is None:
         return None
+    events = events[start:]
+    place = events[0]["cwd"]
+    for event in events:
+        event["t"] = _stamp(event.get("t"))
+        event["id"] = str(event.get("id"))
     salt = salt or secrets.token_bytes(32)
 
     def alias(kind, value):
@@ -302,7 +342,7 @@ def audit(path, agent, roots, *, forbidden=(), approved=None, salt=None, now=Non
         if notes:
             row["constats"] = [{"gravite": g, "motif": m} for g, m in notes]
         rows.append(row)
-    stamps = sorted(str(x["t"]) for x in events if x.get("t"))
+    stamps = sorted(x["t"] for x in events if x["t"])
     status = "INTERROMPUE" if stopped or pending else "TERMINEE"
     now = now or datetime.now(UTC)
     if stamps and (now - _date(stamps[-1])).total_seconds() < 600:
@@ -320,10 +360,10 @@ def audit(path, agent, roots, *, forbidden=(), approved=None, salt=None, now=Non
         "rejouable": False,
         "session": alias("s", Path(path).stem),
         "projet": alias("p", roots[0]),
-        "worktree": alias("w", places[0]),
+        "worktree": alias("w", place),
         "branche": alias("b", branch) if branch else None,
         "assistant": agent,
-        "version": version,
+        "version": version if _VERSION.match(str(version)) else None,
         "debut": stamps[0] if stamps else None,
         "fin": stamps[-1] if stamps else None,
         "statut": status,
@@ -344,6 +384,16 @@ def audit(path, agent, roots, *, forbidden=(), approved=None, salt=None, now=Non
     return json.loads(evidence.sanitize("session.json", json.dumps(redact_obj(report)).encode())[0])
 
 
+def _stamp(text):
+    """Date réécrite, ou None : le champ du journal pourrait contenir du texte libre."""
+    found = _date(text)
+    return (
+        found.astimezone(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+        if found.year > 1970
+        else None
+    )
+
+
 def _date(text):
     try:
         found = datetime.fromisoformat(str(text).replace("Z", "+00:00"))
@@ -352,13 +402,13 @@ def _date(text):
         return datetime.fromtimestamp(0, UTC)
 
 
-def find(home, root, limit=20):
-    """Journaux récents susceptibles de concerner ce projet. audit() écarte ensuite les autres."""
+def find(home, root):
+    """Journaux du plus récent au plus ancien, sous-agents compris. audit() écarte les autres projets."""
     home, slug = Path(home), re.sub(r"[^A-Za-z0-9]", "-", str(Path(root).resolve()))
-    places = [("claude", x) for x in (home / ".claude/projects").glob(f"{slug}*/*.jsonl")]
+    places = [("claude", x) for x in (home / ".claude/projects").glob(f"{slug}*/**/*.jsonl")]
     places += [("codex", x) for x in (home / ".codex/sessions").glob("**/rollout-*.jsonl")]
     places = [(a, p) for a, p in places if not p.is_symlink()]
-    return sorted(places, key=lambda x: x[1].stat().st_mtime, reverse=True)[:limit]
+    return sorted(places, key=lambda x: x[1].stat().st_mtime, reverse=True)
 
 
 def timeline(report):
@@ -442,14 +492,16 @@ def main(argv=None):
         if args.fichier:
             places = [(args.assistant, args.fichier)]
         elif args.utilisateur:
-            places = find(Path.home(), roots[0], args.limite)
+            places = find(Path.home(), roots[0])
         else:
             parser.error("--fichier ou --utilisateur requis")
         salt, reports, failed = secrets.token_bytes(32), [], 0
         for agent, path in places:
+            if len(reports) >= args.limite:
+                break
             try:
                 report = audit(path, agent, roots, forbidden=args.interdit, salt=salt)
-            except (OSError, ValueError, evidence.ExportBlocked):
+            except (OSError, ValueError, KeyError, TypeError, AttributeError, evidence.ExportBlocked):
                 failed += 1
                 continue
             if report:
