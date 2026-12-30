@@ -238,9 +238,7 @@ class Tools(unittest.TestCase):
         mail = claim | {"identite": "release@example.invalid"}
         short = table(key("https://e|release", type="sigstore"))
         report, _ = self.run_with("sigstore", (0, "", ""), short, **mail)
-        self.assertEqual(
-            (report["signataire"], report["confiance"]), ("https://e|" + mail["identite"], UNKNOWN)
-        )
+        self.assertEqual((report["authenticite"], report["confiance"]), (PASS, UNKNOWN))
         self.assertEqual(self.run_with("sigstore", (1, "", "none matched"), **claim)[0]["authenticite"], FAIL)
         report, _ = self.run_with("sigstore", (1, "", "dial tcp: no such host"), **claim)
         self.assertEqual(report["authenticite"], UNKNOWN)
