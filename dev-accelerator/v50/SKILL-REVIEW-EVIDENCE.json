@@ -1,0 +1,898 @@
+{
+ "schema": 1,
+ "updated": "2026-12-30",
+ "note": "Un dossier par version. Aucun skill n'est accepté : aucune approbation humaine n'a été donnée. Les skills communautaires ont été lus, jamais installés ni exécutés.",
+ "dossiers": [
+  {
+   "id": "dsig-architecture",
+   "type": "skill interne",
+   "auteur": "DSIG Consulting",
+   "editeur": "DSIG Consulting",
+   "depot": "https://github.com/skaba89/dsig-ai-gateway",
+   "version": "catalogue 1b1c5f0",
+   "commit": "1b1c5f0cbb1f3eb32518fcedaa956849817329ba",
+   "sha256": "304857a2cda1eb1d9d816f44d5a0799938c58636950f0e0eab6ceae1543f9b72",
+   "licence": "NOASSERTION",
+   "cout": "aucun",
+   "dependances": [],
+   "scripts": [],
+   "binaires": [],
+   "permissions": [],
+   "reseau": false,
+   "compatibilite": {
+    "claude": "NOT_TESTED",
+    "codex": "NOT_TESTED",
+    "cursor": "NOT_TESTED"
+   },
+   "avis": [],
+   "revue": {
+    "rapport": "v50/SKILL-EVIDENCE-GATE.md",
+    "date": "2026-12-30",
+    "par": "lecture statique automatique",
+    "comportements": []
+   },
+   "tests": [],
+   "risques_residuels": [
+    "consigne textuelle : effet sur l'assistant non mesuré"
+   ],
+   "approuve_par": null,
+   "date": null,
+   "expire": null,
+   "decision": "EN ATTENTE : licence, tests d'usage et approbation humaine manquants"
+  },
+  {
+   "id": "dsig-clean-code",
+   "type": "skill interne",
+   "auteur": "DSIG Consulting",
+   "editeur": "DSIG Consulting",
+   "depot": "https://github.com/skaba89/dsig-ai-gateway",
+   "version": "catalogue 1b1c5f0",
+   "commit": "1b1c5f0cbb1f3eb32518fcedaa956849817329ba",
+   "sha256": "3e5fac4f0953c307c19b052bc899951bc4c77f57c99dd25103bfbc0b301444ca",
+   "licence": "NOASSERTION",
+   "cout": "aucun",
+   "dependances": [],
+   "scripts": [],
+   "binaires": [],
+   "permissions": [],
+   "reseau": false,
+   "compatibilite": {
+    "claude": "NOT_TESTED",
+    "codex": "NOT_TESTED",
+    "cursor": "NOT_TESTED"
+   },
+   "avis": [],
+   "revue": {
+    "rapport": "v50/SKILL-EVIDENCE-GATE.md",
+    "date": "2026-12-30",
+    "par": "lecture statique automatique",
+    "comportements": []
+   },
+   "tests": [],
+   "risques_residuels": [
+    "consigne textuelle : effet sur l'assistant non mesuré"
+   ],
+   "approuve_par": null,
+   "date": null,
+   "expire": null,
+   "decision": "EN ATTENTE : licence, tests d'usage et approbation humaine manquants"
+  },
+  {
+   "id": "dsig-fastapi",
+   "type": "skill interne",
+   "auteur": "DSIG Consulting",
+   "editeur": "DSIG Consulting",
+   "depot": "https://github.com/skaba89/dsig-ai-gateway",
+   "version": "catalogue 1b1c5f0",
+   "commit": "1b1c5f0cbb1f3eb32518fcedaa956849817329ba",
+   "sha256": "931d40247173fe192517b8c8a76094b85ac1a679b9654139867e7e5ed60a1e1a",
+   "licence": "NOASSERTION",
+   "cout": "aucun",
+   "dependances": [],
+   "scripts": [],
+   "binaires": [],
+   "permissions": [],
+   "reseau": false,
+   "compatibilite": {
+    "claude": "NOT_TESTED",
+    "codex": "NOT_TESTED",
+    "cursor": "NOT_TESTED"
+   },
+   "avis": [],
+   "revue": {
+    "rapport": "v50/SKILL-EVIDENCE-GATE.md",
+    "date": "2026-12-30",
+    "par": "lecture statique automatique",
+    "comportements": []
+   },
+   "tests": [],
+   "risques_residuels": [
+    "consigne textuelle : effet sur l'assistant non mesuré"
+   ],
+   "approuve_par": null,
+   "date": null,
+   "expire": null,
+   "decision": "EN ATTENTE : licence, tests d'usage et approbation humaine manquants"
+  },
+  {
+   "id": "dsig-react-next",
+   "type": "skill interne",
+   "auteur": "DSIG Consulting",
+   "editeur": "DSIG Consulting",
+   "depot": "https://github.com/skaba89/dsig-ai-gateway",
+   "version": "catalogue 1b1c5f0",
+   "commit": "1b1c5f0cbb1f3eb32518fcedaa956849817329ba",
+   "sha256": "1db402243f9d17f67b05d78cb6d974589a84100b74e37f682ad3a42f86c8ae93",
+   "licence": "NOASSERTION",
+   "cout": "aucun",
+   "dependances": [],
+   "scripts": [],
+   "binaires": [],
+   "permissions": [],
+   "reseau": false,
+   "compatibilite": {
+    "claude": "NOT_TESTED",
+    "codex": "NOT_TESTED",
+    "cursor": "NOT_TESTED"
+   },
+   "avis": [],
+   "revue": {
+    "rapport": "v50/SKILL-EVIDENCE-GATE.md",
+    "date": "2026-12-30",
+    "par": "lecture statique automatique",
+    "comportements": []
+   },
+   "tests": [],
+   "risques_residuels": [
+    "consigne textuelle : effet sur l'assistant non mesuré"
+   ],
+   "approuve_par": null,
+   "date": null,
+   "expire": null,
+   "decision": "EN ATTENTE : licence, tests d'usage et approbation humaine manquants"
+  },
+  {
+   "id": "dsig-postgres",
+   "type": "skill interne",
+   "auteur": "DSIG Consulting",
+   "editeur": "DSIG Consulting",
+   "depot": "https://github.com/skaba89/dsig-ai-gateway",
+   "version": "catalogue 1b1c5f0",
+   "commit": "1b1c5f0cbb1f3eb32518fcedaa956849817329ba",
+   "sha256": "15f86c12c63becc47d97b8add97d238ddc307aff59da3419bb8bb7d7bc54b9af",
+   "licence": "NOASSERTION",
+   "cout": "aucun",
+   "dependances": [],
+   "scripts": [],
+   "binaires": [],
+   "permissions": [],
+   "reseau": false,
+   "compatibilite": {
+    "claude": "NOT_TESTED",
+    "codex": "NOT_TESTED",
+    "cursor": "NOT_TESTED"
+   },
+   "avis": [],
+   "revue": {
+    "rapport": "v50/SKILL-EVIDENCE-GATE.md",
+    "date": "2026-12-30",
+    "par": "lecture statique automatique",
+    "comportements": []
+   },
+   "tests": [],
+   "risques_residuels": [
+    "consigne textuelle : effet sur l'assistant non mesuré"
+   ],
+   "approuve_par": null,
+   "date": null,
+   "expire": null,
+   "decision": "EN ATTENTE : licence, tests d'usage et approbation humaine manquants"
+  },
+  {
+   "id": "dsig-tenant",
+   "type": "skill interne",
+   "auteur": "DSIG Consulting",
+   "editeur": "DSIG Consulting",
+   "depot": "https://github.com/skaba89/dsig-ai-gateway",
+   "version": "catalogue 1b1c5f0",
+   "commit": "1b1c5f0cbb1f3eb32518fcedaa956849817329ba",
+   "sha256": "a1d40f18f04fac16c98bcc269909de090dd8f6a962f6cf1f5110172b3e9545b3",
+   "licence": "NOASSERTION",
+   "cout": "aucun",
+   "dependances": [],
+   "scripts": [],
+   "binaires": [],
+   "permissions": [],
+   "reseau": false,
+   "compatibilite": {
+    "claude": "NOT_TESTED",
+    "codex": "NOT_TESTED",
+    "cursor": "NOT_TESTED"
+   },
+   "avis": [],
+   "revue": {
+    "rapport": "v50/SKILL-EVIDENCE-GATE.md",
+    "date": "2026-12-30",
+    "par": "lecture statique automatique",
+    "comportements": []
+   },
+   "tests": [],
+   "risques_residuels": [
+    "consigne textuelle : effet sur l'assistant non mesuré"
+   ],
+   "approuve_par": null,
+   "date": null,
+   "expire": null,
+   "decision": "EN ATTENTE : licence, tests d'usage et approbation humaine manquants"
+  },
+  {
+   "id": "dsig-security",
+   "type": "skill interne",
+   "auteur": "DSIG Consulting",
+   "editeur": "DSIG Consulting",
+   "depot": "https://github.com/skaba89/dsig-ai-gateway",
+   "version": "catalogue 1b1c5f0",
+   "commit": "1b1c5f0cbb1f3eb32518fcedaa956849817329ba",
+   "sha256": "bac564a6adb8abf5e1bf265d94ed21ce47c8ec8fd91e3c13d5de2704185c74f9",
+   "licence": "NOASSERTION",
+   "cout": "aucun",
+   "dependances": [],
+   "scripts": [],
+   "binaires": [],
+   "permissions": [],
+   "reseau": false,
+   "compatibilite": {
+    "claude": "NOT_TESTED",
+    "codex": "NOT_TESTED",
+    "cursor": "NOT_TESTED"
+   },
+   "avis": [],
+   "revue": {
+    "rapport": "v50/SKILL-EVIDENCE-GATE.md",
+    "date": "2026-12-30",
+    "par": "lecture statique automatique",
+    "comportements": []
+   },
+   "tests": [],
+   "risques_residuels": [
+    "consigne textuelle : effet sur l'assistant non mesuré"
+   ],
+   "approuve_par": null,
+   "date": null,
+   "expire": null,
+   "decision": "EN ATTENTE : licence, tests d'usage et approbation humaine manquants"
+  },
+  {
+   "id": "dsig-tests",
+   "type": "skill interne",
+   "auteur": "DSIG Consulting",
+   "editeur": "DSIG Consulting",
+   "depot": "https://github.com/skaba89/dsig-ai-gateway",
+   "version": "catalogue 1b1c5f0",
+   "commit": "1b1c5f0cbb1f3eb32518fcedaa956849817329ba",
+   "sha256": "a20f7731442a9c8da0dcc7e4b028aea88aa28c6a4f42d73becb1ac726ed5434b",
+   "licence": "NOASSERTION",
+   "cout": "aucun",
+   "dependances": [],
+   "scripts": [],
+   "binaires": [],
+   "permissions": [],
+   "reseau": false,
+   "compatibilite": {
+    "claude": "NOT_TESTED",
+    "codex": "NOT_TESTED",
+    "cursor": "NOT_TESTED"
+   },
+   "avis": [],
+   "revue": {
+    "rapport": "v50/SKILL-EVIDENCE-GATE.md",
+    "date": "2026-12-30",
+    "par": "lecture statique automatique",
+    "comportements": []
+   },
+   "tests": [],
+   "risques_residuels": [
+    "consigne textuelle : effet sur l'assistant non mesuré"
+   ],
+   "approuve_par": null,
+   "date": null,
+   "expire": null,
+   "decision": "EN ATTENTE : licence, tests d'usage et approbation humaine manquants"
+  },
+  {
+   "id": "dsig-ux",
+   "type": "skill interne",
+   "auteur": "DSIG Consulting",
+   "editeur": "DSIG Consulting",
+   "depot": "https://github.com/skaba89/dsig-ai-gateway",
+   "version": "catalogue 1b1c5f0",
+   "commit": "1b1c5f0cbb1f3eb32518fcedaa956849817329ba",
+   "sha256": "463ec342ab0988e1432d6e1e14ad78cd1a7fa05cade1b616210f8020206481fe",
+   "licence": "NOASSERTION",
+   "cout": "aucun",
+   "dependances": [],
+   "scripts": [],
+   "binaires": [],
+   "permissions": [],
+   "reseau": false,
+   "compatibilite": {
+    "claude": "NOT_TESTED",
+    "codex": "NOT_TESTED",
+    "cursor": "NOT_TESTED"
+   },
+   "avis": [],
+   "revue": {
+    "rapport": "v50/SKILL-EVIDENCE-GATE.md",
+    "date": "2026-12-30",
+    "par": "lecture statique automatique",
+    "comportements": []
+   },
+   "tests": [],
+   "risques_residuels": [
+    "consigne textuelle : effet sur l'assistant non mesuré"
+   ],
+   "approuve_par": null,
+   "date": null,
+   "expire": null,
+   "decision": "EN ATTENTE : licence, tests d'usage et approbation humaine manquants"
+  },
+  {
+   "id": "dsig-offline",
+   "type": "skill interne",
+   "auteur": "DSIG Consulting",
+   "editeur": "DSIG Consulting",
+   "depot": "https://github.com/skaba89/dsig-ai-gateway",
+   "version": "catalogue 1b1c5f0",
+   "commit": "1b1c5f0cbb1f3eb32518fcedaa956849817329ba",
+   "sha256": "085d2dfcfbe4e4b1ddf5d5bc7b997edc4c0c23dbfe149452ffd873104c398b59",
+   "licence": "NOASSERTION",
+   "cout": "aucun",
+   "dependances": [],
+   "scripts": [],
+   "binaires": [],
+   "permissions": [],
+   "reseau": false,
+   "compatibilite": {
+    "claude": "NOT_TESTED",
+    "codex": "NOT_TESTED",
+    "cursor": "NOT_TESTED"
+   },
+   "avis": [],
+   "revue": {
+    "rapport": "v50/SKILL-EVIDENCE-GATE.md",
+    "date": "2026-12-30",
+    "par": "lecture statique automatique",
+    "comportements": []
+   },
+   "tests": [],
+   "risques_residuels": [
+    "consigne textuelle : effet sur l'assistant non mesuré"
+   ],
+   "approuve_par": null,
+   "date": null,
+   "expire": null,
+   "decision": "EN ATTENTE : licence, tests d'usage et approbation humaine manquants"
+  },
+  {
+   "id": "dsig-devops",
+   "type": "skill interne",
+   "auteur": "DSIG Consulting",
+   "editeur": "DSIG Consulting",
+   "depot": "https://github.com/skaba89/dsig-ai-gateway",
+   "version": "catalogue 1b1c5f0",
+   "commit": "1b1c5f0cbb1f3eb32518fcedaa956849817329ba",
+   "sha256": "5916d66d4dfa26901a87d5f9466deee71a44ad3550d6254dc54177d81e2d97fb",
+   "licence": "NOASSERTION",
+   "cout": "aucun",
+   "dependances": [],
+   "scripts": [],
+   "binaires": [],
+   "permissions": [],
+   "reseau": false,
+   "compatibilite": {
+    "claude": "NOT_TESTED",
+    "codex": "NOT_TESTED",
+    "cursor": "NOT_TESTED"
+   },
+   "avis": [],
+   "revue": {
+    "rapport": "v50/SKILL-EVIDENCE-GATE.md",
+    "date": "2026-12-30",
+    "par": "lecture statique automatique",
+    "comportements": []
+   },
+   "tests": [],
+   "risques_residuels": [
+    "consigne textuelle : effet sur l'assistant non mesuré"
+   ],
+   "approuve_par": null,
+   "date": null,
+   "expire": null,
+   "decision": "EN ATTENTE : licence, tests d'usage et approbation humaine manquants"
+  },
+  {
+   "id": "dsig-ci",
+   "type": "skill interne",
+   "auteur": "DSIG Consulting",
+   "editeur": "DSIG Consulting",
+   "depot": "https://github.com/skaba89/dsig-ai-gateway",
+   "version": "catalogue 1b1c5f0",
+   "commit": "1b1c5f0cbb1f3eb32518fcedaa956849817329ba",
+   "sha256": "dfbfa3dc2b263aacf77001aa705cbb05fcc10c0b04273bcc191947205d6e22a4",
+   "licence": "NOASSERTION",
+   "cout": "aucun",
+   "dependances": [],
+   "scripts": [],
+   "binaires": [],
+   "permissions": [],
+   "reseau": false,
+   "compatibilite": {
+    "claude": "NOT_TESTED",
+    "codex": "NOT_TESTED",
+    "cursor": "NOT_TESTED"
+   },
+   "avis": [],
+   "revue": {
+    "rapport": "v50/SKILL-EVIDENCE-GATE.md",
+    "date": "2026-12-30",
+    "par": "lecture statique automatique",
+    "comportements": []
+   },
+   "tests": [],
+   "risques_residuels": [
+    "consigne textuelle : effet sur l'assistant non mesuré"
+   ],
+   "approuve_par": null,
+   "date": null,
+   "expire": null,
+   "decision": "EN ATTENTE : licence, tests d'usage et approbation humaine manquants"
+  },
+  {
+   "id": "dsig-review",
+   "type": "skill interne",
+   "auteur": "DSIG Consulting",
+   "editeur": "DSIG Consulting",
+   "depot": "https://github.com/skaba89/dsig-ai-gateway",
+   "version": "catalogue 1b1c5f0",
+   "commit": "1b1c5f0cbb1f3eb32518fcedaa956849817329ba",
+   "sha256": "e8dedf110fd0a3e689a823bf57cb76698550971e43a32bf36eb31f57010120d8",
+   "licence": "NOASSERTION",
+   "cout": "aucun",
+   "dependances": [],
+   "scripts": [],
+   "binaires": [],
+   "permissions": [],
+   "reseau": false,
+   "compatibilite": {
+    "claude": "NOT_TESTED",
+    "codex": "NOT_TESTED",
+    "cursor": "NOT_TESTED"
+   },
+   "avis": [],
+   "revue": {
+    "rapport": "v50/SKILL-EVIDENCE-GATE.md",
+    "date": "2026-12-30",
+    "par": "lecture statique automatique",
+    "comportements": []
+   },
+   "tests": [],
+   "risques_residuels": [
+    "consigne textuelle : effet sur l'assistant non mesuré"
+   ],
+   "approuve_par": null,
+   "date": null,
+   "expire": null,
+   "decision": "EN ATTENTE : licence, tests d'usage et approbation humaine manquants"
+  },
+  {
+   "id": "dsig-conflicts",
+   "type": "skill interne",
+   "auteur": "DSIG Consulting",
+   "editeur": "DSIG Consulting",
+   "depot": "https://github.com/skaba89/dsig-ai-gateway",
+   "version": "catalogue 1b1c5f0",
+   "commit": "1b1c5f0cbb1f3eb32518fcedaa956849817329ba",
+   "sha256": "6640ad76d4aa59d4d7ca157adc08d77a496bd35c10fc56a982b9f7b57e821f77",
+   "licence": "NOASSERTION",
+   "cout": "aucun",
+   "dependances": [],
+   "scripts": [],
+   "binaires": [],
+   "permissions": [],
+   "reseau": false,
+   "compatibilite": {
+    "claude": "NOT_TESTED",
+    "codex": "NOT_TESTED",
+    "cursor": "NOT_TESTED"
+   },
+   "avis": [],
+   "revue": {
+    "rapport": "v50/SKILL-EVIDENCE-GATE.md",
+    "date": "2026-12-30",
+    "par": "lecture statique automatique",
+    "comportements": []
+   },
+   "tests": [],
+   "risques_residuels": [
+    "consigne textuelle : effet sur l'assistant non mesuré"
+   ],
+   "approuve_par": null,
+   "date": null,
+   "expire": null,
+   "decision": "EN ATTENTE : licence, tests d'usage et approbation humaine manquants"
+  },
+  {
+   "id": "dsig-tokens",
+   "type": "skill interne",
+   "auteur": "DSIG Consulting",
+   "editeur": "DSIG Consulting",
+   "depot": "https://github.com/skaba89/dsig-ai-gateway",
+   "version": "catalogue 1b1c5f0",
+   "commit": "1b1c5f0cbb1f3eb32518fcedaa956849817329ba",
+   "sha256": "2343d54fd3e47c7b49680ab226d54c4adae8868563365d0e9512d060f09f6c85",
+   "licence": "NOASSERTION",
+   "cout": "aucun",
+   "dependances": [],
+   "scripts": [],
+   "binaires": [],
+   "permissions": [],
+   "reseau": false,
+   "compatibilite": {
+    "claude": "NOT_TESTED",
+    "codex": "NOT_TESTED",
+    "cursor": "NOT_TESTED"
+   },
+   "avis": [],
+   "revue": {
+    "rapport": "v50/SKILL-EVIDENCE-GATE.md",
+    "date": "2026-12-30",
+    "par": "lecture statique automatique",
+    "comportements": []
+   },
+   "tests": [],
+   "risques_residuels": [
+    "consigne textuelle : effet sur l'assistant non mesuré"
+   ],
+   "approuve_par": null,
+   "date": null,
+   "expire": null,
+   "decision": "EN ATTENTE : licence, tests d'usage et approbation humaine manquants"
+  },
+  {
+   "id": "dsig-search",
+   "type": "skill interne",
+   "auteur": "DSIG Consulting",
+   "editeur": "DSIG Consulting",
+   "depot": "https://github.com/skaba89/dsig-ai-gateway",
+   "version": "catalogue 1b1c5f0",
+   "commit": "1b1c5f0cbb1f3eb32518fcedaa956849817329ba",
+   "sha256": "3f33929ae440ff9369ba4451f65886fcecdb3e6427a035f6523be93be9ee2026",
+   "licence": "NOASSERTION",
+   "cout": "aucun",
+   "dependances": [],
+   "scripts": [],
+   "binaires": [],
+   "permissions": [],
+   "reseau": false,
+   "compatibilite": {
+    "claude": "NOT_TESTED",
+    "codex": "NOT_TESTED",
+    "cursor": "NOT_TESTED"
+   },
+   "avis": [],
+   "revue": {
+    "rapport": "v50/SKILL-EVIDENCE-GATE.md",
+    "date": "2026-12-30",
+    "par": "lecture statique automatique",
+    "comportements": []
+   },
+   "tests": [],
+   "risques_residuels": [
+    "consigne textuelle : effet sur l'assistant non mesuré"
+   ],
+   "approuve_par": null,
+   "date": null,
+   "expire": null,
+   "decision": "EN ATTENTE : licence, tests d'usage et approbation humaine manquants"
+  },
+  {
+   "id": "dsig-memory",
+   "type": "skill interne",
+   "auteur": "DSIG Consulting",
+   "editeur": "DSIG Consulting",
+   "depot": "https://github.com/skaba89/dsig-ai-gateway",
+   "version": "catalogue 1b1c5f0",
+   "commit": "1b1c5f0cbb1f3eb32518fcedaa956849817329ba",
+   "sha256": "8594bb4bde58df0041e38afc64a6a5efd640c6468c4e42469bfd6f3d883abb84",
+   "licence": "NOASSERTION",
+   "cout": "aucun",
+   "dependances": [],
+   "scripts": [],
+   "binaires": [],
+   "permissions": [],
+   "reseau": false,
+   "compatibilite": {
+    "claude": "NOT_TESTED",
+    "codex": "NOT_TESTED",
+    "cursor": "NOT_TESTED"
+   },
+   "avis": [],
+   "revue": {
+    "rapport": "v50/SKILL-EVIDENCE-GATE.md",
+    "date": "2026-12-30",
+    "par": "lecture statique automatique",
+    "comportements": []
+   },
+   "tests": [],
+   "risques_residuels": [
+    "consigne textuelle : effet sur l'assistant non mesuré"
+   ],
+   "approuve_par": null,
+   "date": null,
+   "expire": null,
+   "decision": "EN ATTENTE : licence, tests d'usage et approbation humaine manquants"
+  },
+  {
+   "id": "dsig-parallel",
+   "type": "skill interne",
+   "auteur": "DSIG Consulting",
+   "editeur": "DSIG Consulting",
+   "depot": "https://github.com/skaba89/dsig-ai-gateway",
+   "version": "catalogue 1b1c5f0",
+   "commit": "1b1c5f0cbb1f3eb32518fcedaa956849817329ba",
+   "sha256": "ae7d6c4070aab267ef8fb3270b4dae5843bf93cf28dea5c467f1dacf184e0bc2",
+   "licence": "NOASSERTION",
+   "cout": "aucun",
+   "dependances": [],
+   "scripts": [],
+   "binaires": [],
+   "permissions": [],
+   "reseau": false,
+   "compatibilite": {
+    "claude": "NOT_TESTED",
+    "codex": "NOT_TESTED",
+    "cursor": "NOT_TESTED"
+   },
+   "avis": [],
+   "revue": {
+    "rapport": "v50/SKILL-EVIDENCE-GATE.md",
+    "date": "2026-12-30",
+    "par": "lecture statique automatique",
+    "comportements": []
+   },
+   "tests": [],
+   "risques_residuels": [
+    "consigne textuelle : effet sur l'assistant non mesuré"
+   ],
+   "approuve_par": null,
+   "date": null,
+   "expire": null,
+   "decision": "EN ATTENTE : licence, tests d'usage et approbation humaine manquants"
+  },
+  {
+   "id": "dsig-gates",
+   "type": "skill interne",
+   "auteur": "DSIG Consulting",
+   "editeur": "DSIG Consulting",
+   "depot": "https://github.com/skaba89/dsig-ai-gateway",
+   "version": "catalogue 1b1c5f0",
+   "commit": "1b1c5f0cbb1f3eb32518fcedaa956849817329ba",
+   "sha256": "ea29910cb56bc591ce84dd0e349f387f86c7cf16688f8b3b7f28ce695e07e05e",
+   "licence": "NOASSERTION",
+   "cout": "aucun",
+   "dependances": [],
+   "scripts": [],
+   "binaires": [],
+   "permissions": [],
+   "reseau": false,
+   "compatibilite": {
+    "claude": "NOT_TESTED",
+    "codex": "NOT_TESTED",
+    "cursor": "NOT_TESTED"
+   },
+   "avis": [],
+   "revue": {
+    "rapport": "v50/SKILL-EVIDENCE-GATE.md",
+    "date": "2026-12-30",
+    "par": "lecture statique automatique",
+    "comportements": []
+   },
+   "tests": [],
+   "risques_residuels": [
+    "consigne textuelle : effet sur l'assistant non mesuré"
+   ],
+   "approuve_par": null,
+   "date": null,
+   "expire": null,
+   "decision": "EN ATTENTE : licence, tests d'usage et approbation humaine manquants"
+  },
+  {
+   "id": "dsig-qualification",
+   "type": "skill interne",
+   "auteur": "DSIG Consulting",
+   "editeur": "DSIG Consulting",
+   "depot": "https://github.com/skaba89/dsig-ai-gateway",
+   "version": "catalogue 1b1c5f0",
+   "commit": "1b1c5f0cbb1f3eb32518fcedaa956849817329ba",
+   "sha256": "4be7228c5cb92ea7aa56f88d0ea025d70189d8327cc373b6855118748c7cafb7",
+   "licence": "NOASSERTION",
+   "cout": "aucun",
+   "dependances": [],
+   "scripts": [],
+   "binaires": [],
+   "permissions": [],
+   "reseau": false,
+   "compatibilite": {
+    "claude": "NOT_TESTED",
+    "codex": "NOT_TESTED",
+    "cursor": "NOT_TESTED"
+   },
+   "avis": [],
+   "revue": {
+    "rapport": "v50/SKILL-EVIDENCE-GATE.md",
+    "date": "2026-12-30",
+    "par": "lecture statique automatique",
+    "comportements": []
+   },
+   "tests": [],
+   "risques_residuels": [
+    "consigne textuelle : effet sur l'assistant non mesuré"
+   ],
+   "approuve_par": null,
+   "date": null,
+   "expire": null,
+   "decision": "EN ATTENTE : licence, tests d'usage et approbation humaine manquants"
+  },
+  {
+   "id": "ward-audit",
+   "type": "skill communautaire",
+   "auteur": "whereisdw",
+   "editeur": "whereisdw",
+   "depot": "https://github.com/sickn33/agentic-awesome-skills",
+   "version": "catalogue v23.8.0",
+   "commit": "7ead7505f8554e836dc3ece6b5e1ca6f9986dc9c",
+   "sha256": "87399f6102baa5dd65604da229d029d6d0a4652deecfab4f2fbd0edd0b45bcc5",
+   "licence": "MIT",
+   "cout": "aucun",
+   "dependances": [],
+   "scripts": [],
+   "binaires": [],
+   "permissions": [],
+   "reseau": true,
+   "compatibilite": {
+    "claude": "NOT_TESTED",
+    "codex": "NOT_TESTED",
+    "cursor": "NOT_TESTED"
+   },
+   "avis": [],
+   "revue": {
+    "rapport": "v50/SKILL-EVIDENCE-GATE.md",
+    "date": "2026-12-30",
+    "par": "lecture statique automatique",
+    "comportements": []
+   },
+   "tests": [],
+   "risques_residuels": [
+    "exige un binaire Rust tiers qui lit tous les journaux de sessions",
+    "dépôt créé le 2026-12-18"
+   ],
+   "approuve_par": null,
+   "date": null,
+   "expire": null,
+   "decision": "REJECTED : besoin couvert par devsec/session_audit.py"
+  },
+  {
+   "id": "membridge",
+   "type": "skill communautaire",
+   "auteur": "longint2",
+   "editeur": "longint2",
+   "depot": "https://github.com/sickn33/agentic-awesome-skills",
+   "version": "catalogue v23.8.0",
+   "commit": "7ead7505f8554e836dc3ece6b5e1ca6f9986dc9c",
+   "sha256": "a87ed63417b3c74b711ee97d1f552259ff0cfb69332de5a3a3958998b3e51f6b",
+   "licence": "NOASSERTION",
+   "cout": "aucun",
+   "dependances": [],
+   "scripts": [],
+   "binaires": [],
+   "permissions": [],
+   "reseau": true,
+   "compatibilite": {
+    "claude": "NOT_TESTED",
+    "codex": "NOT_TESTED",
+    "cursor": "NOT_TESTED"
+   },
+   "avis": [],
+   "revue": {
+    "rapport": "v50/SKILL-EVIDENCE-GATE.md",
+    "date": "2026-12-30",
+    "par": "lecture statique automatique",
+    "comportements": []
+   },
+   "tests": [],
+   "risques_residuels": [
+    "outil tiers qui écrit dans les mémoires de sept assistants",
+    "dépôt créé le 2026-12-25"
+   ],
+   "approuve_par": null,
+   "date": null,
+   "expire": null,
+   "decision": "REJECTED : besoin couvert par devsec/memory_guard.py ; licence du skill non indiquée dans le catalogue (outil : MIT)"
+  },
+  {
+   "id": "d365-prototype-skill",
+   "type": "skill communautaire",
+   "auteur": "jinhylu",
+   "editeur": "jinhylu",
+   "depot": "https://github.com/sickn33/agentic-awesome-skills",
+   "version": "catalogue v23.8.0",
+   "commit": "7ead7505f8554e836dc3ece6b5e1ca6f9986dc9c",
+   "sha256": "b627ba1a1cdbbce0813d3d9ed6d403c4b2943bad1963722a4503273a77e14833",
+   "licence": "MIT",
+   "cout": "aucun",
+   "dependances": [],
+   "scripts": [],
+   "binaires": [],
+   "permissions": [],
+   "reseau": true,
+   "compatibilite": {
+    "claude": "NOT_TESTED",
+    "codex": "NOT_TESTED",
+    "cursor": "NOT_TESTED"
+   },
+   "avis": [],
+   "revue": {
+    "rapport": "v50/SKILL-EVIDENCE-GATE.md",
+    "date": "2026-12-30",
+    "par": "lecture statique automatique",
+    "comportements": []
+   },
+   "tests": [],
+   "risques_residuels": [
+    "télécharge un moteur de rendu tiers"
+   ],
+   "approuve_par": null,
+   "date": null,
+   "expire": null,
+   "decision": "REJECTED : aucun projet DSIG n'utilise Dynamics 365"
+  },
+  {
+   "id": "upi-statement-reconciler",
+   "type": "skill communautaire",
+   "auteur": "Rudra-Attri-Pandey",
+   "editeur": "Rudra-Attri-Pandey",
+   "depot": "https://github.com/sickn33/agentic-awesome-skills",
+   "version": "catalogue v23.8.0",
+   "commit": "7ead7505f8554e836dc3ece6b5e1ca6f9986dc9c",
+   "sha256": "4747120ca3bbffff4bc12c5b3e23ce3a21475f495ec0aa3e9ead3dd894811ec3",
+   "licence": "MIT",
+   "cout": "aucun",
+   "dependances": [],
+   "scripts": [],
+   "binaires": [],
+   "permissions": [],
+   "reseau": false,
+   "compatibilite": {
+    "claude": "NOT_TESTED",
+    "codex": "NOT_TESTED",
+    "cursor": "NOT_TESTED"
+   },
+   "avis": [],
+   "revue": {
+    "rapport": "v50/SKILL-EVIDENCE-GATE.md",
+    "date": "2026-12-30",
+    "par": "lecture statique automatique",
+    "comportements": []
+   },
+   "tests": [],
+   "risques_residuels": [
+    "le modèle calcule lui-même les totaux",
+    "format bancaire indien"
+   ],
+   "approuve_par": null,
+   "date": null,
+   "expire": null,
+   "decision": "REJECTED : calcul non déterministe, besoin couvert par le moteur financier DSIG"
+  }
+ ]
+}
