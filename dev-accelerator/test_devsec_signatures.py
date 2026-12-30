@@ -233,6 +233,13 @@ class Tools(unittest.TestCase):
             with self.subTest(answer):
                 self.assertEqual(self.run_with("authenticode", answer)[0]["authenticite"], state)
 
+    def test_powershell_7_modules_are_not_inherited(self):
+        with mock.patch.dict(os.environ, {"PSModulePath": "C:/powershell/7/Modules"}):
+            _, called = self.run_with("authenticode", (0, "Valid|AB12", ""))
+        env = called.call_args.kwargs["env"]
+        self.assertNotIn("PSMODULEPATH", {x.upper() for x in env})
+        self.assertEqual(env["DSIG_FICHIER"], str(self.path.resolve()))
+
     @unittest.skipUnless(os.name == "nt", "Windows requis")
     def test_real_authenticode(self):
         system = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"

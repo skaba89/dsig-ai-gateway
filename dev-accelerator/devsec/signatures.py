@@ -114,7 +114,9 @@ def authenticode(artifact, _claim):
         "$s = Get-AuthenticodeSignature -LiteralPath $env:DSIG_FICHIER; "
         "[Console]::Out.WriteLine([string]$s.Status + '|' + $s.SignerCertificate.Thumbprint)"
     )
-    env = os.environ | {"DSIG_FICHIER": str(Path(artifact).resolve())}
+    # Hérité de PowerShell 7, PSModulePath empêche la version 5.1 de charger ses propres modules.
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
+    env["DSIG_FICHIER"] = str(Path(artifact).resolve())
     code, out, _ = run([exe, "-NoProfile", "-NonInteractive", "-Command", script], env=env)
     state, _, mark = out.strip().partition("|")
     if code or not state:
