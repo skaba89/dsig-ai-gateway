@@ -84,6 +84,19 @@ class Decisions(unittest.TestCase):
                     self.assertEqual(decide(both, MARK, "gpg", TODAY)[0], status)
                     self.assertTrue(signing_keys.validate(both, TODAY))
                     self.assertTrue(list(drift({"keys": both["keys"][:1]}, both)))
+        for mark, kind in (
+            ("OPENPGP4FPR:" + MARK, "gpg"),
+            ("sha1 " + MARK, "gpg"),
+            (MARK[:20] + "_" + MARK[20:], "gpg"),
+            (MARK[:20] + "\u200b" + MARK[20:], "gpg"),
+            (MARK[-8:], "gpg"),
+            ("https://e|https://example.invalid/w.yml@refs/heads/main", "sigstore"),
+        ):
+            retired = key(key_id="r", empreinte=mark, type=kind, statut=REVOKED, motif="x")
+            both = registry(retired | {"revoque_le": "2026-12-01"}, key())
+            with self.subTest(mark=mark):
+                self.assertTrue(signing_keys.validate(both, TODAY))
+                self.assertNotEqual(decide(both, MARK, "gpg", TODAY)[0], TRUSTED)
         self.assertFalse(signing_keys.same("", ""))
         self.assertFalse(signing_keys.same("cd" * 8, MARK))
         # Un identifiant court ne suffit jamais pour approuver.
@@ -342,6 +355,10 @@ class Advisories(unittest.TestCase):
             self.assertEqual((status, facts["cvss4"]), (cves.STALE, 7.7))
         cache = cves.refresh([self.name], answers(), later, cache)
         self.assertEqual(cves.assess(cache, self.name, later)[0], cves.CONFIRMED)
+        self.assertEqual(
+            cves.refresh([self.name], lost, NOW, {"fetched_at": "x", "cves": {"y": None}})["cves"]["y"],
+            {"lu_le": "x"},
+        )
         cache["fetched_at"] = "2027-01-07T12:00:00"
         self.assertEqual(cves.assess(cache, self.name, later)[0], cves.CONFIRMED)
 
