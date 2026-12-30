@@ -81,14 +81,18 @@ def validate(inventory, today=None):
 def _within(source, official):
     """Vrai si l'adresse est sous l'adresse officielle : même hôte, mêmes premiers dossiers, aucun détour."""
     try:
-        one, two = urlsplit(unquote(str(source or ""))), urlsplit(official)
+        one, two = urlsplit(str(source or "")), urlsplit(official)
+        hosts = [(x.scheme, x.hostname, x.port or 443) for x in (one, two)]
     except ValueError:
         return False
-    path, base = one.path.split("/"), two.path.rstrip("/").split("/")
+    # Décodage après découpage : « %3F » ne doit pas devenir un début de requête.
+    path, base = unquote(one.path).split("/"), two.path.rstrip("/").split("/")
     return (
-        (one.scheme, one.netloc.lower()) == ("https", two.netloc.lower())
+        hosts[0] == hosts[1]
+        and hosts[0][0] == "https"
+        and "@" not in one.netloc
         and not {"..", "."} & set(path)
-        and "\\" not in one.path
+        and not re.search(r"[%\\?#]", unquote(one.path))
         and path[: len(base)] == base
     )
 
