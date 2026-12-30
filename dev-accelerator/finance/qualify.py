@@ -40,6 +40,13 @@ def corpus(chemin=CORPUS):
     return lignes
 
 
+def _lignes(chemin):
+    lignes = charger(chemin.read_text("utf-8-sig"))
+    if not isinstance(lignes, list):
+        raise ValueError("liste attendue")
+    return lignes
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="dsig finance", description=__doc__)
     commandes = parser.add_subparsers(dest="action", required=True)
@@ -61,7 +68,7 @@ def main(argv=None):
             donnees["detail"] = lignes if args.detail else faux
             code = int(bool(faux) or not lignes)
         elif args.action == "validate":
-            lignes, erreurs = charger(args.fichier.read_text("utf-8")), []
+            lignes, erreurs = _lignes(args.fichier), []
             for rang, ligne in enumerate(lignes, 1):
                 try:
                     lire(ligne)
@@ -69,10 +76,7 @@ def main(argv=None):
                     erreurs.append({"ligne": rang, "motif": str(erreur)})
             donnees, code = {"lignes": len(lignes), "erreurs": erreurs}, int(bool(erreurs))
         else:
-            cotes = [
-                [lire(x) for x in charger(chemin.read_text("utf-8"))]
-                for chemin in (args.releve, args.ecritures)
-            ]
+            cotes = [[lire(x) for x in _lignes(chemin)] for chemin in (args.releve, args.ecritures)]
             donnees = rapprocher(args.tenant, *cotes, jours=args.jours)
             code = int(bool(donnees["a_valider"]))
     except MontantInvalide as erreur:

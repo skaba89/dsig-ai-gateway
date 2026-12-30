@@ -57,6 +57,7 @@ class Montants(unittest.TestCase):
             Decimal("NaN"),
             Decimal("Infinity"),
             Decimal("sNaN"),
+            Decimal("1." + "0" * 60 + "1"),
             "0.5",
             Decimal("100.4"),
             "-1",
@@ -111,7 +112,7 @@ class Montants(unittest.TestCase):
             self.assertEqual(sum(map(int, repartir("123456789012345678", [1, 2, 4]))), 123456789012345678)
             rapport = rapprocher("a", [ligne("b", "123456789", "R")], [ligne("e", "123456788", "R")])
             self.assertEqual(rapport["totaux"][0]["ecart"], "1")
-            self.assertEqual(reconcile.solde("123456789", [ligne("m", "1")], "123456790"), 0)
+            self.assertEqual(reconcile.solde("a", "123456789", [ligne("m", "1")], "123456790"), 0)
             self.assertFalse(reconcile.equilibre([("1234567", 0), (0, "1234568")]))
 
 
@@ -138,6 +139,19 @@ class Rapprochement(unittest.TestCase):
     def test_same_amount_is_never_enough(self):
         rapport = rapprocher("a", [ligne("b", "500")], [ligne("e", "500")])
         self.assertEqual((rapport["groupes"][0]["type"], rapport["a_valider"]), ("PROPOSITION", 1))
+
+    def test_filler_references_never_match(self):
+        for vide in ("N/A", "n.a.", "-", "0000", "Néant", "aucune"):
+            with self.subTest(vide):
+                rapport = rapprocher("a", [ligne("b", "500", vide)], [ligne("e", "500", vide)])
+                self.assertEqual(rapport["groupes"][0]["type"], "PROPOSITION")
+
+    def test_fees_do_not_settle_a_payment(self):
+        frais = ligne("e", "500", "R", nature="frais")
+        rapport = rapprocher("a", [ligne("b", "500", "R")], [frais])
+        self.assertEqual((rapport["groupes"][0]["type"], rapport["a_valider"]), ("NATURE_DIFFERENTE", 1))
+        rapport = rapprocher("a", [ligne("b", "500", "R", nature="frais")], [frais])
+        self.assertEqual(rapport["groupes"][0]["type"], "EXACT")
 
     def test_reimport_changes_nothing(self):
         un, deux = ligne("b1", "500", "R"), ligne("b2", "700", "S")
@@ -265,10 +279,15 @@ class Rapprochement(unittest.TestCase):
 class Comptes(unittest.TestCase):
     def test_cash_closing(self):
         mouvements = [ligne("m1", "35000"), ligne("m2", "-5000"), ligne("m3", "900", statut="en_attente")]
-        self.assertEqual(reconcile.solde("100000", mouvements, "130000"), 0)
-        self.assertEqual(reconcile.solde("100000", mouvements, "128000"), -2000)
+        self.assertEqual(reconcile.solde("a", "100000", mouvements, "130000"), 0)
+        self.assertEqual(reconcile.solde("a", "100000", mouvements, "128000"), -2000)
         with self.assertRaises(MontantInvalide):
-            reconcile.solde("0", [ligne("m", "1", devise="EUR")], "1")
+            reconcile.solde("a", "0", [ligne("m", "1", devise="EUR")], "1")
+        with self.assertRaises(AccesRefuse):
+            reconcile.solde("a", "0", [ligne("m", "1", tenant="b")], "1")
+        self.assertEqual(reconcile.solde("a", "0", [ligne("m", "100"), ligne("m", "100")], "200"), 100)
+        haut = "9" * 18
+        self.assertEqual(reconcile.solde("a", "-" + haut, [], haut), 2 * int(haut))
 
     def test_double_entry(self):
         self.assertTrue(reconcile.equilibre([("1000", 0), (0, "600"), (0, "400")]))
@@ -308,6 +327,9 @@ class IntelligenceArtificielle(unittest.TestCase):
                 reconcile.suggestion_ia(bon | change, self.rapport)
         with self.assertRaises(ValueError):
             reconcile.suggestion_ia("b1", self.rapport)
+        mixte = rapprocher("a", [ligne("b1", "5")], [ligne("e1", "5", devise="EUR")])
+        with self.assertRaisesRegex(ValueError, "devises"):
+            reconcile.suggestion_ia(bon, mixte)
 
 
 class Fichiers(unittest.TestCase):
@@ -323,7 +345,15 @@ class Fichiers(unittest.TestCase):
         for texte in ("[1.5]", "[NaN]", "[1e3]"):
             with self.assertRaises(MontantInvalide):
                 reconcile.charger(texte)
+        with self.assertRaisesRegex(ValueError, "répété"):
+            reconcile.charger('[{"montant": "5", "montant": "6"}]')
         bon = {"id": "x", "tenant": "a", "date": "2026-12-10", "montant": "5"}
+        for jour in ("Mme Fictive +224 000", "20261210", "2026-02-30"):
+            with self.assertRaises(ValueError) as erreur:
+                reconcile.lire(bon | {"date": jour})
+            self.assertNotIn(jour, str(erreur.exception))
+        with self.assertRaises(ValueError):
+            reconcile.lire(bon | {"statut": []})
         self.assertEqual(reconcile.lire(bon).montant, 5)
         for change in ({"montant": 5}, {"inconnu": 1}, {"date": "hier"}, {"date": 3}):
             with self.assertRaises(ValueError):
@@ -348,6 +378,10 @@ class Fichiers(unittest.TestCase):
             ecritures.write_text(json.dumps([un | {"id": "e", "montant": "4"}]), encoding="utf-8")
             self.assertEqual(self.lancer(*base, "a")[0], 1)
             self.assertEqual(self.lancer("validate", releve)[0], 0)
+            releve.write_text(json.dumps([un]), encoding="utf-8-sig")
+            self.assertEqual(self.lancer("validate", releve)[0], 0)
+            releve.write_text("{}", encoding="utf-8")
+            self.assertEqual(self.lancer("validate", releve)[0], 2)
             releve.write_text(json.dumps([un, un | {"montant": "secret-4711"}]), encoding="utf-8")
             code, out, _ = self.lancer("validate", releve)
             self.assertEqual((code, json.loads(out)["erreurs"][0]["ligne"]), (1, 2))

@@ -5,15 +5,19 @@ la même date, ne donne qu'une proposition à valider par une personne.
 """
 
 import json
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, localcontext
 
-from .money import PRECISION, MontantInvalide, json_total, montant
+from .money import PRECISION, MontantInvalide, json_total, montant, total
 
 NATURES = ("paiement", "facture", "frais", "remboursement", "avoir", "annulation")
 AUTO, HUMAIN = "RAPPROCHE", "A_VALIDER"
+# Références saisies pour remplir la case : les rapprocher associerait des opérations sans lien.
+_VIDES = {"", "NA", "NEANT", "NÉANT", "AUCUN", "AUCUNE", "SANS", "NONE", "NULL", "NIL", "INCONNU", "INCONNUE"}
+_VIDES |= {"DIVERS", "TBD", "XXX", "TEST"}
 CHAMPS = {"id", "tenant", "date", "montant", "devise", "reference", "nature", "statut", "annule"}
 
 
@@ -45,7 +49,10 @@ class Ecriture:
         if bool(self.annule) != (self.nature == "annulation"):
             raise ValueError("une annulation, et elle seule, désigne l'écriture annulée")
         object.__setattr__(self, "montant", montant(self.montant, self.devise, negatif=True, zero=False))
-        object.__setattr__(self, "reference", " ".join(str(self.reference or "").split()).upper())
+        reference = " ".join(str(self.reference or "").split()).upper()
+        utile = re.sub(r"[\W_]", "", reference)
+        vide = utile in _VIDES or not utile.strip("0")
+        object.__setattr__(self, "reference", "" if vide else reference)
 
 
 def lire(ligne):
@@ -54,9 +61,15 @@ def lire(ligne):
         raise ValueError("champ inconnu")
     if not isinstance(ligne.get("montant"), str):
         raise MontantInvalide("montant attendu sous forme de texte décimal")
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", str(ligne.get("date"))):
+        raise ValueError("date attendue sous la forme AAAA-MM-JJ")
     try:
-        return Ecriture(**ligne | {"date": date.fromisoformat(ligne["date"])})
-    except (KeyError, TypeError):
+        jour = date.fromisoformat(ligne["date"])
+    except ValueError:  # le message de Python citerait la valeur
+        raise ValueError("date inexistante") from None
+    try:
+        return Ecriture(**ligne | {"date": jour})
+    except TypeError:
         raise ValueError("champ absent ou de mauvais type") from None
 
 
@@ -143,6 +156,10 @@ def _par_reference(releve, ecritures, jours):
     if len(releve) > 1 and len(ecritures) > 1:
         return _groupe("PLUSIEURS_A_PLUSIEURS", HUMAIN, releve, ecritures, "affectation à confirmer")
     if len(releve) == len(ecritures) == 1:
+        if (releve[0].nature == "frais") != (ecritures[0].nature == "frais"):
+            return _groupe(
+                "NATURE_DIFFERENTE", HUMAIN, releve, ecritures, "des frais face à une autre opération"
+            )
         return _groupe("EXACT", AUTO, releve, ecritures)
     return _groupe("UN_A_PLUSIEURS" if len(releve) == 1 else "PLUSIEURS_A_UN", AUTO, releve, ecritures)
 
@@ -252,21 +269,23 @@ def controler(rapport, releve, ecritures):
         vus = sorted(x for groupe in rapport["groupes"] for x in groupe[cote])
         if vus != sorted(x.id for x in lignes):
             raise ArithmeticError("ligne perdue ou comptée deux fois")
-    for total in rapport["totaux"]:
-        somme = sum(Decimal(x["ecart"]) for x in rapport["groupes"] if x["devise"] == total["devise"])
-        if somme != Decimal(total["ecart"]):
+    for ligne in rapport["totaux"]:
+        somme = sum(Decimal(x["ecart"]) for x in rapport["groupes"] if x["devise"] == ligne["devise"])
+        if somme != Decimal(ligne["ecart"]):
             raise ArithmeticError("écart non expliqué")
 
 
-def solde(ouverture, mouvements, cloture, code="GNF"):
+def solde(tenant, ouverture, mouvements, cloture, code="GNF"):
     """Écart de clôture : clôture constatée moins clôture calculée. Zéro si la caisse est juste."""
-    mouvements = list(mouvements)
+    mouvements, _ = importer((), mouvements)  # un mouvement répété n'est compté qu'une fois
+    if any(x.tenant != tenant for x in mouvements):
+        raise AccesRefuse("écriture hors de cette organisation")
     if any(x.devise != code for x in mouvements):
         raise MontantInvalide("devise différente")
     with localcontext(PRECISION):
         calcul = montant(ouverture, code, negatif=True)
         calcul += sum(x.montant for x in mouvements if x.statut == "confirme")
-        return montant(montant(cloture, code, negatif=True) - calcul, code, negatif=True)
+        return total(montant(cloture, code, negatif=True) - calcul, code)
 
 
 def equilibre(lignes, code="GNF"):
@@ -295,6 +314,12 @@ def suggestion_ia(proposition, rapport):
         if len(set(ids)) != len(ids) or not set(ids) <= connus:
             raise ValueError("transaction inconnue, déjà rapprochée ou répétée")
         choix[cote] = sorted(ids)
+    choisis = set(choix["releve"]), set(choix["ecritures"])
+    devises = {
+        x["devise"] for x in ouverts if choisis[0] & set(x["releve"]) or choisis[1] & set(x["ecritures"])
+    }
+    if len(devises) != 1:
+        raise ValueError("devises différentes")
     return choix | {"decision": HUMAIN, "origine": "ia", "explication": texte}
 
 
@@ -304,4 +329,9 @@ def charger(texte):
     def refuse(_):
         raise MontantInvalide("nombre à virgule refusé : utiliser un texte décimal")
 
-    return json.loads(texte, parse_float=refuse, parse_constant=refuse)
+    def unique(paires):
+        if len({nom for nom, _ in paires}) != len(paires):
+            raise ValueError("champ répété")
+        return dict(paires)
+
+    return json.loads(texte, parse_float=refuse, parse_constant=refuse, object_pairs_hook=unique)

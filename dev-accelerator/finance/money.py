@@ -43,6 +43,8 @@ def _entre(valeur, code, chiffres=CHIFFRES):
     places = devise(code)
     if not valeur.is_finite():
         raise MontantInvalide("montant non fini")
+    if len(valeur.as_tuple().digits) > 50:  # au-delà, la précision de calcul arrondirait sans le dire
+        raise MontantInvalide("trop de chiffres")
     with localcontext(PRECISION):
         if valeur != valeur.to_integral_value() and -valeur.normalize().as_tuple().exponent > places:
             raise MontantInvalide(f"{places} décimale(s) au plus pour {code} : arrondi explicite requis")
@@ -103,8 +105,12 @@ def json_montant(valeur, code="GNF"):
     return format(montant(valeur, code, negatif=True), "f")
 
 
-def json_total(valeur, code="GNF"):
-    """Comme json_montant, pour une somme : même exactitude, limite plus haute."""
+def total(valeur, code="GNF"):
+    """Somme de montants : même exactitude, limite plus haute."""
     if not isinstance(valeur, Decimal):
         raise MontantInvalide("Decimal requis")
-    return format(_entre(valeur, code, CUMUL), "f")
+    return _entre(valeur, code, CUMUL)
+
+
+def json_total(valeur, code="GNF"):
+    return format(total(valeur, code), "f")
