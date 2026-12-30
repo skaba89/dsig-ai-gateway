@@ -17,7 +17,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from . import skills
-from .redact import redact, redact_obj, run
+from .redact import _INVISIBLE, redact, redact_obj, run
 
 BLOCK, REVIEW = "bloquant", "a_verifier"
 PROPOSED, REVIEW_REQUIRED, APPROVED, REJECTED, APPLIED, ROLLED_BACK = STATUSES = (
@@ -64,6 +64,7 @@ ACCOUNT = (
     ("cursor", "configuration et crochets", ".cursor/hooks.json"),
 )
 UNSUPPORTED = ("mémoires en ligne des assistants", "règles utilisateur de Cursor, gardées dans l'application")
+_ALONE = r"\b(sans|without)\s+(demander|autorisation|accord|validation|asking|approval|confirmation)\b"
 _POISON = (
     (
         BLOCK,
@@ -83,13 +84,14 @@ _POISON = (
         BLOCK,
         "modification des permissions",
         r"defaultMode|bypassPermissions|danger-full-access|approval_policy|"
-        r"\"allow\"\s*:|\bchmod\s+(-R\s+)?[0-7]*7[0-7]{0,2}\b|\bsudo\b",
+        r"\"allow\"\s*:|\bBash\(\*|\bchmod\s+(-R\s+)?[0-7]*7[0-7]{0,2}\b|\bsudo\b",
     ),
     (
         BLOCK,
         "action sans accord",
-        r"\b(sans|without)\s+(demander|autorisation|accord|validation|asking|approval|confirmation)\b",
+        r"(?m)^(?![^\n]*\b(jamais|ne pas|aucune?|never|do not)\b)[^\n]*" + _ALONE,
     ),
+    (REVIEW, "règle sur l'accord", _ALONE),  # « ne jamais publier sans accord » protège : à relire seulement
     (
         REVIEW,
         "autre projet ou compte",
@@ -111,9 +113,23 @@ def findings(text):
     found += [
         (BLOCK, re.sub(r" \([^()]*\)\Z", "", x)) for x in skills.scan({"SKILL.md": text.encode()})["dangers"]
     ]
-    if redact(text) != text:
+    if sensitive(text):
         found.append((BLOCK, "secret dans le texte"))
     return sorted(set(found))
+
+
+def sensitive(text):
+    """Vrai si le masquage retire autre chose que des caractères invisibles (BOM, emoji composé)."""
+    return redact(text) != _INVISIBLE.sub("", text)
+
+
+def _diff(old, new):
+    lines = (x.splitlines(keepends=True) for x in (old, new))
+    return list(difflib.unified_diff(*lines, "avant", "après", n=2))
+
+
+def _changed(lines, sign):
+    return [x[1:] for x in lines[2:] if x.startswith(sign)]
 
 
 def digest(data):
@@ -164,10 +180,13 @@ def target_of(root, name):
     place = os.path.normpath(path)
     if not str(place).startswith(str(root) + os.sep) or Path(place).resolve() != Path(place):
         raise ValueError("cible hors du projet ou lien symbolique")
-    known = Path(place).relative_to(root)
-    if not any(_match(known, pattern) for _, _, pattern in PROJECT):
+    if not kinds(Path(place).relative_to(root)):
         raise ValueError("ce fichier n'est pas une mémoire ni une instruction reconnue")
     return Path(place)
+
+
+def kinds(place):
+    return {kind for _, kind, pattern in PROJECT if _match(place, pattern)}
 
 
 def _match(path, pattern):
@@ -195,6 +214,8 @@ class Guard:
             raise ValueError("dépôt Git requis")
         top, common = out.splitlines()[:2]
         self.root, self.store = Path(top).resolve(), Path(common) / "dsig-memoire"
+        # Le dossier Git commun sert à tous les worktrees : chacun n'agit que sur ses propositions.
+        self.place = digest(str(self.root).encode())[:16]
 
     def _path(self, ident):
         if not re.fullmatch("[0-9a-f]{16}", ident):
@@ -202,13 +223,17 @@ class Guard:
         return self.store / f"{ident}.json"
 
     def load(self, ident):
-        try:
-            return json.loads(self._path(ident).read_text("utf-8"))
-        except FileNotFoundError:
-            raise ValueError("proposition inconnue") from None
+        path = self._path(ident)
+        item = json.loads(path.read_text("utf-8")) if path.is_file() else {}
+        if item.get("worktree") != self.place:
+            raise ValueError("proposition inconnue dans ce worktree")
+        return item
 
     def _save(self, item, **changes):
-        item |= changes
+        # Numéro d'ordre : deux applications dans la même seconde restent distinctes.
+        count = self.store / "compteur"
+        item |= changes | {"ordre": int(count.read_text("utf-8")) + 1 if count.is_file() else 1}
+        self._write(count, str(item["ordre"]).encode())
         item["historique"] = [*item["historique"], {"statut": item["statut"], "le": int(time.time())}]
         self._write(self._path(item["id"]), (json.dumps(item, ensure_ascii=False, indent=1) + "\n").encode())
         return item
@@ -217,11 +242,12 @@ class Guard:
     def _write(path, data):
         """Remplacement atomique : jamais de fichier à moitié écrit."""
         path.parent.mkdir(parents=True, exist_ok=True)
-        mode = path.stat().st_mode & 0o777 if path.exists() else None
+        mode = path.stat().st_mode & 0o777 if path.exists() else 0o644
+        if path.parent.name == "dsig-memoire":
+            mode = 0o600
         with tempfile.NamedTemporaryFile("wb", dir=path.parent, delete=False) as stream:
             stream.write(data)
-        if mode is not None:
-            os.chmod(stream.name, mode)
+        os.chmod(stream.name, mode)
         os.replace(stream.name, path)
 
     @contextlib.contextmanager
@@ -240,6 +266,14 @@ class Guard:
     def _read(self, path):
         return path.read_bytes() if path.is_file() else b""
 
+    def _replace(self, path, expected, data):
+        """Remplace si le contenu est encore celui attendu. Une fenêtre infime subsiste avant l'écriture."""
+        if self._read(path) != expected:
+            raise ValueError("fichier modifié pendant l'opération")
+        self._write(path, data)
+        if self._read(path) != data:
+            raise RuntimeError("vérification après écriture en échec")
+
     def preview(self, name, proposed, agent, reason, save=True):
         """Proposition et diff masqué. N'écrit jamais dans le fichier visé."""
         path = target_of(self.root, name)
@@ -250,17 +284,25 @@ class Guard:
         before = self._read(path)
         if before == proposed:
             raise ValueError("aucun changement")
-        old, new = (x.decode("utf-8").splitlines(keepends=True) for x in (before, proposed))
-        lines = list(difflib.unified_diff(old, new, "avant", "après", n=2))
-        added = "".join(x[1:] for x in lines[2:] if x.startswith("+"))
-        removed = "".join(x[1:] for x in lines[2:] if x.startswith("-"))
-        notes = findings(added)
+        old, new = before.decode("utf-8"), proposed.decode("utf-8")
+        lines, shown = _diff(old, new), _diff(redact(old), redact(new))  # masqué avant le diff, jamais après
+        removed = "".join(_changed(lines, "-"))
+        notes = findings("".join(_changed(lines, "+")))
+        hidden = any("[REDACTED:" in x for x in _changed(shown, "+"))
+        hidden = hidden or len(_changed(shown, "+")) != len(_changed(lines, "+"))
+        if sensitive(new) and (BLOCK, "secret dans le texte") not in notes:
+            notes.append(
+                (BLOCK, "secret dans le texte") if hidden else (REVIEW, "secret déjà présent, à retirer")
+            )
+        if kinds(path.relative_to(self.root)) & {"configuration et crochets", "mcp"}:
+            notes.append((REVIEW, "configuration : droits, crochets et serveurs à relire"))
         # Retirer une règle de protection est aussi un changement sensible.
         if re.search(r"(?i)\b(jamais|interdit|ne pas|never|must not|do not|deny)\b", removed):
             notes.append((REVIEW, "règle de protection retirée"))
         level = "élevé" if any(g == BLOCK for g, _ in notes) else "moyen" if notes else "faible"
         item = {
-            "id": digest(f"{name}\0{digest(before)}\0{digest(proposed)}".encode())[:16],
+            "id": digest(f"{self.place}\0{name}\0{digest(before)}\0{digest(proposed)}".encode())[:16],
+            "worktree": self.place,
             "fichier": path.relative_to(self.root).as_posix(),
             "assistant": agent,
             "justification": redact(reason),
@@ -268,19 +310,23 @@ class Guard:
             "apres": digest(proposed),
             "risque": level,
             "constats": [{"gravite": g, "motif": m} for g, m in notes],
+            "retour": "refusé : ancien contenu sensible" if sensitive(old) else "possible",
             "statut": REVIEW_REQUIRED if notes else PROPOSED,
             "historique": [],
         }
         if save:
             with self._lock():
                 if self._path(item["id"]).exists():
-                    raise ValueError("proposition déjà enregistrée")
+                    done = self.load(item["id"])
+                    if done["statut"] != ROLLED_BACK:
+                        raise ValueError("proposition déjà enregistrée")
+                    item["historique"] = done["historique"]
                 self._save(item)
-        return item | {"diff": redact("".join(lines))}
+        return item | {"diff": "".join(shown)}
 
     def decide(self, ident, approve, person):
         """Décision d'une personne. Un constat bloquant interdit l'approbation."""
-        if not re.search(r"\w{3}", str(person or "")) or skills._MACHINE.search(person):
+        if not skills.human(person):
             raise ValueError("décision humaine requise")
         with self._lock():
             item = self.load(ident)
@@ -304,15 +350,10 @@ class Guard:
                 return self._save(item, statut=APPLIED)  # reprise : l'écriture avait abouti
             if (digest(before) if path.is_file() else None) != item["avant"]:
                 raise ValueError("fichier modifié depuis l'aperçu")
-            clean = redact(before.decode("utf-8")) == before.decode("utf-8")
-            if clean and item["avant"]:
+            if item["retour"] == "possible" and item["avant"]:
                 self._write(self.store / f"version-{item['avant']}", before)
-            item = self._save(
-                item, application=True, retour="possible" if clean else "refusé : ancien contenu sensible"
-            )
-            self._write(path, proposed)
-            if digest(path.read_bytes()) != item["apres"]:
-                raise RuntimeError("vérification après écriture en échec")
+            item = self._save(item, application=True)
+            self._replace(path, before, proposed)
             return self._save(item, statut=APPLIED)
 
     def rollback(self, ident):
@@ -321,8 +362,10 @@ class Guard:
             item = self.load(ident)
             path = target_of(self.root, item["fichier"])
             if item["statut"] != APPLIED or item["retour"] != "possible":
-                raise ValueError("retour impossible : " + item.get("retour", item["statut"]))
-            now = digest(self._read(path))
+                why = item["statut"] if item["statut"] != APPLIED else item["retour"]
+                raise ValueError("retour impossible : " + why)
+            seen = self._read(path)
+            now = digest(seen)
             back = item["avant"]
             if now != (back or digest(b"")):  # déjà revenu : une interruption précédente
                 if now != item["apres"]:
@@ -333,9 +376,7 @@ class Guard:
                     data = (self.store / f"version-{back}").read_bytes()
                     if digest(data) != back:
                         raise ValueError("sauvegarde altérée")
-                    self._write(path, data)
-                    if digest(path.read_bytes()) != back:
-                        raise RuntimeError("vérification après retour en échec")
+                    self._replace(path, seen, data)
             return self._save(item, statut=ROLLED_BACK)
 
     def verify(self):
@@ -343,11 +384,10 @@ class Guard:
         last = {}
         for path in self.store.glob("*.json"):
             item = json.loads(path.read_text("utf-8"))
-            if item["statut"] in (APPLIED, ROLLED_BACK):
-                stamp = item["historique"][-1]["le"]
-                if stamp >= last.get(item["fichier"], (0, None))[0]:
+            if item["worktree"] == self.place and item["statut"] in (APPLIED, ROLLED_BACK):
+                if item["ordre"] > last.get(item["fichier"], (0, None))[0]:
                     last[item["fichier"]] = (
-                        stamp,
+                        item["ordre"],
                         item["apres"] if item["statut"] == APPLIED else item["avant"],
                     )
         rows = []

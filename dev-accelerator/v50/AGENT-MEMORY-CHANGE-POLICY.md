@@ -15,7 +15,8 @@ python dev-accelerator/dsig.py agents memory verify
 2. Un constat bloquant interdit l'approbation : il faut corriger la proposition.
 3. L'approbation et le retour arrière se confirment **au terminal**, par une personne nommée.
 4. L'application exige le contenu exact approuvé et un fichier inchangé depuis l'aperçu.
-5. Une interruption se reprend : relancer la même commande.
+5. Une interruption se reprend : relancer la même commande. Après un arrêt brutal, supprimer d'abord
+   `.git/dsig-memoire/verrou`, une fois certain qu'aucune autre opération n'est en cours.
 6. Une version qui contenait un secret n'est ni sauvegardée ni restaurée.
 
 États : PROPOSED, REVIEW_REQUIRED, APPROVED, REJECTED, APPLIED, ROLLED_BACK. Ils sont gardés dans le dossier Git
