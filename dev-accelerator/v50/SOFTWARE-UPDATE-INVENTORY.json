@@ -1,0 +1,155 @@
+{
+ "schema": 1,
+ "updated": "2026-12-30",
+ "note": "Mécanismes de mise à jour. Aucune version n'est approuvée : une approbation exige version, empreinte, preuve, dates et personne nommée. Les actions GitHub et images Docker sont listées en direct par « dsig updates inventory ».",
+ "composants": [
+  {
+   "id": "claude-code",
+   "categorie": "assistant",
+   "editeur": "Anthropic",
+   "source": "https://github.com/anthropics/claude-code/releases/",
+   "canal": "GitHub, npm, installateur natif",
+   "schema_version": "semver",
+   "signature": "gpg (SHASUMS256.txt.sig)",
+   "politique": "décision humaine par version, mise à jour automatique à couper",
+   "licence": "propriétaire",
+   "permissions": [
+    "fichiers du projet",
+    "shell",
+    "réseau"
+   ],
+   "cout": "abonnement existant",
+   "interdites": "",
+   "approbations": [],
+   "reference": "v2.1.358 publiée le 2026-12-24, lue le 2026-12-30"
+  },
+  {
+   "id": "codex-cli",
+   "categorie": "assistant",
+   "editeur": "OpenAI",
+   "source": "https://github.com/openai/codex/releases/",
+   "canal": "GitHub, npm",
+   "schema_version": "semver",
+   "signature": "sigstore (Linux), authenticode (Windows, non vérifié)",
+   "politique": "décision humaine par version, mise à jour automatique à couper",
+   "licence": "Apache-2.0",
+   "permissions": [
+    "fichiers du projet",
+    "shell",
+    "réseau"
+   ],
+   "cout": "abonnement existant",
+   "interdites": "",
+   "approbations": [],
+   "reference": "rust-v0.180.0 publiée le 2026-12-23, lue le 2026-12-30"
+  },
+  {
+   "id": "cursor",
+   "categorie": "assistant",
+   "editeur": "Anysphere",
+   "source": "https://cursor.com/",
+   "canal": "application",
+   "schema_version": "semver",
+   "signature": "non documentée sur les pages lues",
+   "politique": "décision humaine par version, mise à jour automatique à couper",
+   "licence": "propriétaire",
+   "permissions": [
+    "fichiers du projet",
+    "shell",
+    "réseau"
+   ],
+   "cout": "non évalué",
+   "interdites": "",
+   "approbations": [],
+   "reference": "cursor.com affiche « Cursor is now Grok Build », lu le 2026-12-30"
+  },
+  {
+   "id": "mcp-server-git",
+   "categorie": "mcp",
+   "editeur": "Model Context Protocol",
+   "source": "https://pypi.org/project/mcp-server-git/",
+   "canal": "PyPI",
+   "schema_version": "pep440",
+   "signature": "attestation PyPI (non vérifiée par ce moteur)",
+   "politique": "registre v48/MCP-SECURITY-REGISTER.json",
+   "licence": "MIT",
+   "permissions": [
+    "lecture d'un dépôt"
+   ],
+   "cout": "aucun",
+   "interdites": "<= 2026.12.18",
+   "approbations": [],
+   "reference": "GHSA-wmqp-mjqx-wrvr"
+  },
+  {
+   "id": "modelcontextprotocol-sdk",
+   "categorie": "npm",
+   "editeur": "Model Context Protocol",
+   "source": "https://www.npmjs.com/package/@modelcontextprotocol/sdk",
+   "canal": "npm",
+   "schema_version": "semver",
+   "signature": "signature du registre npm (non vérifiée par ce moteur)",
+   "politique": "non utilisé par DSIG au 2026-12-30",
+   "licence": "MIT",
+   "permissions": [
+    "réseau"
+   ],
+   "cout": "aucun",
+   "interdites": ">= 1.10.0, < 1.30.1",
+   "approbations": [],
+   "reference": "GHSA-f897-62hf-6gxq"
+  },
+  {
+   "id": "mcphub-desktop",
+   "categorie": "application",
+   "editeur": "skrstop",
+   "source": "https://github.com/skrstop/MCPHub-Desktop/releases/",
+   "canal": "GitHub, module de mise à jour Tauri",
+   "schema_version": "semver",
+   "signature": "minisign (clé compromise)",
+   "politique": "interdit",
+   "licence": "NOASSERTION",
+   "permissions": [
+    "shell",
+    "réseau",
+    "secrets des serveurs MCP"
+   ],
+   "cout": "aucun",
+   "interdites": "<= 26.11.25",
+   "approbations": [],
+   "reference": "CVE-2026-161333"
+  },
+  {
+   "id": "skills-dsig",
+   "categorie": "skill",
+   "editeur": "DSIG Consulting",
+   "source": "https://github.com/skaba89/dsig-ai-gateway/",
+   "canal": "dépôt Git",
+   "schema_version": "pep440",
+   "signature": "aucune",
+   "politique": "registre v48/TRUSTED-SKILLS-REGISTRY.json",
+   "licence": "NOASSERTION",
+   "permissions": [],
+   "cout": "aucun",
+   "interdites": "",
+   "approbations": [],
+   "reference": "dev-accelerator/catalog.json"
+  },
+  {
+   "id": "coverage",
+   "categorie": "python",
+   "editeur": "coverage.py",
+   "source": "https://pypi.org/project/coverage/",
+   "canal": "PyPI, CI seulement",
+   "schema_version": "pep440",
+   "signature": "aucune",
+   "politique": "version et empreinte figées dans la CI",
+   "licence": "Apache-2.0",
+   "permissions": [],
+   "cout": "aucun",
+   "interdites": "",
+   "approbations": [],
+   "reference": ".github/workflows/dev-accelerator-security.yml"
+  }
+ ]
+}
