@@ -1,0 +1,27 @@
+{
+ "schema": 1,
+ "updated": "2026-12-30",
+ "note": "Clés publiques seulement. Aucune clé n'est approuvée : TRUSTED exige une personne nommée, une source officielle, une preuve et une date, dans une PR relue. Pour minisign, empreinte = identifiant public de clé (64 bits), seule donnée publiée par l'avis.",
+ "keys": [
+  {
+   "key_id": "mcphub-desktop-updater",
+   "editeur": "skrstop",
+   "produit": "MCPHub Desktop",
+   "type": "minisign",
+   "algorithme": "Ed25519 (minisign)",
+   "empreinte": "9cadccb9c9881edc",
+   "source": "https://github.com/skrstop/MCPHub-Desktop/issues/7",
+   "publie_le": "2026-06-17",
+   "expire_le": null,
+   "statut": "COMPROMISED",
+   "revoque_le": "2026-12-29",
+   "motif": "clé privée de mise à jour publiée dans le dépôt ; aucune rotation annoncée",
+   "avis": "CVE-2026-161333",
+   "versions_affectees": "<= 26.11.25",
+   "verifie_le": "2026-12-30",
+   "approuve_par": null,
+   "preuve": "v50/CVE-2026-161333-AUDIT.md",
+   "remplace": null
+  }
+ ]
+}
