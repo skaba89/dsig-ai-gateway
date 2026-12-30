@@ -1,0 +1,1183 @@
+{
+ "schema": 1,
+ "version": "1.0",
+ "note": "Données inventées. Résultats attendus écrits à la main à partir de la règle, avant exécution du moteur. Les règles métier et les scénarios FODIP sont des propositions à valider par un responsable.",
+ "fenetre_jours": 5,
+ "scenarios": [
+  {
+   "id": "F01",
+   "application": "Kora Finance",
+   "regle": "référence, montant et date concordent",
+   "releve": [
+    {
+     "id": "b1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-03",
+     "montant": "1500000",
+     "devise": "GNF",
+     "reference": "VIR-001"
+    }
+   ],
+   "ecritures": [
+    {
+     "id": "e1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-02",
+     "montant": "1500000",
+     "devise": "GNF",
+     "reference": "VIR-001"
+    }
+   ],
+   "attendu": [
+    {
+     "type": "EXACT",
+     "decision": "RAPPROCHE",
+     "releve": [
+      "b1"
+     ],
+     "ecritures": [
+      "e1"
+     ],
+     "ecart": "0",
+     "devise": "GNF"
+    }
+   ]
+  },
+  {
+   "id": "F02",
+   "application": "Kora Finance",
+   "regle": "un virement règle trois factures",
+   "releve": [
+    {
+     "id": "b1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-05",
+     "montant": "6000000",
+     "devise": "GNF",
+     "reference": "LOT-7"
+    }
+   ],
+   "ecritures": [
+    {
+     "id": "e1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-03",
+     "montant": "1000000",
+     "devise": "GNF",
+     "reference": "LOT-7",
+     "nature": "facture"
+    },
+    {
+     "id": "e2",
+     "tenant": "dsig-essai",
+     "date": "2026-12-03",
+     "montant": "2000000",
+     "devise": "GNF",
+     "reference": "LOT-7",
+     "nature": "facture"
+    },
+    {
+     "id": "e3",
+     "tenant": "dsig-essai",
+     "date": "2026-12-04",
+     "montant": "3000000",
+     "devise": "GNF",
+     "reference": "LOT-7",
+     "nature": "facture"
+    }
+   ],
+   "attendu": [
+    {
+     "type": "UN_A_PLUSIEURS",
+     "decision": "RAPPROCHE",
+     "releve": [
+      "b1"
+     ],
+     "ecritures": [
+      "e1",
+      "e2",
+      "e3"
+     ],
+     "ecart": "0",
+     "devise": "GNF"
+    }
+   ]
+  },
+  {
+   "id": "F03",
+   "application": "Kora Finance",
+   "regle": "facture diminuée d'un avoir",
+   "releve": [
+    {
+     "id": "b1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-05",
+     "montant": "850000",
+     "devise": "GNF",
+     "reference": "FAC-9"
+    }
+   ],
+   "ecritures": [
+    {
+     "id": "e1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-03",
+     "montant": "1000000",
+     "devise": "GNF",
+     "reference": "FAC-9",
+     "nature": "facture"
+    },
+    {
+     "id": "e2",
+     "tenant": "dsig-essai",
+     "date": "2026-12-04",
+     "montant": "-150000",
+     "devise": "GNF",
+     "reference": "FAC-9",
+     "nature": "avoir"
+    }
+   ],
+   "attendu": [
+    {
+     "type": "UN_A_PLUSIEURS",
+     "decision": "RAPPROCHE",
+     "releve": [
+      "b1"
+     ],
+     "ecritures": [
+      "e1",
+      "e2"
+     ],
+     "ecart": "0",
+     "devise": "GNF"
+    }
+   ]
+  },
+  {
+   "id": "F04",
+   "application": "Kora Finance",
+   "regle": "paiement fournisseur : sortie d'argent",
+   "releve": [
+    {
+     "id": "b1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-08",
+     "montant": "-4200000",
+     "devise": "GNF",
+     "reference": "FRN-3"
+    }
+   ],
+   "ecritures": [
+    {
+     "id": "e1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-08",
+     "montant": "-4200000",
+     "devise": "GNF",
+     "reference": "FRN-3"
+    }
+   ],
+   "attendu": [
+    {
+     "type": "EXACT",
+     "decision": "RAPPROCHE",
+     "releve": [
+      "b1"
+     ],
+     "ecritures": [
+      "e1"
+     ],
+     "ecart": "0",
+     "devise": "GNF"
+    }
+   ]
+  },
+  {
+   "id": "F05",
+   "application": "Kora Finance",
+   "regle": "frais bancaires non comptabilisés",
+   "releve": [
+    {
+     "id": "b1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-08",
+     "montant": "995000",
+     "devise": "GNF",
+     "reference": "VIR-5"
+    }
+   ],
+   "ecritures": [
+    {
+     "id": "e1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-08",
+     "montant": "1000000",
+     "devise": "GNF",
+     "reference": "VIR-5"
+    }
+   ],
+   "attendu": [
+    {
+     "type": "PARTIEL",
+     "decision": "A_VALIDER",
+     "releve": [
+      "b1"
+     ],
+     "ecritures": [
+      "e1"
+     ],
+     "ecart": "-5000",
+     "devise": "GNF"
+    }
+   ]
+  },
+  {
+   "id": "F06",
+   "application": "Kora Finance",
+   "regle": "frais comptabilisés à part sous la même référence",
+   "releve": [
+    {
+     "id": "b1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-08",
+     "montant": "995000",
+     "devise": "GNF",
+     "reference": "VIR-6"
+    }
+   ],
+   "ecritures": [
+    {
+     "id": "e1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-08",
+     "montant": "1000000",
+     "devise": "GNF",
+     "reference": "VIR-6"
+    },
+    {
+     "id": "e2",
+     "tenant": "dsig-essai",
+     "date": "2026-12-08",
+     "montant": "-5000",
+     "devise": "GNF",
+     "reference": "VIR-6",
+     "nature": "frais"
+    }
+   ],
+   "attendu": [
+    {
+     "type": "UN_A_PLUSIEURS",
+     "decision": "RAPPROCHE",
+     "releve": [
+      "b1"
+     ],
+     "ecritures": [
+      "e1",
+      "e2"
+     ],
+     "ecart": "0",
+     "devise": "GNF"
+    }
+   ]
+  },
+  {
+   "id": "F07",
+   "application": "Kora Finance",
+   "regle": "même montant sans référence : proposition seulement",
+   "releve": [
+    {
+     "id": "b1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-08",
+     "montant": "700000",
+     "devise": "GNF",
+     "reference": ""
+    }
+   ],
+   "ecritures": [
+    {
+     "id": "e1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-08",
+     "montant": "700000",
+     "devise": "GNF",
+     "reference": ""
+    }
+   ],
+   "attendu": [
+    {
+     "type": "PROPOSITION",
+     "decision": "A_VALIDER",
+     "releve": [
+      "b1"
+     ],
+     "ecritures": [
+      "e1"
+     ],
+     "ecart": "0",
+     "devise": "GNF"
+    }
+   ]
+  },
+  {
+   "id": "F08",
+   "application": "Kora Finance",
+   "regle": "référence commune, dates éloignées de plus de cinq jours",
+   "releve": [
+    {
+     "id": "b1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-20",
+     "montant": "700000",
+     "devise": "GNF",
+     "reference": "VIR-8"
+    }
+   ],
+   "ecritures": [
+    {
+     "id": "e1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-01",
+     "montant": "700000",
+     "devise": "GNF",
+     "reference": "VIR-8"
+    }
+   ],
+   "attendu": [
+    {
+     "type": "DATE_ELOIGNEE",
+     "decision": "A_VALIDER",
+     "releve": [
+      "b1"
+     ],
+     "ecritures": [
+      "e1"
+     ],
+     "ecart": "0",
+     "devise": "GNF"
+    }
+   ]
+  },
+  {
+   "id": "F09",
+   "application": "Kora Finance",
+   "regle": "une référence en GNF et en EUR : jamais de compensation entre devises",
+   "releve": [
+    {
+     "id": "b1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-08",
+     "montant": "100.00",
+     "devise": "EUR",
+     "reference": "INV-1"
+    }
+   ],
+   "ecritures": [
+    {
+     "id": "e1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-08",
+     "montant": "100",
+     "devise": "GNF",
+     "reference": "INV-1"
+    }
+   ],
+   "attendu": [
+    {
+     "type": "NON_RAPPROCHE",
+     "decision": "A_VALIDER",
+     "releve": [
+      "b1"
+     ],
+     "ecritures": [],
+     "ecart": "100.00",
+     "devise": "EUR"
+    },
+    {
+     "type": "NON_RAPPROCHE",
+     "decision": "A_VALIDER",
+     "releve": [],
+     "ecritures": [
+      "e1"
+     ],
+     "ecart": "-100",
+     "devise": "GNF"
+    }
+   ]
+  },
+  {
+   "id": "F10",
+   "application": "Gestion Scolaire Pro",
+   "regle": "deux versements soldent la scolarité",
+   "releve": [
+    {
+     "id": "b1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-03",
+     "montant": "2000000",
+     "devise": "GNF",
+     "reference": "ELEVE-12"
+    },
+    {
+     "id": "b2",
+     "tenant": "dsig-essai",
+     "date": "2026-12-06",
+     "montant": "1000000",
+     "devise": "GNF",
+     "reference": "ELEVE-12"
+    }
+   ],
+   "ecritures": [
+    {
+     "id": "e1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-03",
+     "montant": "3000000",
+     "devise": "GNF",
+     "reference": "ELEVE-12",
+     "nature": "facture"
+    }
+   ],
+   "attendu": [
+    {
+     "type": "PLUSIEURS_A_UN",
+     "decision": "RAPPROCHE",
+     "releve": [
+      "b1",
+      "b2"
+     ],
+     "ecritures": [
+      "e1"
+     ],
+     "ecart": "0",
+     "devise": "GNF"
+    }
+   ]
+  },
+  {
+   "id": "F11",
+   "application": "Gestion Scolaire Pro",
+   "regle": "versement partiel : reste dû de 1 250 000",
+   "releve": [
+    {
+     "id": "b1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-03",
+     "montant": "1750000",
+     "devise": "GNF",
+     "reference": "ELEVE-13"
+    }
+   ],
+   "ecritures": [
+    {
+     "id": "e1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-03",
+     "montant": "3000000",
+     "devise": "GNF",
+     "reference": "ELEVE-13",
+     "nature": "facture"
+    }
+   ],
+   "attendu": [
+    {
+     "type": "PARTIEL",
+     "decision": "A_VALIDER",
+     "releve": [
+      "b1"
+     ],
+     "ecritures": [
+      "e1"
+     ],
+     "ecart": "-1250000",
+     "devise": "GNF"
+    }
+   ]
+  },
+  {
+   "id": "F12",
+   "application": "Gestion Scolaire Pro",
+   "regle": "paiement en double : le second n'est pas compté",
+   "releve": [
+    {
+     "id": "b1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-03",
+     "montant": "500000",
+     "devise": "GNF",
+     "reference": "ELEVE-14"
+    },
+    {
+     "id": "b2",
+     "tenant": "dsig-essai",
+     "date": "2026-12-03",
+     "montant": "500000",
+     "devise": "GNF",
+     "reference": "ELEVE-14"
+    }
+   ],
+   "ecritures": [
+    {
+     "id": "e1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-03",
+     "montant": "500000",
+     "devise": "GNF",
+     "reference": "ELEVE-14",
+     "nature": "facture"
+    }
+   ],
+   "attendu": [
+    {
+     "type": "DOUBLON_SUSPECT",
+     "decision": "A_VALIDER",
+     "releve": [
+      "b2"
+     ],
+     "ecritures": [],
+     "ecart": "500000",
+     "devise": "GNF"
+    },
+    {
+     "type": "EXACT",
+     "decision": "RAPPROCHE",
+     "releve": [
+      "b1"
+     ],
+     "ecritures": [
+      "e1"
+     ],
+     "ecart": "0",
+     "devise": "GNF"
+    }
+   ]
+  },
+  {
+   "id": "F13",
+   "application": "Gestion Scolaire Pro",
+   "regle": "remboursement d'un trop-perçu",
+   "releve": [
+    {
+     "id": "b1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-09",
+     "montant": "-250000",
+     "devise": "GNF",
+     "reference": "RMB-1",
+     "nature": "remboursement"
+    }
+   ],
+   "ecritures": [
+    {
+     "id": "e1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-09",
+     "montant": "-250000",
+     "devise": "GNF",
+     "reference": "RMB-1",
+     "nature": "remboursement"
+    }
+   ],
+   "attendu": [
+    {
+     "type": "EXACT",
+     "decision": "RAPPROCHE",
+     "releve": [
+      "b1"
+     ],
+     "ecritures": [
+      "e1"
+     ],
+     "ecart": "0",
+     "devise": "GNF"
+    }
+   ]
+  },
+  {
+   "id": "F14",
+   "application": "Gestion Scolaire Pro",
+   "regle": "deux élèves paient la même somme sans référence",
+   "releve": [
+    {
+     "id": "b1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-03",
+     "montant": "500000",
+     "devise": "GNF",
+     "reference": ""
+    },
+    {
+     "id": "b2",
+     "tenant": "dsig-essai",
+     "date": "2026-12-03",
+     "montant": "500000",
+     "devise": "GNF",
+     "reference": ""
+    }
+   ],
+   "ecritures": [
+    {
+     "id": "e1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-03",
+     "montant": "500000",
+     "devise": "GNF",
+     "reference": ""
+    },
+    {
+     "id": "e2",
+     "tenant": "dsig-essai",
+     "date": "2026-12-04",
+     "montant": "500000",
+     "devise": "GNF",
+     "reference": ""
+    }
+   ],
+   "attendu": [
+    {
+     "type": "AMBIGU",
+     "decision": "A_VALIDER",
+     "releve": [
+      "b1",
+      "b2"
+     ],
+     "ecritures": [
+      "e1",
+      "e2"
+     ],
+     "ecart": "0",
+     "devise": "GNF"
+    }
+   ]
+  },
+  {
+   "id": "F15",
+   "application": "MakitiPlus",
+   "regle": "vente annulée en caisse",
+   "releve": [],
+   "ecritures": [
+    {
+     "id": "e1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-04",
+     "montant": "35000",
+     "devise": "GNF",
+     "reference": "TK-1"
+    },
+    {
+     "id": "e2",
+     "tenant": "dsig-essai",
+     "date": "2026-12-04",
+     "montant": "-35000",
+     "devise": "GNF",
+     "reference": "TK-1",
+     "nature": "annulation",
+     "annule": "e1"
+    }
+   ],
+   "attendu": [
+    {
+     "type": "ANNULATION",
+     "decision": "RAPPROCHE",
+     "releve": [],
+     "ecritures": [
+      "e1",
+      "e2"
+     ],
+     "ecart": "0",
+     "devise": "GNF"
+    }
+   ]
+  },
+  {
+   "id": "F16",
+   "application": "MakitiPlus",
+   "regle": "annulation sans vente d'origine",
+   "releve": [],
+   "ecritures": [
+    {
+     "id": "e2",
+     "tenant": "dsig-essai",
+     "date": "2026-12-04",
+     "montant": "-35000",
+     "devise": "GNF",
+     "reference": "TK-2",
+     "nature": "annulation",
+     "annule": "absente"
+    }
+   ],
+   "attendu": [
+    {
+     "type": "ANNULATION_ORPHELINE",
+     "decision": "A_VALIDER",
+     "releve": [],
+     "ecritures": [
+      "e2"
+     ],
+     "ecart": "35000",
+     "devise": "GNF"
+    }
+   ]
+  },
+  {
+   "id": "F17",
+   "application": "MakitiPlus",
+   "regle": "paiement mobile non confirmé : attend, même si le montant concorde",
+   "releve": [
+    {
+     "id": "b1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-04",
+     "montant": "80000",
+     "devise": "GNF",
+     "reference": "MM-1",
+     "statut": "en_attente"
+    }
+   ],
+   "ecritures": [
+    {
+     "id": "e1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-04",
+     "montant": "80000",
+     "devise": "GNF",
+     "reference": "MM-1"
+    }
+   ],
+   "attendu": [
+    {
+     "type": "EN_ATTENTE",
+     "decision": "A_VALIDER",
+     "releve": [
+      "b1"
+     ],
+     "ecritures": [],
+     "ecart": "80000",
+     "devise": "GNF"
+    },
+    {
+     "type": "NON_RAPPROCHE",
+     "decision": "A_VALIDER",
+     "releve": [],
+     "ecritures": [
+      "e1"
+     ],
+     "ecart": "-80000",
+     "devise": "GNF"
+    }
+   ]
+  },
+  {
+   "id": "F18",
+   "application": "MakitiPlus",
+   "regle": "paiement mobile reçu, vente non saisie",
+   "releve": [
+    {
+     "id": "b1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-04",
+     "montant": "80000",
+     "devise": "GNF",
+     "reference": "MM-2"
+    }
+   ],
+   "ecritures": [],
+   "attendu": [
+    {
+     "type": "NON_RAPPROCHE",
+     "decision": "A_VALIDER",
+     "releve": [
+      "b1"
+     ],
+     "ecritures": [],
+     "ecart": "80000",
+     "devise": "GNF"
+    }
+   ]
+  },
+  {
+   "id": "F19",
+   "application": "MakitiPlus",
+   "regle": "client qui paie trop",
+   "releve": [
+    {
+     "id": "b1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-04",
+     "montant": "90000",
+     "devise": "GNF",
+     "reference": "MM-3"
+    }
+   ],
+   "ecritures": [
+    {
+     "id": "e1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-04",
+     "montant": "80000",
+     "devise": "GNF",
+     "reference": "MM-3"
+    }
+   ],
+   "attendu": [
+    {
+     "type": "ECART",
+     "decision": "A_VALIDER",
+     "releve": [
+      "b1"
+     ],
+     "ecritures": [
+      "e1"
+     ],
+     "ecart": "10000",
+     "devise": "GNF"
+    }
+   ]
+  },
+  {
+   "id": "F20",
+   "application": "FODIP (proposition)",
+   "regle": "décaissement en deux tranches",
+   "releve": [
+    {
+     "id": "b1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-10",
+     "montant": "-30000000",
+     "devise": "GNF",
+     "reference": "PRET-1"
+    },
+    {
+     "id": "b2",
+     "tenant": "dsig-essai",
+     "date": "2026-12-12",
+     "montant": "-20000000",
+     "devise": "GNF",
+     "reference": "PRET-1"
+    }
+   ],
+   "ecritures": [
+    {
+     "id": "e1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-10",
+     "montant": "-50000000",
+     "devise": "GNF",
+     "reference": "PRET-1"
+    }
+   ],
+   "attendu": [
+    {
+     "type": "PLUSIEURS_A_UN",
+     "decision": "RAPPROCHE",
+     "releve": [
+      "b1",
+      "b2"
+     ],
+     "ecritures": [
+      "e1"
+     ],
+     "ecart": "0",
+     "devise": "GNF"
+    }
+   ]
+  },
+  {
+   "id": "F21",
+   "application": "FODIP (proposition)",
+   "regle": "deux échéances contre deux écritures : affectation humaine",
+   "releve": [
+    {
+     "id": "b1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-10",
+     "montant": "3000000",
+     "devise": "GNF",
+     "reference": "PRET-2"
+    },
+    {
+     "id": "b2",
+     "tenant": "dsig-essai",
+     "date": "2026-12-11",
+     "montant": "1000000",
+     "devise": "GNF",
+     "reference": "PRET-2"
+    }
+   ],
+   "ecritures": [
+    {
+     "id": "e1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-10",
+     "montant": "2500000",
+     "devise": "GNF",
+     "reference": "PRET-2"
+    },
+    {
+     "id": "e2",
+     "tenant": "dsig-essai",
+     "date": "2026-12-11",
+     "montant": "1500000",
+     "devise": "GNF",
+     "reference": "PRET-2"
+    }
+   ],
+   "attendu": [
+    {
+     "type": "PLUSIEURS_A_PLUSIEURS",
+     "decision": "A_VALIDER",
+     "releve": [
+      "b1",
+      "b2"
+     ],
+     "ecritures": [
+      "e1",
+      "e2"
+     ],
+     "ecart": "0",
+     "devise": "GNF"
+    }
+   ]
+  },
+  {
+   "id": "F22",
+   "application": "FODIP (proposition)",
+   "regle": "échéance encaissée en sens inverse",
+   "releve": [
+    {
+     "id": "b1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-10",
+     "montant": "-1000000",
+     "devise": "GNF",
+     "reference": "PRET-3"
+    }
+   ],
+   "ecritures": [
+    {
+     "id": "e1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-10",
+     "montant": "1000000",
+     "devise": "GNF",
+     "reference": "PRET-3"
+    }
+   ],
+   "attendu": [
+    {
+     "type": "ECART",
+     "decision": "A_VALIDER",
+     "releve": [
+      "b1"
+     ],
+     "ecritures": [
+      "e1"
+     ],
+     "ecart": "-2000000",
+     "devise": "GNF"
+    }
+   ]
+  },
+  {
+   "id": "F23",
+   "application": "Général",
+   "regle": "plus petit et plus grand montant acceptés",
+   "releve": [
+    {
+     "id": "b1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-10",
+     "montant": "1",
+     "devise": "GNF",
+     "reference": "MIN"
+    },
+    {
+     "id": "b2",
+     "tenant": "dsig-essai",
+     "date": "2026-12-10",
+     "montant": "999999999999999999",
+     "devise": "GNF",
+     "reference": "MAX"
+    }
+   ],
+   "ecritures": [
+    {
+     "id": "e1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-10",
+     "montant": "1",
+     "devise": "GNF",
+     "reference": "MIN"
+    },
+    {
+     "id": "e2",
+     "tenant": "dsig-essai",
+     "date": "2026-12-10",
+     "montant": "999999999999999999",
+     "devise": "GNF",
+     "reference": "MAX"
+    }
+   ],
+   "attendu": [
+    {
+     "type": "EXACT",
+     "decision": "RAPPROCHE",
+     "releve": [
+      "b1"
+     ],
+     "ecritures": [
+      "e1"
+     ],
+     "ecart": "0",
+     "devise": "GNF"
+    },
+    {
+     "type": "EXACT",
+     "decision": "RAPPROCHE",
+     "releve": [
+      "b2"
+     ],
+     "ecritures": [
+      "e2"
+     ],
+     "ecart": "0",
+     "devise": "GNF"
+    }
+   ]
+  },
+  {
+   "id": "F24",
+   "application": "Général",
+   "regle": "casse et espaces de la référence ignorés",
+   "releve": [
+    {
+     "id": "b1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-10",
+     "montant": "5000",
+     "devise": "GNF",
+     "reference": " vir  10 "
+    }
+   ],
+   "ecritures": [
+    {
+     "id": "e1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-10",
+     "montant": "5000",
+     "devise": "GNF",
+     "reference": "VIR 10"
+    }
+   ],
+   "attendu": [
+    {
+     "type": "EXACT",
+     "decision": "RAPPROCHE",
+     "releve": [
+      "b1"
+     ],
+     "ecritures": [
+      "e1"
+     ],
+     "ecart": "0",
+     "devise": "GNF"
+    }
+   ]
+  },
+  {
+   "id": "F25",
+   "application": "Général",
+   "regle": "centimes d'euro exacts : 0,10 + 0,20 = 0,30",
+   "releve": [
+    {
+     "id": "b1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-10",
+     "montant": "0.30",
+     "devise": "EUR",
+     "reference": "EU-1"
+    }
+   ],
+   "ecritures": [
+    {
+     "id": "e1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-10",
+     "montant": "0.10",
+     "devise": "EUR",
+     "reference": "EU-1"
+    },
+    {
+     "id": "e2",
+     "tenant": "dsig-essai",
+     "date": "2026-12-10",
+     "montant": "0.20",
+     "devise": "EUR",
+     "reference": "EU-1"
+    }
+   ],
+   "attendu": [
+    {
+     "type": "UN_A_PLUSIEURS",
+     "decision": "RAPPROCHE",
+     "releve": [
+      "b1"
+     ],
+     "ecritures": [
+      "e1",
+      "e2"
+     ],
+     "ecart": "0.00",
+     "devise": "EUR"
+    }
+   ]
+  },
+  {
+   "id": "F26",
+   "application": "Général",
+   "regle": "même montant à six jours d'intervalle : hors fenêtre",
+   "releve": [
+    {
+     "id": "b1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-01",
+     "montant": "700000",
+     "devise": "GNF",
+     "reference": ""
+    }
+   ],
+   "ecritures": [
+    {
+     "id": "e1",
+     "tenant": "dsig-essai",
+     "date": "2026-12-07",
+     "montant": "700000",
+     "devise": "GNF",
+     "reference": ""
+    }
+   ],
+   "attendu": [
+    {
+     "type": "NON_RAPPROCHE",
+     "decision": "A_VALIDER",
+     "releve": [
+      "b1"
+     ],
+     "ecritures": [],
+     "ecart": "700000",
+     "devise": "GNF"
+    },
+    {
+     "type": "NON_RAPPROCHE",
+     "decision": "A_VALIDER",
+     "releve": [],
+     "ecritures": [
+      "e1"
+     ],
+     "ecart": "-700000",
+     "devise": "GNF"
+    }
+   ]
+  }
+ ]
+}
