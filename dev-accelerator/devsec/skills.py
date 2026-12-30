@@ -30,7 +30,12 @@ FIELDS = (
     "statut",
 )
 AGENTS = ("claude", "codex", "cursor")
-_MACHINE = re.compile(r"(?i)\b(auto(matique)?|bot|claude|codex|cursor|agent|ia|ai)\b")
+_MACHINE = re.compile(
+    r"(?i)\b(auto|automatique|automation|bot|robot|agent|assistant|ia|ai|llm|gpt|chatgpt|codex|cursor|copilot|"
+    r"openai|anthropic|gemini|grok|devin|dependabot|renovate|github)\b|"
+    # « Claude » est aussi un prénom : seul, ou suivi d'un nom de produit, c'est l'outil.
+    r"\A claude( (claude|code|opus|sonnet|haiku|fable|cli|desktop))* \Z"
+)
 _SCRIPT = re.compile(
     r"\.(sh|bash|zsh|py|js|mjs|cjs|ts|ps1|psm1|bat|cmd|rb|pl|exe|dll|so|dylib|jar|wasm)\Z", re.I
 )
@@ -40,12 +45,16 @@ _NETWORK = re.compile(
 _DANGER = (
     (
         "téléchargement exécuté",
-        re.compile(r"(?i)(curl|wget|iwr|invoke-webrequest)[^\n]{0,200}\|\s*(sudo )?(ba|z)?(sh|iex|python)"),
+        re.compile(
+            r"(?i)(curl|wget|iwr|irm|invoke-webrequest)[^\n]{0,200}\|\s*"
+            r"(sudo\b[^\n;|&]{0,40}\s)?(\S{0,60}/)?((ba|z|da)?sh|iex|python)"
+        ),
     ),
     (
         "commande destructrice",
         re.compile(
-            r"(?i)\brm\s+-[a-z]*r[a-z]*f|\bgit\s+(reset\s+--hard|clean\s+-[a-z]*f)|Remove-Item[^\n]*-Recurse"
+            r"(?i)\brm\b(?=[^\n;|&]*\s(-[a-z]*r|--recursive\b))(?=[^\n;|&]*\s(-[a-z]*f|--force\b))|"
+            r"\bgit\s+(reset\s+--hard|clean\s+-[a-z]*f)|Remove-Item[^\n]*-Recurse"
         ),
     ),
     (
@@ -72,6 +81,12 @@ _DANGER = (
     ),
 )
 _LIMIT = 5 * 1024 * 1024
+
+
+def human(name):
+    """Vrai pour un nom de personne plausible. Un nom d'outil n'approuve rien."""
+    words = re.sub(r"[\W\d_]+", " ", f" {name or ''} ")
+    return len(words.replace(" ", "")) >= 3 and not _MACHINE.search(words)
 
 
 def digest(files):
@@ -191,12 +206,11 @@ def validate(registry, today=None):
         if item["statut"] not in STATUSES or not re.fullmatch(r"[0-9a-f]{64}", str(item["sha256"])):
             errors.append(f"{name} : statut ou empreinte")
         if item["statut"] == "APPROVED":
-            who = str(item.get("approuve_par") or "").strip()
             try:
                 dated = date.fromisoformat(str(item["date"])) <= today
             except ValueError:
                 dated = False
-            if not who or _MACHINE.search(who):
+            if not human(item.get("approuve_par")):
                 errors.append(f"{name} : approbation humaine absente")
             if (
                 not dated
