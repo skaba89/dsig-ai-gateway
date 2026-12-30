@@ -176,6 +176,10 @@ class Static(unittest.TestCase):
             "from shutil import rmtree as r\nr('x')": "suppression de fichiers",
             "import urllib.request": "accès réseau",
             "eval('1')": "code dynamique",
+            "import os\nos.execv('x', [])": "commande lancée",
+            "import importlib\nimportlib.import_module('x')": "code dynamique",
+            "from pathlib import Path\nPath('x').unlink()": "suppression de fichiers",
+            "import os\ngetattr(os, 'sys' + 'tem')('x')": "code dynamique",
             "import os\nos.environ['X']": "variable d'environnement lue",
         }.items():
             with self.subTest(text):
@@ -183,7 +187,7 @@ class Static(unittest.TestCase):
         self.assertEqual(self.seen("a.py", "import json\nx = json.loads('1')\n(lambda: 1)()\n"), [])
 
     def test_python_without_the_usual_suffix(self):
-        for name, head in (("run", "#!/usr/bin/env python3\n"), ("run.pyw", "")):
+        for name, head in (("run", "#!/usr/bin/env python3\n"), ("run.pyw", ""), ("a.PY", "")):
             self.assertEqual(self.seen(name, head + "import subprocess"), ["commande lancée"])
 
     def test_undeclared_dependency_sources(self):
@@ -192,12 +196,24 @@ class Static(unittest.TestCase):
             ("requirements.txt", "-e git+https://x.invalid/y"),
             ("requirements.txt", "-r autres.txt"),
             ("requirements.txt", "x @ https://x.invalid/y.whl"),
+            ("requirements/base.txt", "-r autres.txt"),
+            ("constraints.txt", "x==1"),
+            ("package-lock.json", "{}"),
+            ("uv.lock", "x"),
+            ("PyProject.toml", "[project]"),
+            ("a.php", "<?php"),
+            ("a.lua", "x"),
+            ("sans-suffixe", "import os"),
+            ("run", "#!/usr/bin/env -S uv run\nx"),
+            ("a.sh", "#!/usr/bin/perl\nx"),
             ("a.py", "# /// script\n# dependencies = ['x']\n# ///\n"),
         ):
             with self.subTest(name=name, text=text):
                 self.assertEqual(static({name: text.encode()})["illisibles"], [name])
         locked = b"# note\n\nsain==1.0 \\\n    --hash=sha256:00\n"
         self.assertEqual(static({"requirements.txt": locked})["dependances"], [("pypi", "sain", "1.0")])
+        self.assertEqual(static({"requirements/base.txt": b"a==1.0"})["dependances"], [("pypi", "a", "1.0")])
+        self.assertEqual(static({"LICENSE": b"MIT", "references/x.md": b"y"})["illisibles"], [])
         peer = json.dumps({"peerDependencies": {"a": "^1.0.0"}}).encode()
         self.assertEqual(static({"package.json": peer})["dependances"], [("npm", "a", None)])
 
