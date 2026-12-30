@@ -26,7 +26,7 @@ hors périmètre, chemin interdit, permissions illimitées. À vérifier : lectu
 approuvé, transfert externe, changement de branche, commande identique cinq fois.
 
 **Ce sont des signaux, pas des preuves.** L'analyse porte sur le texte des commandes : `rm -rf` sur un dossier
-temporaire est signalé, et une commande cachée dans un script ne l'est pas. Un humain relit.
+temporaire est signalé ; une commande cachée dans un script, ou lancée après un `cd`, peut échapper. Un humain relit.
 
 ## Limites
 
