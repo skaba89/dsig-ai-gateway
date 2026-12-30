@@ -80,26 +80,30 @@ def _nvd(name, get):
 SOURCES = {"cna": _cna, "osv": _osv, "nvd": _nvd}
 
 
-def refresh(names, get=None, now=None):
-    """Nouveau cache. Une source en échec est notée indisponible, jamais remplacée par une supposition."""
-    get, rows = get or advisories.fetch, {}
+def refresh(names, get=None, now=None, old=None):
+    """Nouveau cache. Une source en échec garde ses anciens faits et leur ancienne date, sinon None."""
+    get, old = get or advisories.fetch, old or {}
+    stamp = (now or datetime.now(UTC)).isoformat(timespec="seconds")
+    rows = {k: {"lu_le": old["fetched_at"]} | v for k, v in (old.get("cves") or {}).items()}
     for name in names:
         if not _ID.match(name):
             raise ValueError("identifiant CVE invalide")
+        before = rows.get(name) or {}
         rows[name] = {}
         for source, read in SOURCES.items():
             try:
                 rows[name][source] = read(name, get)
             except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError):
-                rows[name][source] = None
-    stamp = (now or datetime.now(UTC)).isoformat(timespec="seconds")
+                rows[name][source] = before.get(source)
+                if before.get(source):
+                    rows[name]["lu_le"] = before["lu_le"]
     return {"schema": 1, "fetched_at": stamp, "cves": rows}
 
 
 def assess(cache, name, now=None, max_age=MAX_AGE):
     """(statut, faits, écarts). Un avis connu reste affiché même périmé."""
     rows = ((cache or {}).get("cves") or {}).get(name) or {}
-    known = {k: v for k, v in rows.items() if v}
+    known = {k: rows[k] for k in SOURCES if rows.get(k)}
     facts, gaps = {}, []
     for field in ("etat", "cwe", "cvss4", "derniere_affectee", "corrige"):
         values = {k: v[field] for k, v in known.items() if v.get(field) not in (None, [], "")}
@@ -111,7 +115,8 @@ def assess(cache, name, now=None, max_age=MAX_AGE):
         return UNVERIFIED, facts, gaps
     if gaps:
         return CONTRADICTORY, facts, gaps
-    age = (now or datetime.now(UTC)) - datetime.fromisoformat(cache["fetched_at"])
+    read = datetime.fromisoformat(rows.get("lu_le") or cache["fetched_at"])
+    age = (now or datetime.now(UTC)) - (read if read.tzinfo else read.replace(tzinfo=UTC))
     if not timedelta(minutes=-10) <= age <= max_age:
         return STALE, facts, gaps
     return CONFIRMED, facts, gaps
@@ -136,7 +141,7 @@ def main(argv=None):
     names = args.cve or sorted((cache or {}).get("cves") or {})
     try:
         if args.action == "refresh":
-            cache = refresh(names)
+            cache = refresh(names, old=cache)
             text = json.dumps(cache, ensure_ascii=False, indent=1) + "\n"
             args.cache.write_text(text, encoding="utf-8", newline="\n")
     except (OSError, ValueError) as error:

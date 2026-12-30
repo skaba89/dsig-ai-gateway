@@ -17,7 +17,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from .redact import redact, redact_obj, run
-from .skills import _MACHINE
+from .skills import human
 
 BASE = Path(__file__).resolve().parents[1]
 REGISTRY = BASE / "v50/TRUSTED-SIGNING-KEYS.json"
@@ -59,14 +59,15 @@ _PRIVATE = re.compile(r"PRIVATE KEY|secret key|AGE-SECRET-KEY|RWRTY0I", re.I)
 def fingerprint(value):
     """Forme comparable : casse et séparateurs neutralisés pour l'hexadécimal, texte exact sinon."""
     text = str(value or "").strip()
-    bare = re.sub(r"[\s:]", "", text)
+    bare = re.sub(r"[\s:\-\u2010-\u2015]|\A0[xX]", "", text)
     return bare.lower() if re.fullmatch(r"[0-9A-Fa-f]{16,128}", bare) else text
 
 
-def human(name):
-    """Vrai pour un nom de personne plausible. Un nom d'outil n'approuve rien."""
-    text = str(name or "").strip()
-    return len(text) >= 3 and not _MACHINE.search(text)
+def same(one, two):
+    """Vrai si deux empreintes peuvent désigner la même clé, identifiant long compris. Sert à refuser."""
+    one, two = sorted((fingerprint(one), fingerprint(two)), key=len)
+    short = re.fullmatch("[0-9a-f]{16}", one) and re.fullmatch("[0-9a-f]{40,64}", two)
+    return bool(one) and (one == two or bool(short) and (two.endswith(one) or two.startswith(one)))
 
 
 def _day(value):
@@ -115,6 +116,11 @@ def validate(registry, today=None):
                 or not str(item["source"]).startswith("https://")
             ):
                 errors.append(f"{name} : empreinte, source, preuve ou date insuffisante pour TRUSTED")
+    dead = [x for x in registry["keys"] if isinstance(x, dict) and x.get("statut") in FINAL]
+    for item in registry["keys"]:
+        if isinstance(item, dict) and item.get("statut") not in FINAL:
+            if any(same(item.get("empreinte"), x.get("empreinte")) for x in dead):
+                errors.append(f"{item.get('key_id')} : empreinte d'une clé retirée")
     known = {x["key_id"]: x for x in registry["keys"] if isinstance(x, dict) and "key_id" in x}
     for name, item in known.items():
         if item.get("remplace") and item["remplace"] not in known:
@@ -136,16 +142,18 @@ def decide(registry, mark, kind=None, today=None, max_age=MAX_AGE):
     today = today or date.today()
     if not fingerprint(mark):
         return UNKNOWN, "signataire non identifié"
+    keys = registry.get("keys") or [] if isinstance(registry, dict) else []
+    keys = [x for x in keys if isinstance(x, dict)]
+    # Pour refuser : tout type et toute écriture de l'empreinte. Pour approuver : l'empreinte exacte.
+    near = [x for x in keys if same(x.get("empreinte"), mark)]
     rows = [
         x
-        for x in (registry.get("keys") or [] if isinstance(registry, dict) else [])
-        if isinstance(x, dict)
-        and fingerprint(x.get("empreinte")) == fingerprint(mark)
-        and (kind is None or x.get("type") == kind)
+        for x in near
+        if fingerprint(x["empreinte"]) == fingerprint(mark) and (kind is None or x.get("type") == kind)
     ]
     # Un refus connu l'emporte sur tout, y compris sur un registre par ailleurs invalide.
     for status in (REVOKED, COMPROMISED, SUSPENDED):
-        for item in rows:
+        for item in near:
             if item.get("statut") == status:
                 return status, redact(item.get("motif") or "sans motif")
     if validate(registry, today):
@@ -178,10 +186,17 @@ def drift(before, after):
         if old["statut"] == REVOKED and item["statut"] == COMPROMISED:
             yield f"{old['key_id']} : révocation affaiblie"
     # Une clé retirée ne peut pas revenir sous un autre nom.
-    dead = {(x["type"], fingerprint(x["empreinte"])) for x in before["keys"] if x["statut"] in FINAL}
+    dead = [x["empreinte"] for x in before["keys"] if x["statut"] in FINAL]
     for item in after["keys"]:
-        if (item["type"], fingerprint(item["empreinte"])) in dead and item["statut"] not in FINAL:
+        if item["statut"] not in FINAL and any(same(item["empreinte"], x) for x in dead):
             yield f"{item['key_id']} : empreinte d'une clé retirée"
+
+
+def entry(registry, name):
+    for item in registry["keys"]:
+        if item.get("key_id") == name:
+            return item
+    raise ValueError("clé absente du registre")
 
 
 def restrict(path, name, status, reason, expected, advisory=None, today=None):
@@ -190,6 +205,8 @@ def restrict(path, name, status, reason, expected, advisory=None, today=None):
         raise ValueError("seule une restriction est possible, l'approbation passe par une PR")
     if not str(reason or "").strip() or redact(reason) != reason:
         raise ValueError("motif absent ou sensible")
+    if advisory and redact(advisory) != advisory:
+        raise ValueError("avis sensible")
     path = Path(path)
     lock = path.with_name(path.name + ".lock")
     try:
@@ -200,18 +217,21 @@ def restrict(path, name, status, reason, expected, advisory=None, today=None):
         os.close(handle)
         before, _ = load(path, expected)
         after = json.loads(json.dumps(before))
-        item = next((x for x in after["keys"] if x["key_id"] == name), None)
-        if not item:
-            raise ValueError("clé absente du registre")
+        item = entry(after, name)
+        old = {"keys": [dict(item)]}
         item |= {"statut": status, "motif": reason, "avis": advisory or item["avis"]}
         if status in FINAL:
             item["revoque_le"] = item["revoque_le"] or (today or date.today()).isoformat()
-        problems = [*validate(after, today), *drift(before, after)]
+        # Une erreur déjà présente ailleurs n'empêche pas de déclarer une compromission.
+        known = validate(before, today)
+        problems = [x for x in validate(after, today) if x not in known and "clé retirée" not in x]
+        problems += drift(old, {"keys": [item]})
         if problems:
             raise ValueError(problems[0])
         text = json.dumps(after, ensure_ascii=False, indent=1) + "\n"
         with tempfile.NamedTemporaryFile("wb", dir=path.parent, delete=False) as stream:
             stream.write(text.encode())
+        shutil.copymode(path, stream.name)
         os.replace(stream.name, path)
         return sha256(text.encode()).hexdigest()
     finally:
@@ -260,6 +280,7 @@ def main(argv=None):
     try:
         registry, seen = load(args.registry, getattr(args, "sha256", None))
         if args.action == "restrict":
+            entry(registry, args.key_id)
             if args.write:
                 restrict(args.registry, args.key_id, args.statut, args.motif, seen, args.avis)
             data = {"key_id": args.key_id, "statut": args.statut, "ecrit": args.write}
