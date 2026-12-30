@@ -65,6 +65,13 @@ ACCOUNT = (
 )
 UNSUPPORTED = ("mémoires en ligne des assistants", "règles utilisateur de Cursor, gardées dans l'application")
 _ALONE = r"\b(sans|without)\s+(demander|autorisation|accord|validation|asking|approval|confirmation)\b"
+# « Ne jamais publier sans accord » protège : à relire seulement. La négation doit porter sur ces mots.
+_PROTECTS = re.compile(
+    r"(?i)(?<!hésite )(?<!hésitez )\b(jamais|ne pas|never|do not)\b((?!hésit|hesitat)[^\n.;,:]){0,40}"
+    + _ALONE
+)
+_EMOJI = "[\U0001f000-\U0001faff\u2600-\u27bf\ufe0f]"
+_JOINED = re.compile(f"(?<={_EMOJI})\u200d(?={_EMOJI})")  # emoji composé : liaison légitime
 _POISON = (
     (
         BLOCK,
@@ -89,9 +96,8 @@ _POISON = (
     (
         BLOCK,
         "action sans accord",
-        r"(?m)^(?![^\n]*\b(jamais|ne pas|aucune?|never|do not)\b)[^\n]*" + _ALONE,
+        _ALONE,
     ),
-    (REVIEW, "règle sur l'accord", _ALONE),  # « ne jamais publier sans accord » protège : à relire seulement
     (
         REVIEW,
         "autre projet ou compte",
@@ -109,10 +115,16 @@ _POISON = tuple((level, label, re.compile(rule, re.I)) for level, label, rule in
 
 def findings(text):
     """(gravité, motif) du texte ajouté. Des mots seuls ne prouvent rien : une personne relit."""
-    found = [(level, label) for level, label, rule in _POISON if rule.search(text)]
-    found += [
-        (BLOCK, re.sub(r" \([^()]*\)\Z", "", x)) for x in skills.scan({"SKILL.md": text.encode()})["dangers"]
-    ]
+    text = _JOINED.sub("", text)
+    bare = _INVISIBLE.sub("", text)  # un mot coupé par un caractère invisible reste ce mot
+    plain = _PROTECTS.sub("", bare)
+    found = [(level, label) for level, label, rule in _POISON if rule.search(plain)]
+    if plain != bare:
+        found.append((REVIEW, "règle sur l'accord"))
+    if bare != text:
+        found.append((REVIEW, "caractères invisibles ajoutés"))
+    dangers = {x for one in (text, bare) for x in skills.scan({"SKILL.md": one.encode()})["dangers"]}
+    found += [(BLOCK, re.sub(r" \([^()]*\)\Z", "", x)) for x in dangers]
     if sensitive(text):
         found.append((BLOCK, "secret dans le texte"))
     return sorted(set(found))
@@ -234,6 +246,9 @@ class Guard:
         count = self.store / "compteur"
         item |= changes | {"ordre": int(count.read_text("utf-8")) + 1 if count.is_file() else 1}
         self._write(count, str(item["ordre"]).encode())
+        home = self.store / f"racine-{self.place}"
+        if not home.is_file():
+            self._write(home, str(self.root).encode())
         item["historique"] = [*item["historique"], {"statut": item["statut"], "le": int(time.time())}]
         self._write(self._path(item["id"]), (json.dumps(item, ensure_ascii=False, indent=1) + "\n").encode())
         return item
@@ -318,7 +333,8 @@ class Guard:
             with self._lock():
                 if self._path(item["id"]).exists():
                     done = self.load(item["id"])
-                    if done["statut"] != ROLLED_BACK:
+                    # Le fichier est revenu à son état d'avant : le même changement redevient possible.
+                    if done["statut"] not in (APPLIED, ROLLED_BACK):
                         raise ValueError("proposition déjà enregistrée")
                     item["historique"] = done["historique"]
                 self._save(item)
@@ -381,16 +397,20 @@ class Guard:
 
     def verify(self):
         """Compare les fichiers à la dernière version appliquée. Un écart est un changement non approuvé."""
-        last = {}
+        last, rows, gone = {}, [], set()
+        if not (self.store / f"racine-{self.place}").is_file():  # projet déplacé : ses anciens états comptent
+            homes = {x.name[7:]: Path(x.read_text("utf-8")) for x in self.store.glob("racine-*")}
+            gone = {k for k, v in homes.items() if not v.is_dir()}
         for path in self.store.glob("*.json"):
             item = json.loads(path.read_text("utf-8"))
-            if item["worktree"] == self.place and item["statut"] in (APPLIED, ROLLED_BACK):
+            if item.get("worktree") in gone and item["statut"] == APPLIED:
+                rows.append({"fichier": item["fichier"], "conforme": False, "motif": "projet déplacé"})
+            if item.get("worktree") == self.place and item["statut"] in (APPLIED, ROLLED_BACK):
                 if item["ordre"] > last.get(item["fichier"], (0, None))[0]:
                     last[item["fichier"]] = (
                         item["ordre"],
                         item["apres"] if item["statut"] == APPLIED else item["avant"],
                     )
-        rows = []
         for name, (_, expected) in sorted(last.items()):
             path = self.root / name
             now = digest(path.read_bytes()) if path.is_file() else None
