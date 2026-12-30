@@ -4,14 +4,15 @@ Code : `finance/reconcile.py`. Le moteur compare un relevé (banque, mobile mone
 modifie rien** : il rend un rapport.
 
 **Règle centrale : seule une référence commune permet un rapprochement automatique.** Un même montant à la même date
-ne donne qu'une proposition. Une référence de remplissage (`N/A`, `0000`, `Néant`…) compte comme absente.
+ne donne qu'une proposition. Une référence sans chiffre utile ou de moins
+de trois caractères (`N/A`, `VIREMENT`, `0000`) compte comme absente.
 
 | Situation | Résultat | Décision |
 |---|---|---|
 | même référence, même total, dates proches, un contre un | EXACT | automatique |
 | un paiement pour plusieurs écritures, ou l'inverse, même total | UN_A_PLUSIEURS, PLUSIEURS_A_UN | automatique |
 | annulation et original de montants opposés | ANNULATION | automatique |
-| même référence, mais des frais d'un seul côté | NATURE_DIFFERENTE | personne |
+| même référence, mais un côté fait seulement de frais | NATURE_DIFFERENTE | personne |
 | plusieurs contre plusieurs, même total | PLUSIEURS_A_PLUSIEURS | personne |
 | reçu moins que prévu | PARTIEL, avec le reste | personne |
 | reçu plus que prévu, ou en sens inverse | ECART | personne |

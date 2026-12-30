@@ -989,7 +989,7 @@
      "date": "2026-12-10",
      "montant": "1",
      "devise": "GNF",
-     "reference": "MIN"
+     "reference": "MIN-1"
     },
     {
      "id": "b2",
@@ -997,7 +997,7 @@
      "date": "2026-12-10",
      "montant": "999999999999999999",
      "devise": "GNF",
-     "reference": "MAX"
+     "reference": "MAX-1"
     }
    ],
    "ecritures": [
@@ -1007,7 +1007,7 @@
      "date": "2026-12-10",
      "montant": "1",
      "devise": "GNF",
-     "reference": "MIN"
+     "reference": "MIN-1"
     },
     {
      "id": "e2",
@@ -1015,7 +1015,7 @@
      "date": "2026-12-10",
      "montant": "999999999999999999",
      "devise": "GNF",
-     "reference": "MAX"
+     "reference": "MAX-1"
     }
    ],
    "attendu": [
