@@ -6,7 +6,7 @@ Format : [AGENT-SESSION-SCHEMA.json](AGENT-SESSION-SCHEMA.json).
 
 | Assistant | Source | État |
 |---|---|---|
-| Claude Code | `~/.claude/projects/**/*.jsonl` ([documentation](https://code.claude.com/docs/en/data-usage)) | pris en charge, essayé sur 2.1.358 |
+| Claude Code | `~/.claude/projects/**/*.jsonl`, sous-agents compris ([documentation](https://code.claude.com/docs/en/data-usage)) | pris en charge, essayé sur 2.1.358 |
 | Codex | `~/.codex/sessions/**/*.jsonl` | pris en charge, essayé sur 0.180.0 ; format **non documenté**, il peut changer |
 | Cursor | emplacement et format non documentés | NOT_SUPPORTED |
 
