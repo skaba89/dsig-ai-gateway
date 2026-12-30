@@ -162,5 +162,105 @@
       "git-regression",
       "dependency-inventory"
     ]
+  },
+  "v50-signing-keys": {
+    "files": [
+      "dev-accelerator/devsec/signing_keys.py",
+      "dev-accelerator/devsec/cves.py",
+      "dev-accelerator/test_devsec_signing_keys.py",
+      "dev-accelerator/v50/TRUSTED-SIGNING-KEYS.json",
+      "dev-accelerator/v50/cve-cache.json",
+      "dev-accelerator/v50/SIGNING-KEY-REVOCATION-POLICY.md",
+      "dev-accelerator/v50/SIGNING-KEY-INCIDENT-PLAYBOOK.md",
+      "dev-accelerator/v50/CVE-2026-161333-AUDIT.md"
+    ],
+    "needs": [
+      "mcp-security-gate",
+      "dependency-inventory"
+    ]
+  },
+  "v50-update-signatures": {
+    "files": [
+      "dev-accelerator/devsec/signatures.py",
+      "dev-accelerator/devsec/updates.py",
+      "dev-accelerator/test_devsec_signatures.py",
+      "dev-accelerator/v50/SOFTWARE-UPDATE-INVENTORY.json",
+      "dev-accelerator/v50/UPDATE-SIGNATURE-SECURITY.md"
+    ],
+    "needs": [
+      "v50-signing-keys"
+    ]
+  },
+  "v50-session-audit": {
+    "files": [
+      "dev-accelerator/devsec/session_audit.py",
+      "dev-accelerator/test_devsec_session_audit.py",
+      "dev-accelerator/v50/AGENT-SESSION-AUDIT.md",
+      "dev-accelerator/v50/AGENT-SESSION-SCHEMA.json"
+    ],
+    "needs": [
+      "mcp-security-gate",
+      "dependency-inventory"
+    ]
+  },
+  "v50-memory-guard": {
+    "files": [
+      "dev-accelerator/devsec/memory_guard.py",
+      "dev-accelerator/test_devsec_memory_guard.py",
+      "dev-accelerator/v50/AGENT-MEMORY-CHANGE-POLICY.md",
+      "dev-accelerator/v50/AGENT-MEMORY-SECURITY-REPORT.md"
+    ],
+    "needs": [
+      "dependency-inventory"
+    ]
+  },
+  "v50-skill-evidence": {
+    "files": [
+      "dev-accelerator/devsec/evidence_gate.py",
+      "dev-accelerator/test_devsec_evidence_gate.py",
+      "dev-accelerator/v50/SKILL-REVIEW-EVIDENCE.json",
+      "dev-accelerator/v50/SKILL-EVIDENCE-GATE.md"
+    ],
+    "needs": [
+      "mcp-security-gate",
+      "dependency-inventory"
+    ]
+  },
+  "v50-finance": {
+    "files": [
+      "dev-accelerator/finance/__init__.py",
+      "dev-accelerator/finance/money.py",
+      "dev-accelerator/finance/reconcile.py",
+      "dev-accelerator/finance/qualify.py",
+      "dev-accelerator/test_finance.py",
+      "dev-accelerator/v50/FINANCIAL-DECIMAL-GNF-CONTRACT.md",
+      "dev-accelerator/v50/FINANCIAL-RECONCILIATION-RULES.md",
+      "dev-accelerator/v50/FINANCIAL-SYNTHETIC-FIXTURES/rapprochement.json"
+    ],
+    "needs": []
+  },
+  "v50-integration": {
+    "files": [
+      "dev-accelerator/devsec/qualify50.py",
+      "dev-accelerator/test_devsec_v50.py",
+      "dev-accelerator/v50/README.md",
+      "dev-accelerator/v50/DEVACC-V50-BASELINE.md",
+      "dev-accelerator/v50/PR-OWNERSHIP-MATRIX.md",
+      "dev-accelerator/v50/CROSS-AGENT-COMPATIBILITY.md",
+      "dev-accelerator/v50/WINDOWS-POWERSHELL51-GUIDE.md",
+      "dev-accelerator/v50/TEST-EVIDENCE-V50.json",
+      "dev-accelerator/v50/FINANCIAL-QA-REPORT.md",
+      "dev-accelerator/v50/RESOURCE-IMPACT-REPORT.md",
+      "dev-accelerator/v50/RELEASE-NOTES-V50.md",
+      "dev-accelerator/v50/FINAL99-V50-QUALIFICATION.md"
+    ],
+    "needs": [
+      "cross-agent-qualification",
+      "v50-update-signatures",
+      "v50-session-audit",
+      "v50-memory-guard",
+      "v50-skill-evidence",
+      "v50-finance"
+    ]
   }
 }
