@@ -43,7 +43,7 @@ le code.**
 Limites connues et acceptées :
 
 - Un audit de session ne suit pas les `cd` et ne reconnaît pas un chemin interdit écrit avec un motif (`sec*`, `{a,b}`).
-- Un fichier téléchargé, puis exécuté par une seconde commande, n'est pas signalé.
+- Un contenu téléchargé dans un fichier ou une variable, puis exécuté par une seconde commande, n'est pas signalé.
 - Une instruction qui cite un début de clé PEM sans sa fin bloque les modifications situées après elle.
 - La lecture statique d'un skill ne voit pas un code volontairement masqué.
 
