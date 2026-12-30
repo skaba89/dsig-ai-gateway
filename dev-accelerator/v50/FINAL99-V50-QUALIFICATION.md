@@ -91,6 +91,7 @@ Ces notes sont une estimation de l'auteur d'après l'échelle ci-dessus, pas une
 1. Lancer `updates detect` sur chaque poste Windows ([guide](WINDOWS-POWERSHELL51-GUIDE.md)).
 2. Relire et approuver, ou refuser, les premières clés et les premiers skills.
 3. Faire valider les quatre points du [rapport financier](FINANCIAL-QA-REPORT.md) par un responsable métier.
-4. Relire et fusionner #267, puis #268 (avis GHSA-f897-62hf-6gxq et actions GitHub désignées par empreinte).
-5. Décider du sort du reste de V4.9, et désigner aussi les images Docker par empreinte.
+4. Relire et fusionner #267, puis #268 (avis GHSA-f897-62hf-6gxq).
+5. Actions GitHub désignées par empreinte : #268 pour le Dev Accelerator, #269 pour les autres workflows. Il reste les
+   images Docker, et le sort du reste de V4.9 à décider.
 6. Essayer Cursor, ou le retirer du périmètre.
