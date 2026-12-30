@@ -172,7 +172,8 @@
       "dev-accelerator/v50/cve-cache.json",
       "dev-accelerator/v50/SIGNING-KEY-REVOCATION-POLICY.md",
       "dev-accelerator/v50/SIGNING-KEY-INCIDENT-PLAYBOOK.md",
-      "dev-accelerator/v50/CVE-2026-161333-AUDIT.md"
+      "dev-accelerator/v50/CVE-2026-161333-AUDIT.md",
+      "dev-accelerator/test_devsec_people.py"
     ],
     "needs": [
       "mcp-security-gate",
