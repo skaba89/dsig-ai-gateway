@@ -53,6 +53,14 @@ FIELDS = (
     "preuve",
     "remplace",
 )
+# Une seule écriture par type : une clé retirée ne doit pas échapper à la comparaison.
+FORMS = {
+    "gpg": r"[0-9a-f]{40}|[0-9a-f]{64}",
+    "minisign": r"[0-9a-f]{16}",
+    "sigstore": r"https://[^\s|]+\|(?!.*@refs/)[^\s|]+",
+    "authenticode": r"[0-9a-f]{40}|[0-9a-f]{64}",
+    "ssh": r"SHA256:[A-Za-z0-9+/]{43}",
+}
 _PRIVATE = re.compile(r"PRIVATE KEY|secret key|AGE-SECRET-KEY|RWRTY0I", re.I)
 
 
@@ -99,6 +107,11 @@ def validate(registry, today=None):
         prints.add((item["type"], mark))
         if item["statut"] not in STATUSES or item["type"] not in TYPES:
             errors.append(f"{name} : statut ou type")
+        form = FORMS.get(item["type"], "")
+        if item["type"] == "gpg" and item["statut"] in RESTRICT:
+            form += "|[0-9a-f]{16}"  # un avis ne donne parfois que l'identifiant long
+        if (mark or item["statut"] in (TRUSTED, *RESTRICT)) and not re.fullmatch(form, mark):
+            errors.append(f"{name} : empreinte non canonique pour {item['type']}")
         for field in ("publie_le", "expire_le", "revoque_le", "verifie_le"):
             if item[field] is not None and not _day(item[field]):
                 errors.append(f"{name} : {field} invalide")
@@ -224,7 +237,7 @@ def restrict(path, name, status, reason, expected, advisory=None, today=None):
             item["revoque_le"] = item["revoque_le"] or (today or date.today()).isoformat()
         # Une erreur déjà présente ailleurs n'empêche pas de déclarer une compromission.
         known = validate(before, today)
-        problems = [x for x in validate(after, today) if x not in known and "clé retirée" not in x]
+        problems = [x for x in validate(after, today) if x not in known and not x.endswith("clé retirée")]
         problems += drift(old, {"keys": [item]})
         if problems:
             raise ValueError(problems[0])

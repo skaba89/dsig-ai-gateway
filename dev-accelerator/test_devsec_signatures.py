@@ -347,6 +347,10 @@ class Policy(unittest.TestCase):
             "https://example.invalid/essai-2/v2.zip",
             "https://example.invalid/essai/../autre/v2.zip",
             "https://example.invalid/essai/%2e%2e/autre/v2.zip",
+            "https://example.invalid/essai/%3F/../../autre/v2.zip",
+            "https://example.invalid/essai/%23/v2.zip",
+            "https://example.invalid/essai/%252e%252e/v2.zip",
+            "https://example.invalid:x/essai/v2.zip",
             "https://example.invalid.autre.invalid/essai/v2.zip",
             "https://x@example.invalid/essai/v2.zip",
             "http://example.invalid/essai/v2.zip",
@@ -356,6 +360,8 @@ class Policy(unittest.TestCase):
             with self.subTest(source):
                 self.assertEqual(self.judge(candidate(source=source)), updates.QUARANTINED)
         self.assertEqual(self.judge(source="https://example.invalid/essai"), updates.APPROVED)
+        port = candidate(source="https://EXAMPLE.invalid:443/essai/v2.zip")
+        self.assertEqual(self.judge(port), updates.APPROVED)
         later = component()["approbations"][0] | {"date": "2099-01-01", "expire": "2099-06-01"}
         self.assertEqual(self.judge(approbations=[later]), updates.UNVERIFIED)
         seen = report(authenticite=UNKNOWN, revocation=UNKNOWN, confiance=UNKNOWN)
