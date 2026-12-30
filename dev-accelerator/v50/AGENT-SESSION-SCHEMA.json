@@ -1,0 +1,233 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Rapport d'audit de session DSIG",
+ "description": "Métadonnées seulement. Aucun champ ne porte de prompt, de commande, de chemin ni de résultat.",
+ "type": "object",
+ "required": [
+  "schema",
+  "type",
+  "rejouable",
+  "session",
+  "projet",
+  "worktree",
+  "branche",
+  "assistant",
+  "version",
+  "debut",
+  "fin",
+  "statut",
+  "actions",
+  "erreurs",
+  "refus",
+  "interruptions",
+  "reprises",
+  "appels_mcp",
+  "demandes_autorisation",
+  "volume_estime",
+  "lignes_illisibles",
+  "constats",
+  "qualification",
+  "chronologie_tronquee",
+  "chronologie"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "schema": {
+   "const": 1
+  },
+  "type": {
+   "const": "dsig-audit-session"
+  },
+  "rejouable": {
+   "const": false
+  },
+  "session": {
+   "type": "string",
+   "pattern": "^s-[0-9a-f]{12}$"
+  },
+  "projet": {
+   "type": "string",
+   "pattern": "^p-[0-9a-f]{12}$"
+  },
+  "worktree": {
+   "type": "string",
+   "pattern": "^w-[0-9a-f]{12}$"
+  },
+  "branche": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "pattern": "^b-[0-9a-f]{12}$"
+  },
+  "assistant": {
+   "enum": [
+    "claude",
+    "codex"
+   ]
+  },
+  "version": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "debut": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "fin": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "statut": {
+   "enum": [
+    "TERMINEE",
+    "INTERROMPUE",
+    "EN_COURS"
+   ]
+  },
+  "actions": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "erreurs": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "refus": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "interruptions": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "reprises": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "appels_mcp": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "demandes_autorisation": {
+   "const": "NON_DISPONIBLE"
+  },
+  "volume_estime": {
+   "anyOf": [
+    {
+     "type": "integer",
+     "minimum": 0
+    },
+    {
+     "const": "NON_DISPONIBLE"
+    }
+   ]
+  },
+  "lignes_illisibles": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "constats": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "gravite",
+     "motif"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "gravite": {
+      "enum": [
+       "bloquant",
+       "a_verifier"
+      ]
+     },
+     "motif": {
+      "type": "string"
+     },
+     "nombre": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   }
+  },
+  "qualification": {
+   "enum": [
+    "PASS",
+    "REVIEW_REQUIRED",
+    "BLOCKED"
+   ]
+  },
+  "chronologie_tronquee": {
+   "type": "boolean"
+  },
+  "chronologie": {
+   "type": "array",
+   "maxItems": 2000,
+   "items": {
+    "type": "object",
+    "required": [
+     "t",
+     "evenement"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "t": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "evenement": {
+      "enum": [
+       "action",
+       "erreur",
+       "refus",
+       "interruption",
+       "reprise",
+       "branche",
+       "permissions"
+      ]
+     },
+     "outil": {
+      "type": "string"
+     },
+     "constats": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "gravite",
+        "motif"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "gravite": {
+         "enum": [
+          "bloquant",
+          "a_verifier"
+         ]
+        },
+        "motif": {
+         "type": "string"
+        },
+        "nombre": {
+         "type": "integer",
+         "minimum": 0
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}
