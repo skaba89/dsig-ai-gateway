@@ -32,9 +32,9 @@ FIELDS = (
 AGENTS = ("claude", "codex", "cursor")
 # Un de ces mots suffit à désigner un outil ou un compte technique.
 _TOOL = set(
-    "auto automatique automation bot robot agent assistant outil tool script service llm gpt chatgpt codex cursor "
-    "copilot openai anthropic grok dependabot renovate github gitlab deepseek ollama root ubuntu admin "
-    "administrator administrateur system".split()
+    "auto automatique automation bot robot agent assistant outil tool script service llm gpt chatgpt codex "
+    "cursor copilot openai anthropic grok dependabot renovate github gitlab deepseek ollama root ubuntu "
+    "admin administrator administrateur system".split()
 )
 # Ces mots sont aussi des prénoms ou des noms : ils ne désignent un outil que sans autre nom.
 _MODEL = set(
