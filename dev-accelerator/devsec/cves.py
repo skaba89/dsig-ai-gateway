@@ -84,7 +84,7 @@ def refresh(names, get=None, now=None, old=None):
     """Nouveau cache. Une source en échec garde ses anciens faits et leur ancienne date, sinon None."""
     get, old = get or advisories.fetch, old or {}
     stamp = (now or datetime.now(UTC)).isoformat(timespec="seconds")
-    rows = {k: {"lu_le": old["fetched_at"]} | v for k, v in (old.get("cves") or {}).items()}
+    rows = {k: {"lu_le": old["fetched_at"]} | (v or {}) for k, v in (old.get("cves") or {}).items()}
     for name in names:
         if not _ID.match(name):
             raise ValueError("identifiant CVE invalide")
