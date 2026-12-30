@@ -110,7 +110,7 @@ class Montants(unittest.TestCase):
         with localcontext(Context(prec=5)):
             self.assertEqual(json_montant("123456789012345678"), "123456789012345678")
             self.assertEqual(sum(map(int, repartir("123456789012345678", [1, 2, 4]))), 123456789012345678)
-            rapport = rapprocher("a", [ligne("b", "123456789", "R")], [ligne("e", "123456788", "R")])
+            rapport = rapprocher("a", [ligne("b", "123456789", "REF-9")], [ligne("e", "123456788", "REF-9")])
             self.assertEqual(rapport["totaux"][0]["ecart"], "1")
             self.assertEqual(reconcile.solde("a", "123456789", [ligne("m", "1")], "123456790"), 0)
             self.assertFalse(reconcile.equilibre([("1234567", 0), (0, "1234568")]))
@@ -141,31 +141,34 @@ class Rapprochement(unittest.TestCase):
         self.assertEqual((rapport["groupes"][0]["type"], rapport["a_valider"]), ("PROPOSITION", 1))
 
     def test_filler_references_never_match(self):
-        for vide in ("N/A", "n.a.", "-", "0000", "Néant", "aucune"):
+        for vide in ("N/A", "RAS", "-", "0000", "Néant", "X1", "Virement", "sans réf."):
             with self.subTest(vide):
                 rapport = rapprocher("a", [ligne("b", "500", vide)], [ligne("e", "500", vide)])
                 self.assertEqual(rapport["groupes"][0]["type"], "PROPOSITION")
 
     def test_fees_do_not_settle_a_payment(self):
-        frais = ligne("e", "500", "R", nature="frais")
-        rapport = rapprocher("a", [ligne("b", "500", "R")], [frais])
+        frais = ligne("e", "500", "REF-9", nature="frais")
+        rapport = rapprocher("a", [ligne("b", "500", "REF-9")], [frais])
         self.assertEqual((rapport["groupes"][0]["type"], rapport["a_valider"]), ("NATURE_DIFFERENTE", 1))
-        rapport = rapprocher("a", [ligne("b", "500", "R", nature="frais")], [frais])
+        rapport = rapprocher("a", [ligne("b", "500", "REF-9", nature="frais")], [frais])
         self.assertEqual(rapport["groupes"][0]["type"], "EXACT")
+        deux = [ligne(x, y, "REF-9", nature="frais") for x, y in (("e1", "300"), ("e2", "200"))]
+        for cotes in (([ligne("b", "500", "REF-9")], deux), (deux, [ligne("b", "500", "REF-9")])):
+            self.assertEqual(rapprocher("a", *cotes)["groupes"][0]["type"], "NATURE_DIFFERENTE")
 
     def test_reimport_changes_nothing(self):
-        un, deux = ligne("b1", "500", "R"), ligne("b2", "700", "S")
+        un, deux = ligne("b1", "500", "REF-9"), ligne("b2", "700", "REF-8")
         liste, ignorees = importer([un, deux], [un, deux])
         self.assertEqual((liste, ignorees), ([un, deux], 2))
-        self.assertEqual(rapprocher("a", [un, un], [ligne("e", "500", "R")])["totaux"][0]["ecart"], "0")
+        self.assertEqual(rapprocher("a", [un, un], [ligne("e", "500", "REF-9")])["totaux"][0]["ecart"], "0")
         with self.assertRaisesRegex(ValueError, "contenu différent"):
-            importer([un], [ligne("b1", "501", "R")])
-        autre = ligne("b1", "501", "R", tenant="b")
+            importer([un], [ligne("b1", "501", "REF-9")])
+        autre = ligne("b1", "501", "REF-9", tenant="b")
         self.assertEqual(len(importer([un], [autre])[0]), 2)
 
     def test_tenants_never_mix(self):
         for cote in (0, 1):
-            cotes = [[ligne("b", "500", "R")], [ligne("e", "500", "R")]]
+            cotes = [[ligne("b", "500", "REF-9")], [ligne("e", "500", "REF-9")]]
             cotes[cote].append(ligne("x", "1", tenant="voisin"))
             with self.assertRaises(AccesRefuse) as erreur:
                 rapprocher("a", *cotes)
@@ -193,7 +196,7 @@ class Rapprochement(unittest.TestCase):
                         ligne(
                             f"{lettre}{i}",
                             str(hasard.choice((-1, 1)) * hasard.choice((500, 500, 700, 10**15, i + 1))),
-                            hasard.choice(("", "", "R1", "R2", "R3")),
+                            hasard.choice(("", "", "REF-1", "REF-2", "REF-3")),
                             hasard.randrange(1, 28),
                             statut=hasard.choice(("confirme", "confirme", "en_attente")),
                         )
@@ -248,7 +251,7 @@ class Rapprochement(unittest.TestCase):
         self.assertEqual(rapprocher("a", releve, ecritures)["groupes"][0]["type"], "AMBIGU")
 
     def test_broken_report_is_detected(self):
-        cotes = [ligne("b", "500", "R")], [ligne("e", "500", "R")]
+        cotes = [ligne("b", "500", "REF-9")], [ligne("e", "500", "REF-9")]
         rapport = rapprocher("a", *cotes)
         for champ, valeur in (("releve", []), ("releve", ["b", "b"]), ("ecart", "1")):
             faux = json.loads(json.dumps(rapport))
@@ -298,7 +301,7 @@ class Comptes(unittest.TestCase):
 class IntelligenceArtificielle(unittest.TestCase):
     def setUp(self):
         self.rapport = rapprocher(
-            "a", [ligne("b1", "5"), ligne("b2", "9", "R")], [ligne("e1", "6"), ligne("e2", "9", "R")]
+            "a", [ligne("b1", "5"), ligne("b2", "9", "REF-9")], [ligne("e1", "6"), ligne("e2", "9", "REF-9")]
         )
 
     def test_a_suggestion_stays_to_be_validated(self):
@@ -368,7 +371,7 @@ class Fichiers(unittest.TestCase):
         self.assertIn("F01", self.lancer("test", "--detail")[1])
         with tempfile.TemporaryDirectory() as dossier:
             releve, ecritures = Path(dossier) / "r.json", Path(dossier) / "e.json"
-            un = {"id": "b", "tenant": "a", "date": "2026-12-10", "montant": "5", "reference": "R"}
+            un = {"id": "b", "tenant": "a", "date": "2026-12-10", "montant": "5", "reference": "REF-9"}
             releve.write_text(json.dumps([un]), encoding="utf-8")
             ecritures.write_text(json.dumps([un | {"id": "e"}]), encoding="utf-8")
             base = ("reconcile", "--releve", releve, "--ecritures", ecritures, "--tenant")

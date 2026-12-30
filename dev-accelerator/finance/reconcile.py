@@ -15,9 +15,6 @@ from .money import PRECISION, MontantInvalide, json_total, montant, total
 
 NATURES = ("paiement", "facture", "frais", "remboursement", "avoir", "annulation")
 AUTO, HUMAIN = "RAPPROCHE", "A_VALIDER"
-# Références saisies pour remplir la case : les rapprocher associerait des opérations sans lien.
-_VIDES = {"", "NA", "NEANT", "NÉANT", "AUCUN", "AUCUNE", "SANS", "NONE", "NULL", "NIL", "INCONNU", "INCONNUE"}
-_VIDES |= {"DIVERS", "TBD", "XXX", "TEST"}
 CHAMPS = {"id", "tenant", "date", "montant", "devise", "reference", "nature", "statut", "annule"}
 
 
@@ -51,8 +48,9 @@ class Ecriture:
         object.__setattr__(self, "montant", montant(self.montant, self.devise, negatif=True, zero=False))
         reference = " ".join(str(self.reference or "").split()).upper()
         utile = re.sub(r"[\W_]", "", reference)
-        vide = utile in _VIDES or not utile.strip("0")
-        object.__setattr__(self, "reference", "" if vide else reference)
+        # « N/A », « VIREMENT », « 0000 » remplissent la case sans désigner une opération.
+        precise = len(utile) >= 3 and re.search("[1-9]", utile)
+        object.__setattr__(self, "reference", reference if precise else "")
 
 
 def lire(ligne):
@@ -153,13 +151,11 @@ def _par_reference(releve, ecritures, jours):
         return _groupe(
             type_, HUMAIN, releve, ecritures, "reste dû" if type_ == "PARTIEL" else "montants différents"
         )
+    if all(x.nature == "frais" for x in releve) != all(x.nature == "frais" for x in ecritures):
+        return _groupe("NATURE_DIFFERENTE", HUMAIN, releve, ecritures, "des frais face à une autre opération")
     if len(releve) > 1 and len(ecritures) > 1:
         return _groupe("PLUSIEURS_A_PLUSIEURS", HUMAIN, releve, ecritures, "affectation à confirmer")
     if len(releve) == len(ecritures) == 1:
-        if (releve[0].nature == "frais") != (ecritures[0].nature == "frais"):
-            return _groupe(
-                "NATURE_DIFFERENTE", HUMAIN, releve, ecritures, "des frais face à une autre opération"
-            )
         return _groupe("EXACT", AUTO, releve, ecritures)
     return _groupe("UN_A_PLUSIEURS" if len(releve) == 1 else "PLUSIEURS_A_UN", AUTO, releve, ecritures)
 
