@@ -30,7 +30,16 @@ FIELDS = (
     "statut",
 )
 AGENTS = ("claude", "codex", "cursor")
-_MACHINE = re.compile(r"(?i)\b(auto(matique)?|bot|claude|codex|cursor|agent|ia|ai)\b")
+# Un de ces mots suffit à désigner un outil ou un compte technique.
+_TOOL = set(
+    "auto automatique automation bot robot agent assistant outil tool script service llm gpt chatgpt codex "
+    "cursor copilot openai anthropic grok dependabot renovate github gitlab deepseek ollama root ubuntu "
+    "admin administrator administrateur system".split()
+)
+# Ces mots sont aussi des prénoms ou des noms : ils ne désignent un outil que sans autre nom.
+_MODEL = set(
+    "claude devin ai ia gemini mistral llama qwen opus sonnet haiku fable code cli desktop deep seek".split()
+)
 _SCRIPT = re.compile(
     r"\.(sh|bash|zsh|py|js|mjs|cjs|ts|ps1|psm1|bat|cmd|rb|pl|exe|dll|so|dylib|jar|wasm)\Z", re.I
 )
@@ -40,12 +49,17 @@ _NETWORK = re.compile(
 _DANGER = (
     (
         "téléchargement exécuté",
-        re.compile(r"(?i)(curl|wget|iwr|invoke-webrequest)[^\n]{0,200}\|\s*(sudo )?(ba|z)?(sh|iex|python)"),
+        re.compile(
+            r"(?i)(curl|wget|iwr|irm|invoke-webrequest)[^\n]{0,200}\|\s*"
+            r"(sudo\b[^\n;|&]{0,40}\s)?(\S{0,60}/)?((ba|z|da)?sh|iex|python)"
+        ),
     ),
     (
         "commande destructrice",
         re.compile(
-            r"(?i)\brm\s+-[a-z]*r[a-z]*f|\bgit\s+(reset\s+--hard|clean\s+-[a-z]*f)|Remove-Item[^\n]*-Recurse"
+            r"(?i)(?<!-)\brm\b(?=[^\n;|&]{0,200}\s(-[a-z]*r|--recursive\b))"
+            r"(?=[^\n;|&]{0,200}\s(-[a-z]*f|--force\b))|"
+            r"\bgit\s+(reset\s+--hard|clean\s+-[a-z]*f)|Remove-Item[^\n]*-Recurse"
         ),
     ),
     (
@@ -72,6 +86,18 @@ _DANGER = (
     ),
 )
 _LIMIT = 5 * 1024 * 1024
+
+
+def human(name):
+    """Vrai pour un nom de personne plausible. Un nom d'outil n'approuve rien."""
+    text = re.sub(r"(?<=[a-zà-ÿ])(?=[A-ZÀ-Ý])", " ", str(name or ""))
+    words = {x for x in re.split(r"[\W\d_]+", text.lower()) if len(x) > 1}
+    return len("".join(words)) >= 3 and not words & _TOOL and not words <= _MODEL
+
+
+def joined(text):
+    """Recolle une commande coupée par une barre oblique inverse en fin de ligne."""
+    return re.sub(r"\\\r?\n", " ", text)
 
 
 def digest(files):
@@ -101,7 +127,7 @@ def load(folder):
 
 def scan(files):
     """Lecture statique : scripts, réseau, outils demandés et motifs dangereux."""
-    text = {name: body.decode("utf-8", "replace") for name, body in files.items()}
+    text = {name: joined(body.decode("utf-8", "replace")) for name, body in files.items()}
     head = re.match(r"---\r?\n(.*?)\r?\n---", text.get("SKILL.md", ""), re.S)
     tools = re.search(r"^allowed-tools\s*:\s*(.+)$", head[1], re.M) if head else None
     dangers = sorted(
@@ -191,12 +217,11 @@ def validate(registry, today=None):
         if item["statut"] not in STATUSES or not re.fullmatch(r"[0-9a-f]{64}", str(item["sha256"])):
             errors.append(f"{name} : statut ou empreinte")
         if item["statut"] == "APPROVED":
-            who = str(item.get("approuve_par") or "").strip()
             try:
                 dated = date.fromisoformat(str(item["date"])) <= today
             except ValueError:
                 dated = False
-            if not who or _MACHINE.search(who):
+            if not human(item.get("approuve_par")):
                 errors.append(f"{name} : approbation humaine absente")
             if (
                 not dated

@@ -1,4 +1,4 @@
-"""Point d'entrée du Dev Accelerator V4.8. Lecture seule par défaut, sorties masquées.
+"""Point d'entrée du Dev Accelerator V5.0. Lecture seule par défaut, sorties masquées.
 
 Codes de retour : 0 conforme, 1 constat bloquant ou test en échec, 2 erreur d'usage ou contrôle impossible,
 3 opération Git refusée.
@@ -15,18 +15,26 @@ sys.path.insert(0, str(HERE))
 
 from devsec import (  # noqa: E402
     advisories,
+    cves,
     evidence,
+    evidence_gate,
     gitcred,
     hook,
     inventory,
     mcpgate,
+    memory_guard,
     pycompat,
     qualify,
+    qualify50,
+    session_audit,
     sessions,
+    signing_keys,
     skills,
+    updates,
     worktree,
 )
 from devsec.redact import redact_exception, redact_obj  # noqa: E402
+from finance import qualify as finance  # noqa: E402
 
 COMMANDS = {
     ("security", "qualify"): (qualify.main, [], "exécute T01 à T35 et écrit les preuves"),
@@ -38,11 +46,20 @@ COMMANDS = {
     ("mcp", "sbom"): (inventory.main, ["verify"], "verrou, inventaire et SBOM concordants"),
     ("skills", "inventory"): (skills.main, ["inventory"], "skills présents et absents du registre"),
     ("skills", "verify"): (skills.main, ["verify"], "empreintes, scripts, réseau et permissions"),
+    ("skills", "review"): (evidence_gate.main, ["review"], "lecture statique d'un skill, sans exécution"),
+    ("skills", "qualify"): (evidence_gate.main, ["qualify"], "dossier de revue et approbation exigés"),
+    ("updates",): (updates.main, [], "inventory, detect ou verify : mises à jour et signatures"),
+    ("keys",): (signing_keys.main, [], "inventory, verify, audit ou restrict : clés de signature"),
+    ("advisories",): (cves.main, [], "show ou refresh : avis CVE et contradictions"),
     ("python", "doctor"): (pycompat.main, ["doctor"], "interpréteurs et incompatibilités"),
     ("python", "matrix"): (pycompat.main, ["matrix"], "compatibilité déclarée par version"),
     ("python", "install"): (pycompat.main, ["install"], "plan d'installation isolée, sans effet par défaut"),
     ("sessions", "test"): (qualify.main, ["--seulement", "T18-T23"], "isolation des sessions"),
     ("agents", "qualify"): (qualify.main, ["--seulement", "T29-T31"], "Claude Code, Codex et Cursor"),
+    ("agents", "sessions"): (session_audit.main, [], "audit, report ou purge : métadonnées seulement"),
+    ("agents", "memory"): (memory_guard.main, [], "inventory, preview, approve, apply, rollback, verify"),
+    ("finance",): (finance.main, [], "test, validate ou reconcile : montants exacts"),
+    ("qualify",): (qualify50.main, [], "exécute les 60 familles V5.0 et écrit les preuves"),
     ("worktree",): (worktree.main, [], "list, overlaps, claim, release ou check"),
     ("evidence", "verify"): (evidence.main, ["verify"], "aucun secret dans un dossier de preuves"),
     ("evidence", "export"): (evidence.main, ["export"], "copie masquée d'un dossier de preuves"),
@@ -64,6 +81,10 @@ def audit(root):
         "transports MCP": lambda: sessions.audit(root, project_only=True)["conforme"],
         "skills": lambda: skills.verify(root, json.loads(skills.REGISTRY.read_text("utf-8")))["conforme"],
         "dépendances et SBOM": lambda: not inventory.verify(),
+        "clés de signature": lambda: not signing_keys.validate(signing_keys.load()[0]),
+        "inventaire des mises à jour": lambda: (
+            not updates.validate(json.loads(updates.INVENTORY.read_text("utf-8")))
+        ),
         "Python": lambda: not pycompat.doctor(root, project_only=True)["constats"],
     }
     rows = []

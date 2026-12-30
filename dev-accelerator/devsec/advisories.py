@@ -10,14 +10,22 @@ import os
 import re
 import urllib.error
 import urllib.request
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from .versions import InvalidVersion, in_range
 
+UTC = timezone.utc  # noqa: UP017 (datetime.UTC n'existe qu'à partir de Python 3.11)
+
 MAX_AGE = timedelta(days=7)
 OSV = "https://api.osv.dev/v1/query"
 GITHUB = "https://api.github.com/repos/{}/security-advisories?state=published&per_page=100"
+HOSTS = (
+    "https://api.osv.dev/",
+    "https://api.github.com/",
+    "https://cveawg.mitre.org/",
+    "https://services.nvd.nist.gov/",
+)
 ECOSYSTEMS = {"pypi": ("PyPI", "pip"), "npm": ("npm", "npm")}
 SEVERITIES = ("low", "medium", "high", "critical")
 CLEAN, VULNERABLE, UNKNOWN = "CLEAN", "VULNERABLE", "UNKNOWN"
@@ -29,8 +37,8 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def fetch(url, body=None):
-    """(JSON, URL suivante). HTTPS vers deux hôtes fixes, sans redirection."""
-    if not url.startswith(("https://api.osv.dev/", "https://api.github.com/")):
+    """(JSON, URL suivante). HTTPS vers des hôtes fixes, sans redirection."""
+    if not url.startswith(HOSTS):
         raise ValueError("hôte non autorisé")
     headers = {
         "User-Agent": "dev-accelerator",

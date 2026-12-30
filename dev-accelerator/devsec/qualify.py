@@ -412,9 +412,9 @@ def environment():
     }
 
 
-def execute(only=None, options=None):
+def execute(only=None, options=None, families=None):
     rows = []
-    for name, (title, expected, check, simulated) in FAMILIES.items():
+    for name, (title, expected, check, simulated) in (families or FAMILIES).items():
         if only and name not in only:
             continue
         start = time.perf_counter()
@@ -439,26 +439,26 @@ def execute(only=None, options=None):
     return redact_obj(rows)
 
 
-def _range(text):
+def _range(text, families=None):
     names = set()
     for part in text.split(","):
         first, _, last = part.partition("-")
         numbers = [int(x.lstrip("Tt")) for x in (first, last or first)]
         names |= {f"T{i:02}" for i in range(numbers[0], numbers[1] + 1)}
-    if not names <= FAMILIES.keys():
+    if not names <= (families or FAMILIES).keys():
         raise ValueError("famille inconnue")
     return names
 
 
-def main(argv=None):
+def main(argv=None, families=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seulement", help="par exemple T01-T05,T32")
     parser.add_argument("--labo", type=Path, help="dossier contenant corrige.json et vulnerable.json")
     parser.add_argument("--base", default="origin/main")
     parser.add_argument("--sortie", type=Path)
     options = parser.parse_args(argv)
-    only = _range(options.seulement) if options.seulement else None
-    rows = execute(only, options)
+    only = _range(options.seulement, families) if options.seulement else None
+    rows = execute(only, options, families)
     counts = {x: sum(y["statut"] == x for y in rows) for x in STATUSES}
     text = json.dumps(
         {

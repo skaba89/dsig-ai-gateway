@@ -154,7 +154,7 @@ class Cli(unittest.TestCase):
         with mock.patch.object(dsig.pycompat, "doctor", return_value={"constats": []}):
             code, out, _ = self.call("doctor", "--root", str(HERE.parent))
             rows = json.loads(out)["controles"]
-            self.assertEqual(len(rows), 6)
+            self.assertEqual(len(rows), 8)
             if (
                 code
             ):  # le dépôt local peut avoir une configuration Git non conforme, jamais une erreur de contrôle
