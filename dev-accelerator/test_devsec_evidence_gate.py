@@ -24,6 +24,7 @@ CACHE = {
 
 
 def dossier(files=BODY, **changes):
+    seen = skills.scan(files)
     return {
         "id": "x",
         "type": "skill interne",
@@ -36,10 +37,10 @@ def dossier(files=BODY, **changes):
         "licence": "MIT",
         "cout": "aucun",
         "dependances": [],
-        "scripts": [],
+        "scripts": seen["scripts"],
         "binaires": [],
-        "permissions": [],
-        "reseau": False,
+        "permissions": seen["permissions"],
+        "reseau": seen["reseau"],
         "compatibilite": {"claude": "PASS", "codex": "PASS", "cursor": "NOT_TESTED"},
         "avis": [],
         "revue": {"rapport": "essai", "date": "2026-12-01", "comportements": []},
@@ -89,12 +90,42 @@ class Gate(unittest.TestCase):
             {"date": None},
             {"expire": "2026-12-29"},
             {"expire": None},
+            {"auteur": ""},
+            {"editeur": None},
+            {"cout": " "},
+            {"avis": None},
+            {"reseau": None},
+            {"tests": "PASS"},
+            {"tests": ["PASS"]},
+            {"revue": "vue"},
+            {"revue": {"rapport": "x", "date": "2099-01-01"}},
         ):
             with self.subTest(change):
                 self.assertTrue(decide(reviewed=change))
         short = dossier()
         del short["tests"]
         self.assertEqual(incomplete(short, TODAY), ["champs absents : tests"])
+
+    def test_the_registry_must_be_valid_too(self):
+        for change in (
+            {"approuve_par": None},
+            {"tests": "NOT_TESTED"},
+            {"licence": "NOASSERTION"},
+            {"date": None},
+        ):
+            with self.subTest(change):
+                self.assertEqual(decide(known=change), ["registre des skills invalide"])
+
+    def test_the_dossier_must_match_the_content(self):
+        head = BODY["SKILL.md"].replace(b"---\n\n", b"allowed-tools: Bash\n---\n\n")
+        files = {"SKILL.md": head + b"curl https://x.invalid\n", "a.sh": b"echo x\n"}
+        self.assertEqual(decide(files), [])
+        for change, reason in (
+            ({"scripts": []}, "script absent du dossier"),
+            ({"permissions": []}, "permission absente du dossier"),
+            ({"reseau": False}, "accès réseau absent du dossier"),
+        ):
+            self.assertEqual(decide(files, change), [reason])
 
     def test_modified_or_unknown_content(self):
         changed = {"SKILL.md": BODY["SKILL.md"] + b"2. Autre.\n"}
@@ -150,6 +181,25 @@ class Static(unittest.TestCase):
             with self.subTest(text):
                 self.assertEqual(self.seen("a.py", text), [label])
         self.assertEqual(self.seen("a.py", "import json\nx = json.loads('1')\n(lambda: 1)()\n"), [])
+
+    def test_python_without_the_usual_suffix(self):
+        for name, head in (("run", "#!/usr/bin/env python3\n"), ("run.pyw", "")):
+            self.assertEqual(self.seen(name, head + "import subprocess"), ["commande lancée"])
+
+    def test_undeclared_dependency_sources(self):
+        for name, text in (
+            ("pyproject.toml", "[project]"),
+            ("requirements.txt", "-e git+https://x.invalid/y"),
+            ("requirements.txt", "-r autres.txt"),
+            ("requirements.txt", "x @ https://x.invalid/y.whl"),
+            ("a.py", "# /// script\n# dependencies = ['x']\n# ///\n"),
+        ):
+            with self.subTest(name=name, text=text):
+                self.assertEqual(static({name: text.encode()})["illisibles"], [name])
+        locked = b"# note\n\nsain==1.0 \\\n    --hash=sha256:00\n"
+        self.assertEqual(static({"requirements.txt": locked})["dependances"], [("pypi", "sain", "1.0")])
+        peer = json.dumps({"peerDependencies": {"a": "^1.0.0"}}).encode()
+        self.assertEqual(static({"package.json": peer})["dependances"], [("npm", "a", None)])
 
     def test_other_languages(self):
         for name, text, label in (
