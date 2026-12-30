@@ -17,8 +17,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
         with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: "app/requirements*.txt" }
       - run: pip install -r app/requirements-dev.txt
       - name: ruff
@@ -29,7 +29,7 @@ jobs:
         run: python -m pytest -q -m "not integration" --ignore=tests/ml --ignore=tests/rag_eval --junitxml=reports/unit.xml
       - name: OpenAPI a jour
         run: python scripts/export_openapi.py && git diff --exit-code docs/openapi.json
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with: { name: unit-report, path: reports/ }
 
@@ -38,10 +38,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
         with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: "app/requirements*.txt" }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@v7.2.0
         with: { node-version: "20.19.6", cache: npm, cache-dependency-path: sdk/typescript/package-lock.json }
       - run: pip install -r app/requirements-dev.txt
       - name: types des SDK a jour (genere depuis docs/openapi.json)
@@ -64,8 +64,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
         with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: "ml/requirements.txt" }
       - run: cd ml && pip install -r requirements.txt pytest==9.2.0 pip-audit==2.10.1 pip-licenses==6.0.1
       - name: tests ML (donnees synthetiques)
@@ -88,9 +88,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with: { fetch-depth: 0 }
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: actions/setup-python@v7.1.0
         with: { python-version: "${{ env.PYTHON_VERSION }}" }
       - name: vulnerabilites connues (pip-audit)
         run: |
@@ -115,7 +115,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
       - name: shellcheck
         run: shellcheck -x -S warning scripts/*.sh
       - name: compose config (Ultra-Lite et Enterprise)
@@ -165,7 +165,7 @@ jobs:
           mkdir -p reports
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/reports:/out" aquasec/trivy:0.77.0             image --format cyclonedx --output /out/sbom-gateway.cdx.json --no-progress dsig-ai-gateway:ci
           python3 -c "import json;d=json.load(open('reports/sbom-gateway.cdx.json'));n=len(d.get('components',[]));print(n,'composants');assert n>50"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with: { name: sbom-gateway, path: reports/sbom-gateway.cdx.json }
       - name: smoke conteneur (non-root, read-only, healthz, readyz 503 sans Ollama)
         run: |
@@ -201,10 +201,10 @@ jobs:
         options: >-
           --health-cmd "valkey-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
         with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: "app/requirements*.txt" }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@v7.2.0
         with: { node-version: "20.19.6", cache: npm, cache-dependency-path: cockpit/package-lock.json }
       - run: pip install -r app/requirements-dev.txt
       - name: construction (BFF + SPA, vérification des types)
@@ -236,6 +236,6 @@ jobs:
           COCKPIT_PROFILE=enterprise COCKPIT_URL=http://127.0.0.1:18091 GATEWAY_URL=http://127.0.0.1:18766 \
             GATEWAY_KEY_FILE="$S/key" COCKPIT_TOKEN_FILE="$S/token" npx playwright test | tee "$S/out"
           grep -q "4 passed" "$S/out" && ! grep -qi "skipped" "$S/out"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with: { name: cockpit-screenshots, path: cockpit/e2e/screenshots/ }
