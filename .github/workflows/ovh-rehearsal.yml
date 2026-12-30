@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: hôte du runner (pour situer les mesures)
         run: nproc; free -m; grep -m1 -o avx2 /proc/cpuinfo || true
       - name: faux SaaS tiers (autre projet Compose, doit survivre)
@@ -96,7 +96,7 @@ jobs:
         run: |
           test "$(docker inspect -f '{{.State.Running}} {{.RestartCount}}' saas-demo)" = "true 0"
           docker volume ls --filter label=com.docker.compose.project=dsig-ai-gateway
-      - uses: actions/upload-artifact@v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: ovh-rehearsal
