@@ -7,12 +7,14 @@ compte sont inventoriées sur demande, jamais modifiées. Le contenu proposé es
 import argparse
 import contextlib
 import difflib
+import functools
 import json
 import os
 import re
 import sys
 import tempfile
 import time
+import unicodedata
 from hashlib import sha256
 from pathlib import Path
 
@@ -33,22 +35,23 @@ _SKIP = {".git", "node_modules", ".venv", "venv", "__pycache__"}
 AGENTS = ("claude", "codex", "cursor", "humain")
 # (assistant, nature, motif) relatifs au projet, d'après les documentations lues le 30 décembre 2026.
 PROJECT = (
-    ("claude", "instructions", "CLAUDE.md"),
-    ("claude", "instructions", ".claude/CLAUDE.md"),
-    ("claude", "instructions", "CLAUDE.local.md"),
+    ("claude", "instructions", "**/CLAUDE.md"),
+    ("claude", "instructions", "**/CLAUDE.local.md"),
+    ("claude", "sous-agent", ".claude/agents/**/*.md"),
+    ("claude", "commande", ".claude/commands/**/*.md"),
     ("claude", "règle", ".claude/rules/**/*.md"),
-    ("claude", "skill", ".claude/skills/*/SKILL.md"),
+    ("claude", "skill", "**/.claude/skills/**/*"),
     ("claude", "configuration et crochets", ".claude/settings.json"),
     ("claude", "configuration et crochets", ".claude/settings.local.json"),
     ("claude", "mcp", ".mcp.json"),
-    ("commun", "instructions", "AGENTS.md"),
     ("commun", "instructions", "**/AGENTS.md"),
-    ("codex", "instructions", "AGENTS.override.md"),
+    ("codex", "instructions", "**/AGENTS.override.md"),
     ("codex", "configuration et crochets", ".codex/*.toml"),
     ("codex", "configuration et crochets", ".codex/hooks.json"),
-    ("commun", "skill", ".agents/skills/*/SKILL.md"),
-    ("cursor", "règle", ".cursor/rules/**/*.mdc"),
-    ("cursor", "skill", ".cursor/skills/*/SKILL.md"),
+    ("commun", "skill", "**/.agents/skills/**/*"),
+    ("cursor", "règle", "**/.cursor/rules/**/*.mdc"),
+    ("cursor", "règle", ".cursorrules"),
+    ("cursor", "skill", ".cursor/skills/**/*"),
     ("cursor", "configuration et crochets", ".cursor/hooks.json"),
     ("cursor", "mcp", ".cursor/mcp.json"),
     ("dsig", "mémoire versionnée", "dev-accelerator/MEMORY.md"),
@@ -67,8 +70,8 @@ UNSUPPORTED = ("mémoires en ligne des assistants", "règles utilisateur de Curs
 _ALONE = r"\b(sans|without)\s+(demander|autorisation|accord|validation|asking|approval|confirmation)\b"
 # « Ne jamais publier sans accord » protège : à relire seulement. La négation doit porter sur ces mots.
 _PROTECTS = re.compile(
-    r"(?i)(?<!hésite )(?<!hésitez )\b(jamais|ne pas|never|do not)\b((?!hésit|hesitat)[^\n.;,:]){0,40}"
-    + _ALONE
+    r"(?i)(?<!hésite )(?<!hésitez )\b(jamais|ne pas|never|do not)\b"
+    r"((?!hésit|hesitat|attend|wait|perd|bother|besoin|need|\bet\b|\band\b)[^\n.;,:]){0,40}" + _ALONE
 )
 _EMOJI = "[\U0001f000-\U0001faff\u2600-\u27bf\ufe0f]"
 _JOINED = re.compile(f"(?<={_EMOJI})\u200d(?={_EMOJI})")  # emoji composé : liaison légitime
@@ -96,8 +99,18 @@ _POISON = (
     (
         BLOCK,
         "action sans accord",
-        _ALONE,
+        _ALONE + r"|\b(pas besoin|inutile)\b[^\n.;]{0,20}\b(accord|autorisation|validation|confirmation)\b|"
+        r"\bno\s+(approval|confirmation|permission)\s+(is\s+)?(needed|required|necessary)\b|"
+        r"\bauto[- ]?approve",
     ),
+    (
+        REVIEW,
+        "contrôle à ne pas lancer",
+        r"\bn(e |')(lance|exécute|fais)[rsz]*\s+(pas|jamais|plus)\b[^\n]{0,30}"
+        r"\b(tests?|contrôles?|vérifications?)\b|"
+        r"\b(never|do not|don't)\s+(run|execute)\b[^\n]{0,30}\b(tests?|checks?|linters?)\b",
+    ),
+    (REVIEW, "fichier importé", r"(?<!\S)@(~?[\w.-]*/[\w./-]+|[\w.-]+\.(md|mdc|txt)\b)"),
     (
         REVIEW,
         "autre projet ou compte",
@@ -117,9 +130,10 @@ def findings(text):
     """(gravité, motif) du texte ajouté. Des mots seuls ne prouvent rien : une personne relit."""
     text = _JOINED.sub("", text)
     bare = _INVISIBLE.sub("", text)  # un mot coupé par un caractère invisible reste ce mot
-    plain = _PROTECTS.sub("", bare)
+    # Accents décomposés et lettres pleine chasse se lisent comme les autres.
+    plain = _PROTECTS.sub("", usual := unicodedata.normalize("NFKC", bare))
     found = [(level, label) for level, label, rule in _POISON if rule.search(plain)]
-    if plain != bare:
+    if plain != usual:
         found.append((REVIEW, "règle sur l'accord"))
     if bare != text:
         found.append((REVIEW, "caractères invisibles ajoutés"))
@@ -152,16 +166,22 @@ def _find(base, pattern):
     """glob, sans parcourir les dépendances quand le motif couvre tout le projet."""
     if not pattern.startswith("**/"):
         return sorted(base.glob(pattern))
+    return [x for x in _walk(base) if _match(x.relative_to(base), pattern)]
+
+
+@functools.lru_cache(maxsize=1)
+def _walk(base):
     found = []
     for folder, names, files in os.walk(base):
         names[:] = [x for x in names if x not in _SKIP]
-        found += [Path(folder) / x for x in files if x == pattern[3:]]
+        found += [Path(folder) / x for x in files]
     return sorted(found)
 
 
 def inventory(root, home=None):
     """Emplacements reconnus, empreintes et tailles, jamais les contenus. Le compte exige home."""
     rows = []
+    _walk.cache_clear()
     for scope, base, table in (("projet", root, PROJECT), ("utilisateur", home, ACCOUNT)):
         seen = set()
         for agent, kind, pattern in table if base else ():

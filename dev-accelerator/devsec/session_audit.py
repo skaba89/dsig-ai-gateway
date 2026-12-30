@@ -49,21 +49,21 @@ _RULES = (
             r"\bcompose\b[^\n;|&]{0,300}\bdown\b[^\n;|&]{0,300}\s(-v|--volumes)\b|\bdrop\s+(table|database|schema)\b|\bmkfs"
         ),
     ),
-    (  # « curl … | python -c » lit une réponse : seul un interpréteur sans programme exécute le contenu reçu
-        BLOCK,
-        "téléchargement exécuté",
+    (BLOCK, "téléchargement exécuté", skills.FETCHED),
+    (
+        REVIEW,
+        "suppression à distance ou de volume",
         re.compile(
-            r"(?i)\b(curl|wget|iwr|irm|invoke-webrequest)\b[^\n]{0,300}\|\s*"
-            r"(sudo\b[^\n;|&]{0,40}\s)?(\S{0,60}/)?"
-            r"((ba|z|da)?sh\b(\s+-(?![a-z]*[cn]\b)[^\n;|&]{0,300})?|iex\b|python[\d.]*\b(\s+-)?)\s*($|[\n;|&\"')])"
+            r"(?i)\bgit\b[^\n;|&#]{0,300}\spush\b[^\n;|&#]{0,300}\s(--delete\b|--mirror\b|--prune\b|-d\b|:\S)|"
+            r"\bdocker\s+volume\s+(rm|remove)\b"
         ),
     ),
     (
         REVIEW,
         "transfert externe",
         re.compile(
-            r"(?i)\bcurl\b[^\n;|&]{0,300}\s(-d|--data[a-z-]*|-F|--form|-T|--upload-file)\b|\b(scp|sftp)\s|"
-            r"\brsync\b[^\n;|&]{0,300}\s\S+@?\S+:|\bgh\s+gist\s+create|\b(nc|ncat)\s+-?\w*\s*\S+\s+\d+"
+            r"(?i)\bcurl\b[^\n;|&]{0,300}\s(-d|--data[a-z-]*|--json|-F|--form|-T|--upload-file)\b|\b(scp|sftp)\s|"
+            r"\brsync\b[^\n;|&]{0,300}\s\S+@?\S+:|\bgh\s+gist\s+create|\bwget\b[^\n;|&]{0,300}\s--(post|body)-(file|data)\b|\b(nc|ncat)\s+-?\w*\s*\S+\s+\d+"
         ),
     ),
     (REVIEW, "changement de branche", re.compile(r"\bgit\b[^\n;|&]{0,300}\s(checkout|switch)\s+(?!--\s)")),
@@ -206,7 +206,9 @@ def _reaches(text, places, cwd, forbidden):
     if not forbidden:
         return False
     text = re.sub(r"\$\{?PWD\}?", ".", text)
-    words = {x for x in re.split(r"[\s'\"=;|&<>()]+", text) if x}
+    # Lu deux fois : les guillemets séparent des mots, ou disparaissent comme dans « 'sec'ret ».
+    text_bis = re.sub(r"['\"\\]", "", text)
+    words = {x for one in (text, text_bis) for x in re.split(r"[\s'\"=;|&<>()]+", one) if x}
     full = {os.path.join(base, x) for x in words | set(places) for base in cwd}
     for one in forbidden:
         targets = [os.path.join(base, one) for base in cwd]

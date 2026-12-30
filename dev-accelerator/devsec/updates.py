@@ -11,7 +11,7 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from . import signatures, signing_keys
+from . import signatures, signing_keys, skills
 from .redact import redact, redact_obj, run
 from .versions import InvalidVersion, compare, in_range
 
@@ -47,9 +47,6 @@ _SKIP = {".git", "node_modules", ".venv", "venv", "__pycache__"}
 _ACTION = re.compile(r"^\s*(?:-\s*)?uses:\s*[\"']?([^\s\"'#]+)", re.M)
 _FROM = re.compile(r"^\s*FROM(?:\s+--platform=\S+)?\s+[\"']?([^\s\"'#]+)", re.M | re.I)
 _IMAGE = re.compile(r"^\s*(?:-\s*)?image:\s+[\"']?([^\s\"'#]+)", re.M)
-_REMOTE = re.compile(
-    r"(?i)\b(curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b[^\n|]*\|\s*(sudo\s+)?\w*(sh|iex|python\d?)\b"
-)
 
 
 def validate(inventory, today=None):
@@ -182,7 +179,7 @@ def discover(root):
             for ref in (_FROM if path.name.startswith("Dockerfile") else _IMAGE).findall(text):
                 if ref not in stages and ref != "scratch":
                     rows.append(("image", ref, place, "@sha256:" in ref))
-        if _REMOTE.search(text):
+        if skills.FETCHED.search(skills.joined(text)):
             rows.append(("script", "téléchargement exécuté directement", place, False))
     unique = sorted(set(rows))
     return redact_obj([{"type": t, "reference": r, "fichier": p, "figee": f} for t, r, p, f in unique])

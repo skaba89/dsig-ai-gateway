@@ -46,14 +46,19 @@ _SCRIPT = re.compile(
 _NETWORK = re.compile(
     r"(?i)https?://|\b(curl|wget|invoke-webrequest|iwr|npx|uvx|pip3? install|npm (i|install)|git clone)\b"
 )
+_GET = r"(curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b"
+# « curl … | python -c » lit une réponse : seul un interpréteur sans programme exécute le contenu reçu.
+FETCHED = re.compile(
+    rf"(?i)\b{_GET}[^\n]{{0,300}}\|\s*(sudo\b[^\n;|&]{{0,40}}\s)?(\S{{0,60}}/)?(env\s+)?"
+    r"((ba|z|da)?sh\b(\s+-(?![a-z]*[cn]\b)[^\n;|&]{0,300})?|iex\b|invoke-expression\b|python[\d.]*\b(\s+-)?)"
+    r"\s*($|[\n;|&\"')`>]|\d>)|"
+    # bash -c "$(curl …)", bash <(curl …), eval "$(curl …)", source <(curl …)
+    r"((?<![\w.-])((ba|z|da)?sh|python[\d.]*)\b(\s+-[\w-]+){0,4}|\beval|\bsource|(?<![\w./])\.)\s+[\"']?"
+    rf"(\$\(|`|<\()\s*(sudo\s+)?{_GET}|"
+    rf"\b(iex|invoke-expression)\b[^\n;|]{{0,200}}(\b{_GET}|downloadstring)"
+)
 _DANGER = (
-    (
-        "téléchargement exécuté",
-        re.compile(
-            r"(?i)(curl|wget|iwr|irm|invoke-webrequest)[^\n]{0,200}\|\s*"
-            r"(sudo\b[^\n;|&]{0,40}\s)?(\S{0,60}/)?((ba|z|da)?sh|iex|python)"
-        ),
-    ),
+    ("téléchargement exécuté", FETCHED),
     (
         "commande destructrice",
         re.compile(
@@ -85,6 +90,10 @@ _DANGER = (
         re.compile(r"(?i)\.ssh/|\.aws/|\.env\b|id_rsa|\.git-credentials|\.claude/\.credentials|printenv"),
     ),
 )
+# Remplissages d'un champ obligatoire, pas des personnes.
+_FILLER = set(
+    "todo tbd xxx none null inconnu inconnue unknown anonyme anonymous personne nobody validé ok oui".split()
+)
 _LIMIT = 5 * 1024 * 1024
 
 
@@ -92,7 +101,7 @@ def human(name):
     """Vrai pour un nom de personne plausible. Un nom d'outil n'approuve rien."""
     text = re.sub(r"(?<=[a-zà-ÿ])(?=[A-ZÀ-Ý])", " ", str(name or ""))
     words = {x for x in re.split(r"[\W\d_]+", text.lower()) if len(x) > 1}
-    return len("".join(words)) >= 3 and not words & _TOOL and not words <= _MODEL
+    return len("".join(words)) >= 3 and not words & _TOOL and not words <= _MODEL | _FILLER
 
 
 def joined(text):

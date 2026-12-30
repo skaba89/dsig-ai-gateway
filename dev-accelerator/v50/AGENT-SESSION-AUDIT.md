@@ -30,6 +30,7 @@ temporaire est signalé ; une commande cachée dans un script, ou lancée après
 
 ## Limites
 
+- Un chemin interdit écrit avec un motif (`sec*`, `{a,b}`) ou atteint après un `cd` n'est pas reconnu.
 - Le nombre de demandes d'autorisation n'est pas journalisé : NON_DISPONIBLE. Seuls les refus sont visibles.
 - Le volume inclut les jetons relus depuis le cache ; ce n'est pas un coût.
 - L'audit est rétrospectif. Il ne bloque rien ; le crochet Git V4.8 reste le seul contrôle avant exécution.
