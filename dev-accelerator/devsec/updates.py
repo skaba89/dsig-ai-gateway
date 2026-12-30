@@ -9,6 +9,7 @@ import shutil
 import sys
 from datetime import date
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 from . import signatures, signing_keys
 from .redact import redact, redact_obj, run
@@ -77,6 +78,21 @@ def validate(inventory, today=None):
     return errors
 
 
+def _within(source, official):
+    """Vrai si l'adresse est sous l'adresse officielle : même hôte, mêmes premiers dossiers, aucun détour."""
+    try:
+        one, two = urlsplit(unquote(str(source or ""))), urlsplit(official)
+    except ValueError:
+        return False
+    path, base = one.path.split("/"), two.path.rstrip("/").split("/")
+    return (
+        (one.scheme, one.netloc.lower()) == ("https", two.netloc.lower())
+        and not {"..", "."} & set(path)
+        and "\\" not in one.path
+        and path[: len(base)] == base
+    )
+
+
 def evaluate(component, candidate, report=None, installed=None, today=None):
     """(statut, motifs) d'une version précise. Les refus passent avant les informations manquantes."""
     today, version = today or date.today(), candidate.get("version")
@@ -96,7 +112,7 @@ def evaluate(component, candidate, report=None, installed=None, today=None):
     if refused:
         return REJECTED, refused
     doubts = []
-    if not str(candidate.get("source") or "").startswith(component["source"]):
+    if not _within(candidate.get("source"), component["source"]):
         doubts.append("provenance différente de la source officielle")
     if set(candidate.get("permissions") or []) - set(component["permissions"]):
         doubts.append("permission nouvelle")
@@ -123,6 +139,7 @@ def evaluate(component, candidate, report=None, installed=None, today=None):
         if x.get("version") == version
         and x.get("sha256") == report["sha256"]
         and signing_keys.human(x.get("approuve_par"))
+        and (signing_keys._day(x.get("date")) or date.max) <= today
     ]
     if not rows:
         missing.append("décision humaine absente pour cette version et cette empreinte")

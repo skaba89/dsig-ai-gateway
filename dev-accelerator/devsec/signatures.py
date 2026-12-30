@@ -65,7 +65,8 @@ def gpg(artifact, claim):
         code, out, _ = run([*base, *offline, "--verify", _slash(claim["fichier"]), _slash(artifact)])
     states = set(re.findall(r"^\[GNUPG:\] (\w+)", out, re.M))
     valid = re.search(r"^\[GNUPG:\] VALIDSIG (\S+)(?: \S+){8} ?(\S*)", out, re.M)
-    mark = (valid[2] or valid[1]).lower() if valid else None  # clé principale, pas la sous-clé
+    # Clé principale, puis sous-clé : le registre peut avoir retiré l'une ou l'autre.
+    mark = tuple(dict.fromkeys((valid[2] or valid[1], valid[1]))) if valid else None
     for state, reason in (
         ("BADSIG", "signature invalide"),
         ("REVKEYSIG", "clé révoquée par son propriétaire"),
@@ -102,7 +103,11 @@ def sigstore(artifact, claim):
         # Racine de confiance injoignable : impossible de conclure, donc pas un refus prouvé.
         offline = re.search(r"(?i)no such host|dial tcp|timeout|tuf", err)
         return (UNKNOWN if offline else FAIL), None, "cosign : " + ("réseau" if offline else "refus")
-    return PASS, f"{issuer}|{identity.split('@')[0]}", "identité et journal de transparence vérifiés"
+    return (
+        PASS,
+        f"{issuer}|{re.sub('@refs/.*', '', identity)}",
+        "identité et journal de transparence vérifiés",
+    )
 
 
 def authenticode(artifact, _claim):
@@ -114,7 +119,9 @@ def authenticode(artifact, _claim):
         "$s = Get-AuthenticodeSignature -LiteralPath $env:DSIG_FICHIER; "
         "[Console]::Out.WriteLine([string]$s.Status + '|' + $s.SignerCertificate.Thumbprint)"
     )
-    env = os.environ | {"DSIG_FICHIER": str(Path(artifact).resolve())}
+    # Hérité de PowerShell 7, PSModulePath empêche la version 5.1 de charger ses propres modules.
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
+    env["DSIG_FICHIER"] = str(Path(artifact).resolve())
     code, out, _ = run([exe, "-NoProfile", "-NonInteractive", "-Command", script], env=env)
     state, _, mark = out.strip().partition("|")
     if code or not state:
@@ -159,8 +166,11 @@ def verify(artifact, claim, registry, today=None):
     if state == PASS and result["integrite"] == UNKNOWN:
         result["integrite"] = PASS
     if mark:
-        status, why = signing_keys.decide(registry, mark, kind, today)
-        result["signataire"] = mark
+        marks = [mark] if isinstance(mark, str) else [x.lower() for x in mark]
+        views = [signing_keys.decide(registry, x, kind, today) for x in marks]
+        refused = (*signing_keys.RESTRICT, signing_keys.EXPIRED)
+        status, why = next((x for x in views if x[0] in refused), views[0])
+        result["signataire"] = marks[0]
         result["revocation"] = FAIL if status in signing_keys.RESTRICT else UNKNOWN
         result["confiance"] = FAIL if status in (*signing_keys.RESTRICT, signing_keys.EXPIRED) else UNKNOWN
         if status == signing_keys.TRUSTED and state == PASS:

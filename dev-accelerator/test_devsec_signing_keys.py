@@ -74,6 +74,21 @@ class Decisions(unittest.TestCase):
         doubled = registry(key(), key(key_id="autre", statut=REVOKED, revoque_le="2026-12-01", motif="x"))
         self.assertEqual(decide(doubled, MARK, today=TODAY)[0], REVOKED)
 
+    def test_a_retired_key_is_recognised_in_every_spelling(self):
+        spaced = "-".join(MARK[i : i + 4] for i in range(0, 40, 4))
+        for mark, kind in (("0x" + MARK, "gpg"), (spaced, "gpg"), (MARK[-16:].upper(), "gpg"), (MARK, "ssh")):
+            for status in (COMPROMISED, REVOKED):
+                retired = key(key_id="r", empreinte=mark, type=kind, statut=status, motif="x")
+                both = registry(retired | {"revoque_le": "2026-12-01"}, key())
+                with self.subTest(mark=mark, kind=kind, status=status):
+                    self.assertEqual(decide(both, MARK, "gpg", TODAY)[0], status)
+                    self.assertTrue(signing_keys.validate(both, TODAY))
+                    self.assertTrue(list(drift({"keys": both["keys"][:1]}, both)))
+        self.assertFalse(signing_keys.same("", ""))
+        self.assertFalse(signing_keys.same("cd" * 8, MARK))
+        # Un identifiant court ne suffit jamais pour approuver.
+        self.assertEqual(decide(registry(key(empreinte=MARK[-16:])), MARK, "gpg", TODAY)[0], UNKNOWN)
+
     def test_invalid_registries_never_approve(self):
         private = "-----BEGIN " + "PRIVATE KEY-----"
         cases = (
@@ -160,6 +175,15 @@ class Files(unittest.TestCase):
                 signing_keys.restrict(self.path, name, status, reason, new, today=TODAY)
         self.assertEqual([x.name for x in self.path.parent.iterdir()], [self.path.name])
 
+    def test_a_compromise_can_always_be_declared(self):
+        broken = registry(key(), key(key_id="autre", empreinte="cd" * 20, approuve_par="bot"))
+        self.path.write_text(json.dumps(broken), encoding="utf-8")
+        seen = signing_keys.load(self.path)[1]
+        with self.assertRaisesRegex(ValueError, "avis sensible"):
+            signing_keys.restrict(self.path, "essai", REVOKED, "x", seen, "password=" + "Zq7fAkE0", TODAY)
+        signing_keys.restrict(self.path, "essai", COMPROMISED, "fuite", seen, today=TODAY)
+        self.assertEqual(decide(signing_keys.load(self.path)[0], MARK, today=TODAY)[0], COMPROMISED)
+
     def test_concurrent_changes(self):
         _, seen = signing_keys.load(self.path)
 
@@ -183,6 +207,7 @@ class Files(unittest.TestCase):
         before = self.path.read_bytes()
         command = ("restrict", "essai", "--statut", REVOKED, "--motif", "essai", "--registry", self.path)
         self.assertEqual(quiet(*command)[0], 0)
+        self.assertEqual(quiet("restrict", "absente", *command[2:])[0], 2)
         self.assertEqual(self.path.read_bytes(), before)
         self.assertEqual(quiet(*command, "--write")[0], 0)
         self.assertIn(REVOKED, quiet("audit", "--registry", self.path)[1])
@@ -305,6 +330,20 @@ class Advisories(unittest.TestCase):
         status, facts, _ = self.assess(now=NOW + timedelta(days=8))
         self.assertEqual((status, facts["etat"]), (cves.STALE, "PUBLISHED"))
         self.assertEqual(self.assess(now=NOW - timedelta(days=1))[0], cves.STALE)
+
+    def test_a_failed_refresh_loses_nothing(self):
+        first = cves.refresh([self.name, "CVE-2026-0002"], answers(), NOW)
+        later = NOW + timedelta(days=8)
+        lost = answers(cveawg=None, osv=None, nvd=None)
+        cache = cves.refresh([self.name], lost, later, first)
+        self.assertEqual(set(cache["cves"]), {self.name, "CVE-2026-0002"})
+        for name in cache["cves"]:
+            status, facts, _ = cves.assess(cache, name, later)
+            self.assertEqual((status, facts["cvss4"]), (cves.STALE, 7.7))
+        cache = cves.refresh([self.name], answers(), later, cache)
+        self.assertEqual(cves.assess(cache, self.name, later)[0], cves.CONFIRMED)
+        cache["fetched_at"] = "2027-01-07T12:00:00"
+        self.assertEqual(cves.assess(cache, self.name, later)[0], cves.CONFIRMED)
 
     def test_command_line(self):
         with tempfile.TemporaryDirectory() as folder:

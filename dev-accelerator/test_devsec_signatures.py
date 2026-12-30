@@ -151,6 +151,24 @@ class Gpg(unittest.TestCase):
         self.assertFalse(signatures.accepted(after))
         self.assertEqual(updates.evaluate(component(), candidate(), after, today=TODAY)[0], updates.REVOKED)
 
+    def test_a_retired_subkey_is_refused(self):
+        name, own = "double@example.invalid", ["--passphrase", ""]
+        self.gpg(*own, "--quick-gen-key", name, "ed25519", "cert,sign", "2d")
+        prints = self.gpg("--with-colons", "--list-keys", name).decode().splitlines()
+        main = next(x.split(":")[9] for x in prints if x.startswith("fpr"))
+        self.gpg(*own, "--quick-add-key", main, "ed25519", "sign", "2d")
+        prints = self.gpg("--with-colons", "--list-keys", name).decode().splitlines()
+        sub = [x.split(":")[9] for x in prints if x.startswith("fpr")][1]
+        for path, args in (("double.pub", ("--export", main)), ("double.sig", ("-b", self.artifact))):
+            args = [self.place(x) if isinstance(x, Path) else x for x in args]
+            self.gpg("-u", sub + "!", "-o", self.place(self.folder / path), *args)
+        good = key(main)
+        self.assertTrue(signatures.accepted(self.check("double", registry=table(good))))
+        gone = key(sub, key_id="sous", statut="COMPROMISED", revoque_le="2026-12-29", motif="fuite")
+        report = self.check("double", registry=table(good, gone))
+        self.assertEqual((report["authenticite"], report["revocation"]), (PASS, FAIL))
+        self.assertFalse(signatures.accepted(report))
+
     def test_damaged_inputs(self):
         bad = self.folder / "vide.sig"
         bad.write_bytes(b"rien")
@@ -217,6 +235,10 @@ class Tools(unittest.TestCase):
         report, called = self.run_with("sigstore", (0, "", ""), trusted, **claim)
         self.assertTrue(signatures.accepted(report), report)
         self.assertIn(f"--certificate-identity={claim['identite']}", called.call_args.args[0])
+        mail = claim | {"identite": "release@example.invalid"}
+        short = table(key("https://e|release", type="sigstore"))
+        report, _ = self.run_with("sigstore", (0, "", ""), short, **mail)
+        self.assertEqual((report["authenticite"], report["confiance"]), (PASS, UNKNOWN))
         self.assertEqual(self.run_with("sigstore", (1, "", "none matched"), **claim)[0]["authenticite"], FAIL)
         report, _ = self.run_with("sigstore", (1, "", "dial tcp: no such host"), **claim)
         self.assertEqual(report["authenticite"], UNKNOWN)
@@ -232,6 +254,13 @@ class Tools(unittest.TestCase):
         ):
             with self.subTest(answer):
                 self.assertEqual(self.run_with("authenticode", answer)[0]["authenticite"], state)
+
+    def test_powershell_7_modules_are_not_inherited(self):
+        with mock.patch.dict(os.environ, {"PSModulePath": "C:/powershell/7/Modules"}):
+            _, called = self.run_with("authenticode", (0, "Valid|AB12", ""))
+        env = called.call_args.kwargs["env"]
+        self.assertNotIn("PSMODULEPATH", {x.upper() for x in env})
+        self.assertEqual(env["DSIG_FICHIER"], str(self.path.resolve()))
 
     @unittest.skipUnless(os.name == "nt", "Windows requis")
     def test_real_authenticode(self):
@@ -312,6 +341,23 @@ class Policy(unittest.TestCase):
 
     def test_approved(self):
         self.assertEqual(self.judge(), updates.APPROVED)
+
+    def test_source_and_future_approval(self):
+        for source in (
+            "https://example.invalid/essai-2/v2.zip",
+            "https://example.invalid/essai/../autre/v2.zip",
+            "https://example.invalid/essai/%2e%2e/autre/v2.zip",
+            "https://example.invalid.autre.invalid/essai/v2.zip",
+            "https://x@example.invalid/essai/v2.zip",
+            "http://example.invalid/essai/v2.zip",
+            "https://[casse/essai/v2.zip",
+            None,
+        ):
+            with self.subTest(source):
+                self.assertEqual(self.judge(candidate(source=source)), updates.QUARANTINED)
+        self.assertEqual(self.judge(source="https://example.invalid/essai"), updates.APPROVED)
+        later = component()["approbations"][0] | {"date": "2099-01-01", "expire": "2099-06-01"}
+        self.assertEqual(self.judge(approbations=[later]), updates.UNVERIFIED)
         seen = report(authenticite=UNKNOWN, revocation=UNKNOWN, confiance=UNKNOWN)
         self.assertEqual(self.judge(seen=seen, signature=updates.UNSIGNED), updates.APPROVED)
 
