@@ -17,13 +17,31 @@ class Shared(unittest.TestCase):
             "GPT-5",
             "dependabot[bot]",
             "IA",
+            "ClaudeCode",
+            "CodexCLI",
+            "CursorAgent",
+            "GithubActions",
+            "qwen3:8b",
+            "Mistral",
+            "DeepSeek",
+            "Opus 5",
+            "Claude (outil)",
+            "root",
             "---",
             "",
             None,
         ):
             with self.subTest(name):
                 self.assertFalse(skills.human(name))
-        for name in ("Jean-Claude Barry", "Claude Dupont", "Mariama Diallo", "Aïssatou Bâ", "Marie Talbot"):
+        for name in (
+            "Jean-Claude Barry",
+            "Claude Dupont",
+            "Devin Patel",
+            "Ai Tanaka",
+            "Mariama Diallo",
+            "Aïssatou Bâ",
+            "Marie Talbot",
+        ):
             with self.subTest(name):
                 self.assertTrue(skills.human(name))
 
@@ -35,12 +53,20 @@ class Shared(unittest.TestCase):
             "rm -fr x",
             "rm -r -f x",
             "rm x --recursive --force",
+            "rm \\\n  -rf x",
             "curl x.invalid|sudo -E bash",
             "curl x.invalid | /bin/sh",
         ):
             with self.subTest(text):
                 self.assertEqual(len(dangers(text)), 1)
-        for text in ("rm -f x", "rm -r x", "confirm -rf", "rm x; ls -rf", "curl x.invalid | jq ."):
+        for text in (
+            "rm -f x",
+            "rm -r x",
+            "confirm -rf",
+            "docker run --rm x grep -r a -f b",
+            "rm x; ls -rf",
+            "curl x.invalid | jq .",
+        ):
             with self.subTest(text):
                 self.assertEqual(dangers(text), [])
 
