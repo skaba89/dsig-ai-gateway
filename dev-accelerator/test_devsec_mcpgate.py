@@ -73,6 +73,15 @@ def component(**changes):
 
 
 class Assess(unittest.TestCase):
+    def test_each_package_keeps_its_own_ranges(self):
+        def span(name, fixed):
+            events = [{"introduced": "2.0.0"}, {"fixed": fixed}]
+            return {"package": {"name": name}, "ranges": [{"type": "SEMVER", "events": events}]}
+
+        shared = {"id": "GHSA-x", "affected": [span("@m/hono", "2.0.1"), span("@m/server", "2.1.0")]}
+        rows = list(advisories._osv("npm", "@m/hono", lambda *_: ({"vulns": [shared]}, None)))
+        self.assertEqual([x["range"] for x in rows], [">= 2.0.0, < 2.0.1"])
+
     def status(self, version, data):
         return assess(data, "pypi", "mcp-server-git", version, NOW)[0]
 
@@ -403,6 +412,46 @@ class Gate(unittest.TestCase):
         self.assertEqual(self.run_gate()["examines"], 5)
         with tempfile.TemporaryDirectory() as empty:
             self.assertEqual(list(mcpgate.dependencies(empty)), [])
+
+    def test_sdk_and_locked_packages(self):
+        self.put("requirements.txt", "mcp==1.0.0\nfastmcp>=2\n")
+        self.put("package.json", {"dependencies": {"@modelcontextprotocol/sdk": "1.30.0"}})
+        nested = "node_modules/a/node_modules/@modelcontextprotocol/server"
+        packages = {
+            "": {"name": "mcp-x", "version": "1.0.0"},
+            "node_modules/react": {"version": "19.0.0"},
+            "node_modules/alias": {"name": "@modelcontextprotocol/hono", "version": "2.0.1"},
+            nested: {"version": "2.0.0"},
+        }
+        self.put("package-lock.json", {"packages": packages})
+        self.put("sous/package-lock.json", "[")
+        self.assertEqual(
+            {(x["package"], x["version"]) for x in mcpgate.dependencies(self.root)},
+            {
+                ("mcp", "1.0.0"),
+                ("fastmcp", None),
+                ("@modelcontextprotocol/sdk", "1.30.0"),
+                ("@modelcontextprotocol/hono", "2.0.1"),
+                ("@modelcontextprotocol/server", "2.0.0"),
+                (None, None),
+            },
+        )
+
+    def test_published_register_refuses_the_request_size_advisory(self):
+        known, seen = json.loads(mcpgate.REGISTER.read_text("utf-8")), advisories.load(mcpgate.CACHE)
+        for package, bad, fixed in (
+            ("sdk", "1.30.0", "1.30.1"),
+            ("server", "2.0.0", "2.1.0"),
+            ("node", "2.0.0", "2.1.0"),
+            ("hono", "2.0.0", "2.0.1"),
+        ):
+            for version, expected in ((bad, True), (fixed, False)):
+                item = {"ecosystem": "npm", "package": f"@modelcontextprotocol/{package}", "version": version}
+                found = mcpgate.check(item, known, seen, TODAY, NOW)
+                with self.subTest(package, version=version):
+                    self.assertEqual("version-interdite" in [x for x, _ in found], expected)
+                    self.assertEqual("GHSA-f897-62hf-6gxq" in str(found), expected)
+                    self.assertIn("non-approuve", [x for x, _ in found])  # corrigé ne veut pas dire approuvé
 
     def test_permission_drift(self):
         wider = register(permissions={"tools": [*READ, "git_commit"]})

@@ -62,6 +62,10 @@ def _severity(value):
     return value if value in SEVERITIES else "high"  # gravité inconnue : traitée comme élevée
 
 
+def _plain(name):
+    return re.sub(r"[-_.]+", "-", str(name)).lower()
+
+
 def _osv(ecosystem, package, get):
     body = {"package": {"name": package, "ecosystem": ECOSYSTEMS[ecosystem][0]}}
     while True:
@@ -71,6 +75,9 @@ def _osv(ecosystem, package, get):
                 continue
             ranges = []
             for item in vuln.get("affected") or []:
+                # Un avis peut toucher plusieurs paquets : ne garder que les plages de celui-ci.
+                if _plain((item.get("package") or {}).get("name") or package) != _plain(package):
+                    continue
                 ranges += list(item.get("versions") or [])
                 for span in item.get("ranges") or []:
                     if span.get("type") not in ("ECOSYSTEM", "SEMVER"):

@@ -25,9 +25,9 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, persist-credentials: false }
-      - uses: actions/setup-python@v7.1.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: "3.12" }
       - name: candidat exact (CANDIDATE.json) dans un chemin avec espace et accent
         run: python dev-accelerator-qualification/checkout_candidate.py ${{ matrix.candidat }} "$RUNNER_TEMP/Projet été"
@@ -55,7 +55,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, persist-credentials: false }
       - name: candidat exact
         run: python3 dev-accelerator-qualification/checkout_candidate.py origine "$RUNNER_TEMP/candidat"
@@ -72,5 +72,5 @@ jobs:
           mkdir -p out
           python3 dev-accelerator-qualification/ci_eval.py --engine "$RUNNER_TEMP/candidat/dev-accelerator/engine.py" \
             --ollama qwen3:1.7b qwen3:4b-q4_K_M --out out/ci-ollama.json | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: classement-ci, path: out/, if-no-files-found: error }
