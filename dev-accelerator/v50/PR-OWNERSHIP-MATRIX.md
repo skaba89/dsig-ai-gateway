@@ -13,6 +13,5 @@ La liste exacte des fichiers est dans [owners.json](../owners.json), contrôlée
 | 4 | #264, PR-06 | `feature/devacc-v50-financial-reconciliation-qa` | P26–P30 | #258 |
 | 5 | #265, PR-07 | `feature/devacc-v50-integration` | intégration | toutes |
 
-Toutes visent `main`, en brouillon. Fusionner avec un **commit de fusion**, pas en « squash » : les branches partagent
-des commits, et un squash créerait des conflits. `dsig.py`, `owners.json`, `devsec/qualify.py` et les workflows ne sont
+Toutes ont été fusionnées le 30 décembre 2026 : #265 contenait les sept autres. `dsig.py`, `owners.json`, `devsec/qualify.py` et les workflows ne sont
 modifiés que par #265. Les PR #251 à #256 appartiennent à Dependabot.

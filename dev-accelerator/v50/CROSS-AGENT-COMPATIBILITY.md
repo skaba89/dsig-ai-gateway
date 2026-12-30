@@ -9,7 +9,7 @@ Les commandes ne dépendent d'aucun assistant : même programme, mêmes résulta
 | Garde des mémoires | `CLAUDE.md`, `.claude/` | `AGENTS.md` | `.cursor/rules`, sans essai dans l'application |
 | Dossier de skill | preuve exigée par assistant | idem | idem |
 
-La famille T50 reste **BLOCKED** tant que Cursor n'est pas essayé.
+La famille T50 n'est **pas validée** tant que Cursor n'est pas essayé.
 
 | Système | État |
 |---|---|
