@@ -25,12 +25,25 @@ T06, T10, T17, T18 et T19 reposent sur une simulation.
 
 Une relecture adverse, faite par un second agent sans accès au raisonnement de l'auteur, a trouvé 20 défauts
 reproductibles, dont trois bloquants. Une seconde passe a trouvé des contournements de certains correctifs. Les défauts
-des deux passes sont corrigés, sauf les limites ci-dessous. **Les correctifs de la seconde passe n'ont pas été relus une
-troisième fois, et aucune personne n'a relu le code.**
+des deux passes sont corrigés dans `14cb67b`, sauf les limites ci-dessous.
+
+Une troisième passe, faite par une autre session, a relu ces correctifs et trouvé d'autres défauts importants, **encore
+présents dans `main` tant que #267 n'est pas fusionnée** :
+
+- `bash -c "$(curl …)"` et les formes voisines ne sont pas détectées ;
+- les `CLAUDE.md` de sous-dossier, les sous-agents, les commandes et les fichiers joints aux skills échappent à la garde
+  des mémoires ;
+- une dépendance de skill déclarée sans version est acceptée ;
+- un montant à l'exposant extrême devient zéro sans erreur, et un identifiant suivi d'un espace peut être compté deux
+  fois.
+
+Les corrections de #267 ont été relues par l'auteur du code d'origine, sans défaut bloquant. **Aucune personne n'a relu
+le code.**
 
 Limites connues et acceptées :
 
-- Un audit de session ne suit pas les `cd` : un chemin interdit peut échapper.
+- Un audit de session ne suit pas les `cd` et ne reconnaît pas un chemin interdit écrit avec un motif (`sec*`, `{a,b}`).
+- Un fichier téléchargé, puis exécuté par une seconde commande, n'est pas signalé.
 - Une instruction qui cite un début de clé PEM sans sa fin bloque les modifications situées après elle.
 - La lecture statique d'un skill ne voit pas un code volontairement masqué.
 
@@ -57,9 +70,9 @@ Ces notes sont une estimation de l'auteur d'après l'échelle ci-dessus, pas une
 | Update Signature Guard | GO pour les développeurs |
 | Compromised Key Registry | GO ; aucune clé n'est approuvée à ce jour |
 | CVE-2026-161333 | **NO-GO pour MCPHub Desktop**, sans correctif ; postes Windows à vérifier |
-| Agent Session Audit | GO pour Claude Code et Codex, NO-GO pour Cursor |
-| Memory Change Guard | GO à l'essai sur un projet |
-| Skill Review Evidence Gate | GO ; elle refuse tous les skills tant qu'aucun n'est approuvé |
+| Agent Session Audit | GO, après #267, pour Claude Code et Codex, NO-GO pour Cursor |
+| Memory Change Guard | GO à l'essai sur un projet, après #267 |
+| Skill Review Evidence Gate | GO, après #267 ; elle refuse tous les skills tant qu'aucun n'est approuvé |
 | Financial Reconciliation QA | GO pour les tests, **NO-GO dans une application** |
 | Montants GNF | GO technique, règles d'arrondi à valider |
 | Compatibilité Claude Code, Codex | GO sous Linux |
@@ -78,6 +91,6 @@ Ces notes sont une estimation de l'auteur d'après l'échelle ci-dessus, pas une
 1. Lancer `updates detect` sur chaque poste Windows ([guide](WINDOWS-POWERSHELL51-GUIDE.md)).
 2. Relire et approuver, ou refuser, les premières clés et les premiers skills.
 3. Faire valider les quatre points du [rapport financier](FINANCIAL-QA-REPORT.md) par un responsable métier.
-4. Décider du sort de V4.9, en commençant par l'avis GHSA-f897-62hf-6gxq.
-5. Remplacer les étiquettes d'actions GitHub et d'images Docker par des empreintes.
+4. Relire et fusionner #267, puis #268 (avis GHSA-f897-62hf-6gxq et actions GitHub désignées par empreinte).
+5. Décider du sort du reste de V4.9, et désigner aussi les images Docker par empreinte.
 6. Essayer Cursor, ou le retirer du périmètre.
