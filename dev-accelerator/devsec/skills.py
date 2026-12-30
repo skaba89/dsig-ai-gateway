@@ -49,7 +49,7 @@ _NETWORK = re.compile(
 _GET = r"(curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b"
 # « curl … | python -c » lit une réponse : seul un interpréteur sans programme exécute le contenu reçu.
 FETCHED = re.compile(
-    rf"(?i)\b{_GET}[^\n]{{0,300}}\|\s*(sudo\b[^\n;|&]{{0,40}}\s)?(\S{{0,60}}/)?(env\s+)?"
+    rf"(?i)\b{_GET}[^\n]{{0,300}}\|\s*(sudo\b[^\n;|&]{{0,40}}\s)?(\S{{0,60}}/)?((env|nohup|exec|nice)\s+){{0,3}}"
     r"((ba|z|da)?sh\b(\s+-(?![a-z]*[cn]\b)[^\n;|&]{0,300})?|iex\b|invoke-expression\b|python[\d.]*\b(\s+-)?)"
     r"\s*($|[\n;|&\"')`>]|\d>)|"
     # bash -c "$(curl …)", bash <(curl …), eval "$(curl …)", source <(curl …)
