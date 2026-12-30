@@ -67,6 +67,9 @@ _MODULES = {
     "ftplib": "accès réseau",
     "smtplib": "accès réseau",
     "ctypes": "code natif",
+    "importlib": "code dynamique",
+    "runpy": "code dynamique",
+    "multiprocessing": "commande lancée",
     "winreg": "registre Windows",
 }
 _TEXT = (
@@ -85,9 +88,14 @@ _TEXT = (
 _TEXT = tuple((label, re.compile(rule, re.I if label == "persistance" else 0)) for label, rule in _TEXT)
 # Dépendances possibles que ce lecteur ne sait pas énumérer : l'analyse est alors déclarée incomplète.
 _OTHER = re.compile(
-    r"(pyproject\.toml|setup\.(py|cfg)|Pipfile|environment\.ya?ml|Cargo\.toml|go\.mod|Gemfile|composer\.json|"
-    r"deno\.jsonc?|.*\.gemspec)\Z"
+    r"(pyproject\.toml|setup\.(py|cfg)|pipfile|environment\.ya?ml|cargo\.toml|go\.(mod|sum)|gemfile|composer\.json|"
+    r"deno\.jsonc?|.*\.gemspec|package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|constraints.*\.txt)\Z"
 )
+# Seules ces formes sont lues. Tout autre fichier rend l'analyse incomplète, donc le skill refusé.
+_PYTHON = re.compile(r"\.py[wi]?\Z", re.I)
+_CODE = re.compile(r"\.(sh|bash|zsh|js|mjs|cjs|ts|ps1|psm1|bat|cmd)\Z", re.I)
+_PROSE = re.compile(r"\.(md|txt|in|json|ya?ml|toml|csv)\Z|(?:\A|/)(LICEN[CS]E|NOTICE|README|AUTHORS)\Z", re.I)
+_SHEBANG = re.compile(rb"#!\s*(/\S*/)?(env\s+)?(ba|z|da)?sh\b|#!\s*(/\S*/)?(env\s+)?(node|pwsh)\b")
 _LIFECYCLE = ("preinstall", "install", "postinstall", "prepare", "prepublish")
 
 
@@ -120,13 +128,19 @@ def _python(text):
             full = names.get(first, first) + ("." + rest if rest else "")
             if full in _CALLS:
                 yield _CALLS[full]
+            if re.match(r"os\.(exec|spawn|posix_spawn|startfile|fork)", full):
+                yield "commande lancée"
+            if isinstance(node.func, ast.Attribute) and node.func.attr in ("unlink", "rmdir", "rmtree"):
+                yield "suppression de fichiers"
+            if full == "getattr" and not (len(node.args) > 1 and isinstance(node.args[1], ast.Constant)):
+                yield "code dynamique"
         elif isinstance(node, ast.Attribute) and node.attr in ("environ", "getenv"):
             yield "variable d'environnement lue"
 
 
 def _dependencies(name, text):
     """(écosystème, paquet, version) déclarés. Version None si elle n'est pas exacte."""
-    base = name.rsplit("/", 1)[-1]
+    base = name.rsplit("/", 1)[-1].lower()
     if _OTHER.match(base) or re.search(r"(?m)^# /// script\s*$", text):
         raise ValueError("manifeste non pris en charge")
     if base == "package.json":
@@ -134,7 +148,7 @@ def _dependencies(name, text):
         for table in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies"):
             for package, spec in (data.get(table) or {}).items():
                 yield "npm", package, spec if re.fullmatch(r"\d+\.\d+\.\d+[\w.-]*", str(spec)) else None
-    elif re.fullmatch(r"requirements[\w.-]*\.(txt|in)", base):
+    elif re.search(r"(?i)(\A|/)requirements([\w.-]*|/[\w./-]+)\.(txt|in)\Z", name):
         for line in text.splitlines():
             line = line.split(" #")[0].strip()
             if not line or line.startswith(("#", "--hash=")):
@@ -155,12 +169,17 @@ def static(files):
             continue
         text = body.decode("utf-8", "replace")
         try:
-            if re.search(r"\.py[wi]?\Z", name) or re.match(rb"#![^\n]*python", body):
+            shebang = body.startswith(b"#!")
+            if _PYTHON.search(name) or re.match(rb"#!\s*(/\S*/)?(env\s+)?python", body):
                 seen |= set(_python(text))
-            elif skills._SCRIPT.search(name) or body.startswith(b"#!"):
+            elif _SHEBANG.match(body) or (_CODE.search(name) and not shebang):
                 seen |= {label for label, rule in _TEXT if rule.search(text)}
+            elif shebang or not _PROSE.search(name):
+                raise ValueError("type de fichier non analysé")
             packages |= set(_dependencies(name, text))
-            if name.endswith("package.json") and set(json.loads(text).get("scripts") or {}) & set(_LIFECYCLE):
+            if name.lower().endswith("package.json") and set(json.loads(text).get("scripts") or {}) & set(
+                _LIFECYCLE
+            ):
                 seen.add("commande lancée à l'installation")
         except (SyntaxError, ValueError, AttributeError, TypeError, RecursionError):
             odd.append(name)
