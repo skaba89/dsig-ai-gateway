@@ -66,7 +66,8 @@ class Gpg(unittest.TestCase):
             out = cls.gpg("--with-colons", "--list-keys", f"{name}@example.invalid").decode()
             cls.marks[name] = next(x.split(":")[9] for x in out.splitlines() if x.startswith("fpr"))
             target = cls.folder / f"{name}.sig"
-            cls.gpg(*(options and later), "-u", cls.marks[name], "-o", cls.place(target), "-b", cls.place(cls.artifact))
+            sign = ["-u", cls.marks[name], "-o", cls.place(target), "-b", cls.place(cls.artifact)]
+            cls.gpg(*(options and later), *sign)
         revocation = (cls.home / "openpgp-revocs.d" / f"{cls.marks['retiree']}.rev").read_text("utf-8")
         ready = cls.folder / "revocation.asc"
         ready.write_text(revocation.replace(":-----BEGIN", "-----BEGIN"), encoding="utf-8")
