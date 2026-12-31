@@ -263,5 +263,129 @@
       "v50-skill-evidence",
       "v50-finance"
     ]
+  },
+  "v51-quarantine-registry": {
+    "files": [
+      "dev-accelerator/devsec/mal.py",
+      "dev-accelerator/devsec/quarantine.py",
+      "dev-accelerator/test_devsec_quarantine.py",
+      "dev-accelerator/v51/MALICIOUS-PACKAGE-REGISTRY.json",
+      "dev-accelerator/v51/DEPENDENCY-QUARANTINE-REGISTRY.json",
+      "dev-accelerator/v51/DEPENDENCY-REMEDIATION-PLAN.md"
+    ],
+    "needs": [
+      "mcp-security-gate",
+      "dependency-inventory",
+      "v50-signing-keys"
+    ]
+  },
+  "v51-malicious-package-guard": {
+    "files": [
+      "dev-accelerator/devsec/pydeps.py",
+      "dev-accelerator/test_devsec_pydeps.py",
+      "dev-accelerator/v51/MAL-2026-22514-22517-AUDIT.md",
+      "dev-accelerator/v51/PYTHON-DEPENDENCY-SECURITY.md"
+    ],
+    "needs": [
+      "v51-quarantine-registry"
+    ]
+  },
+  "v51-mcp-impersonation-guard": {
+    "files": [
+      "dev-accelerator/devsec/mcp_identity.py",
+      "dev-accelerator/test_devsec_mcp_identity.py",
+      "dev-accelerator/v51/MCP-PROVENANCE.json",
+      "dev-accelerator/v51/MCP-IDENTITY-TRUST-POLICY.md",
+      "dev-accelerator/v51/MCP-PROVENANCE-REPORT.md"
+    ],
+    "needs": [
+      "v51-quarantine-registry"
+    ]
+  },
+  "v51-python-import-security": {
+    "files": [
+      "dev-accelerator/devsec/import_guard.py",
+      "dev-accelerator/test_devsec_import_guard.py",
+      "dev-accelerator/v51/PYTHON-IMPORT-SECURITY.md"
+    ],
+    "needs": [
+      "v51-malicious-package-guard",
+      "v50-skill-evidence"
+    ]
+  },
+  "v51-install-time-guard": {
+    "files": [
+      "dev-accelerator/devsec/package_inspect.py",
+      "dev-accelerator/devsec/install_guard.py",
+      "dev-accelerator/devsec/install_lab.py",
+      "dev-accelerator/test_devsec_install.py",
+      "dev-accelerator/v51/INSTALL-TIME-SECURITY-POLICY.md",
+      "dev-accelerator/v51/PACKAGE-INSPECTION-REPORT.md"
+    ],
+    "needs": [
+      "v51-python-import-security",
+      "python-compatibility"
+    ]
+  },
+  "v51-mcp-auth-exposure": {
+    "files": [
+      "dev-accelerator/devsec/mcp_auth.py",
+      "dev-accelerator/devsec/mcp_exposure.py",
+      "dev-accelerator/test_devsec_mcp_auth.py",
+      "dev-accelerator/v51/CVE-2026-81735-AUDIT.md",
+      "dev-accelerator/v51/MCP-AUTHENTICATION-POLICY.md",
+      "dev-accelerator/v51/MCP-EXPOSURE-REPORT.md"
+    ],
+    "needs": [
+      "v51-quarantine-registry",
+      "session-isolation"
+    ]
+  },
+  "v51-python-environment-inventory": {
+    "files": [
+      "dev-accelerator/devsec/py_inventory.py",
+      "dev-accelerator/python-env.ps1",
+      "dev-accelerator/test_devsec_py_inventory.py",
+      "dev-accelerator/v51/PYTHON-ENVIRONMENT-INVENTORY.json",
+      "dev-accelerator/v51/WINDOWS-POWERSHELL51-GUIDE.md"
+    ],
+    "needs": [
+      "v51-python-import-security"
+    ]
+  },
+  "v51-supply-chain-incident-response": {
+    "files": [
+      "dev-accelerator/devsec/incidents.py",
+      "dev-accelerator/test_devsec_incidents.py",
+      "dev-accelerator/v51/SUPPLY-CHAIN-INCIDENT-PLAYBOOK.md",
+      "dev-accelerator/v51/SECRET-EXPOSURE-ASSESSMENT.md",
+      "dev-accelerator/v51/BUSINESS-CONTINUITY-PLAN.md"
+    ],
+    "needs": [
+      "v51-python-environment-inventory"
+    ]
+  },
+  "v51-integration": {
+    "files": [
+      "dev-accelerator/devsec/qualify51.py",
+      "dev-accelerator/test_devsec_v51.py",
+      "dev-accelerator/v51/README.md",
+      "dev-accelerator/v51/DEVACC-V51-BASELINE.md",
+      "dev-accelerator/v51/PR-OWNERSHIP-MATRIX.md",
+      "dev-accelerator/v51/CROSS-AGENT-COMPATIBILITY.md",
+      "dev-accelerator/v51/TEST-EVIDENCE-V51.json",
+      "dev-accelerator/v51/RESOURCE-IMPACT-REPORT.md",
+      "dev-accelerator/v51/RELEASE-NOTES-V51.md",
+      "dev-accelerator/v51/FINAL99-V51-QUALIFICATION.md",
+      "dev-accelerator/v51/GO-NO-GO-V51.md",
+      "dev-accelerator/v51/SYNTHETIC-SECURITY-FIXTURES.md"
+    ],
+    "needs": [
+      "v51-mcp-impersonation-guard",
+      "v51-install-time-guard",
+      "v51-mcp-auth-exposure",
+      "v51-supply-chain-incident-response",
+      "v50-integration"
+    ]
   }
 }

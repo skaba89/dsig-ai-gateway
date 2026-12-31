@@ -9,6 +9,7 @@ Aucune valeur d'environnement, d'en-tête ou d'URL ne quitte ce module sans masq
 import json
 import os
 import re
+import shlex
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from urllib.parse import urlsplit
@@ -58,8 +59,32 @@ class Server:
         }
 
     @property
+    def argv(self):
+        """Commande et arguments, sans l'enveloppe « cmd /c » de Windows."""
+        words = _words(self.raw)
+        while (
+            len(words) > 2
+            and re.search(r"(?i)(\A|[\\/])cmd(\.exe)?\Z", words[0])
+            and words[1].lower() == "/c"
+        ):
+            words = words[2:]
+        return words
+
+    @property
     def loopback(self):
         return self.host in LOOPBACK
+
+
+def _words(conf):
+    """Mots de la commande : séparés, en liste, ou dans une seule chaîne comme Cursor l'accepte."""
+    command, args = conf.get("command") or [], conf.get("args") or []
+    words = [command] if isinstance(command, str) else list(command)
+    if isinstance(command, str) and not args and re.search(r"\s", command.strip()):
+        try:
+            words = shlex.split(command.replace("\\", "\\\\"))
+        except ValueError:
+            words = command.split()
+    return [str(x) for x in (*words, *args)]
 
 
 def _split(spec, ecosystem):
@@ -122,7 +147,7 @@ def package_of(command, args):
 def _server(agent, scope, name, conf, source):
     url, command = conf.get("url") or conf.get("serverUrl"), conf.get("command")
     kind = str(conf.get("type") or conf.get("transport") or "").lower()
-    if url:
+    if url and not command:
         try:
             parts = urlsplit(str(url))
             host, path = parts.hostname, parts.path
@@ -134,14 +159,13 @@ def _server(agent, scope, name, conf, source):
         )
     if not command:
         return Server(agent, scope, name, "inconnu", source, raw=conf)
-    # Cursor accepte la commande entière dans une seule chaîne ; Codex et Claude séparent les arguments.
-    words = [command] if isinstance(command, str) else list(command)
-    ecosystem, package, version = package_of(words[0], words[1:] + list(conf.get("args") or []))
+    words = _words(conf)
+    ecosystem, package, version = package_of(words[0], words[1:])
     return Server(
         agent,
         scope,
         name,
-        "stdio",
+        "inconnu" if url else "stdio",  # adresse et commande ensemble : l'assistant choisit, pas nous
         source,
         ecosystem,
         package,

@@ -27,7 +27,7 @@ _ALL_INTERFACES = ("0.0.0.0", "::")  # noqa: S104 - valeurs refusées
 def audit_server(server):
     """(gravité, motif) d'un serveur déclaré."""
     raw = server.raw
-    env, args = raw.get("env") or {}, [str(x) for x in raw.get("args") or []]
+    env, args = raw.get("env") or {}, server.argv[1:]
     headers = {**(raw.get("headers") or {}), **(raw.get("http_headers") or {})}
     if server.transport == "inconnu":
         yield BLOCK, "transport indéterminé"

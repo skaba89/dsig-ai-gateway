@@ -25,6 +25,11 @@ HOSTS = (
     "https://api.github.com/",
     "https://cveawg.mitre.org/",
     "https://services.nvd.nist.gov/",
+    "https://raw.githubusercontent.com/ossf/malicious-packages/main/",
+    "https://osv-vulnerabilities.storage.googleapis.com/PyPI/",
+    "https://pypi.org/pypi/",
+    "https://pypi.org/integrity/",
+    "https://registry.npmjs.org/",
 )
 ECOSYSTEMS = {"pypi": ("PyPI", "pip"), "npm": ("npm", "npm")}
 SEVERITIES = ("low", "medium", "high", "critical")

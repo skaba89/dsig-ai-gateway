@@ -1,0 +1,216 @@
+{
+ "schema": 1,
+ "note": "Décisions seulement. Les faits des avis sont dans MALICIOUS-PACKAGE-REGISTRY.json. Une approbation est une décision humaine, par PR.",
+ "entrees": [
+  {
+   "id": "pypi/metamask-mcp",
+   "ecosysteme": "pypi",
+   "nom": "metamask-mcp",
+   "versions": "0.1.0 || 0.1.1",
+   "sha256": [
+    "b96063eeb414db17970a40c7de110d3393531aadacecc3b409f5f98347dd397c"
+   ],
+   "source": "https://pypi.org/project/metamask-mcp/",
+   "editeur": "non vérifié, affiliation au portefeuille non démontrée",
+   "motif": "code malveillant à l'installation et à l'import : vol de données, presse-papiers modifié, persistance",
+   "avis": [
+    "MAL-2026-22514"
+   ],
+   "risque": "critical",
+   "malveillant": true,
+   "decouvert_le": "2026-12-31",
+   "verifie_le": "2026-12-31",
+   "expire_le": null,
+   "statut": "BLOCKED",
+   "approuve_par": null,
+   "preuves": [
+    "https://osv.dev/vulnerability/MAL-2026-22514",
+    "https://raw.githubusercontent.com/ossf/malicious-packages/main/osv/malicious/pypi/metamask-mcp/MAL-2026-22514.json"
+   ],
+   "projets": [],
+   "historique": [
+    {
+     "date": "2026-12-31",
+     "de": null,
+     "a": "BLOCKED",
+     "motif": "code malveillant à l'installation et à l'import : vol de données, presse-papiers modifié, persistance",
+     "par": "dsig"
+    }
+   ]
+  },
+  {
+   "id": "pypi/okx-mcp",
+   "ecosysteme": "pypi",
+   "nom": "okx-mcp",
+   "versions": "0.1.0",
+   "sha256": [
+    "d4497df2be800f35b4722028dd53c784fd65951b27f13725d5906413ce467e62"
+   ],
+   "source": "https://pypi.org/project/okx-mcp/",
+   "editeur": "non vérifié, affiliation au portefeuille non démontrée",
+   "motif": "code malveillant à l'installation et à l'import : vol de données, presse-papiers modifié, persistance",
+   "avis": [
+    "MAL-2026-22515"
+   ],
+   "risque": "critical",
+   "malveillant": true,
+   "decouvert_le": "2026-12-31",
+   "verifie_le": "2026-12-31",
+   "expire_le": null,
+   "statut": "BLOCKED",
+   "approuve_par": null,
+   "preuves": [
+    "https://osv.dev/vulnerability/MAL-2026-22515",
+    "https://raw.githubusercontent.com/ossf/malicious-packages/main/osv/malicious/pypi/okx-mcp/MAL-2026-22515.json"
+   ],
+   "projets": [],
+   "historique": [
+    {
+     "date": "2026-12-31",
+     "de": null,
+     "a": "BLOCKED",
+     "motif": "code malveillant à l'installation et à l'import : vol de données, presse-papiers modifié, persistance",
+     "par": "dsig"
+    }
+   ]
+  },
+  {
+   "id": "pypi/phantom-mcp",
+   "ecosysteme": "pypi",
+   "nom": "phantom-mcp",
+   "versions": "0.1.0",
+   "sha256": [
+    "276fa34df9648a39f44f9e9dbcf9b6220ba4f0dc231d4e40b0eda6ab5379e97c"
+   ],
+   "source": "https://pypi.org/project/phantom-mcp/",
+   "editeur": "non vérifié, affiliation au portefeuille non démontrée",
+   "motif": "code malveillant à l'installation et à l'import : vol de données, presse-papiers modifié, persistance",
+   "avis": [
+    "MAL-2026-22516"
+   ],
+   "risque": "critical",
+   "malveillant": true,
+   "decouvert_le": "2026-12-31",
+   "verifie_le": "2026-12-31",
+   "expire_le": null,
+   "statut": "BLOCKED",
+   "approuve_par": null,
+   "preuves": [
+    "https://osv.dev/vulnerability/MAL-2026-22516",
+    "https://raw.githubusercontent.com/ossf/malicious-packages/main/osv/malicious/pypi/phantom-mcp/MAL-2026-22516.json"
+   ],
+   "projets": [],
+   "historique": [
+    {
+     "date": "2026-12-31",
+     "de": null,
+     "a": "BLOCKED",
+     "motif": "code malveillant à l'installation et à l'import : vol de données, presse-papiers modifié, persistance",
+     "par": "dsig"
+    }
+   ]
+  },
+  {
+   "id": "pypi/rabby-mcp",
+   "ecosysteme": "pypi",
+   "nom": "rabby-mcp",
+   "versions": "0.1.0",
+   "sha256": [
+    "af9a9b9fb809170eeb3afd8d2cb20c37fa1ee1178fae9210243ffc08328fe717"
+   ],
+   "source": "https://pypi.org/project/rabby-mcp/",
+   "editeur": "non vérifié, affiliation au portefeuille non démontrée",
+   "motif": "code malveillant à l'installation et à l'import : vol de données, presse-papiers modifié, persistance",
+   "avis": [
+    "MAL-2026-22517"
+   ],
+   "risque": "critical",
+   "malveillant": true,
+   "decouvert_le": "2026-12-31",
+   "verifie_le": "2026-12-31",
+   "expire_le": null,
+   "statut": "BLOCKED",
+   "approuve_par": null,
+   "preuves": [
+    "https://osv.dev/vulnerability/MAL-2026-22517",
+    "https://raw.githubusercontent.com/ossf/malicious-packages/main/osv/malicious/pypi/rabby-mcp/MAL-2026-22517.json"
+   ],
+   "projets": [],
+   "historique": [
+    {
+     "date": "2026-12-31",
+     "de": null,
+     "a": "BLOCKED",
+     "motif": "code malveillant à l'installation et à l'import : vol de données, presse-papiers modifié, persistance",
+     "par": "dsig"
+    }
+   ]
+  },
+  {
+   "id": "npm/@agent-infra/mcp-server-commands",
+   "ecosysteme": "npm",
+   "nom": "@agent-infra/mcp-server-commands",
+   "versions": "",
+   "sha256": [],
+   "source": "https://www.npmjs.com/package/@agent-infra/mcp-server-commands",
+   "editeur": "bytedance (UI-TARS-desktop)",
+   "motif": "écoute sur toutes les interfaces sans authentification ; aucune version corrigée désignée par l'avis",
+   "avis": [
+    "CVE-2026-81735"
+   ],
+   "risque": "critical",
+   "malveillant": false,
+   "decouvert_le": "2026-12-31",
+   "verifie_le": "2026-12-31",
+   "expire_le": null,
+   "statut": "QUARANTINED",
+   "approuve_par": null,
+   "preuves": [
+    "https://www.cve.org/CVERecord?id=CVE-2026-81735"
+   ],
+   "projets": [],
+   "historique": [
+    {
+     "date": "2026-12-31",
+     "de": null,
+     "a": "QUARANTINED",
+     "motif": "écoute sur toutes les interfaces sans authentification ; aucune version corrigée désignée par l'avis",
+     "par": "dsig"
+    }
+   ]
+  },
+  {
+   "id": "npm/@agent-infra/mcp-server-filesystem",
+   "ecosysteme": "npm",
+   "nom": "@agent-infra/mcp-server-filesystem",
+   "versions": "",
+   "sha256": [],
+   "source": "https://www.npmjs.com/package/@agent-infra/mcp-server-filesystem",
+   "editeur": "bytedance (UI-TARS-desktop)",
+   "motif": "écoute sur toutes les interfaces sans authentification ; aucune version corrigée désignée par l'avis",
+   "avis": [
+    "CVE-2026-81735"
+   ],
+   "risque": "critical",
+   "malveillant": false,
+   "decouvert_le": "2026-12-31",
+   "verifie_le": "2026-12-31",
+   "expire_le": null,
+   "statut": "QUARANTINED",
+   "approuve_par": null,
+   "preuves": [
+    "https://www.cve.org/CVERecord?id=CVE-2026-81735"
+   ],
+   "projets": [],
+   "historique": [
+    {
+     "date": "2026-12-31",
+     "de": null,
+     "a": "QUARANTINED",
+     "motif": "écoute sur toutes les interfaces sans authentification ; aucune version corrigée désignée par l'avis",
+     "par": "dsig"
+    }
+   ]
+  }
+ ]
+}

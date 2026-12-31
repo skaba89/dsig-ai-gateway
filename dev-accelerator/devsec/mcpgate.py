@@ -9,7 +9,7 @@ import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from . import advisories, configs
+from . import advisories, configs, quarantine
 from .redact import redact, redact_obj
 from .versions import InvalidVersion, compare, in_range, is_prerelease
 
@@ -20,7 +20,8 @@ REGISTER, CACHE = FOLDER / "MCP-SECURITY-REGISTER.json", FOLDER / "advisories-ca
 CLASSES = ("officiel", "communautaire", "interne")
 STATUSES = ("DISCOVERED", "UNDER_REVIEW", "QUARANTINED", "APPROVED", "REJECTED", "DEPRECATED", "REVOKED")
 TEXT = ("name", "ecosystem", "package", "publisher", "repository", "license", "status", "class", "cost")
-NEVER_EXEMPT = ("registre-invalide", "configuration-illisible", "exception-invalide")
+# Une exception locale ne peut jamais réadmettre une dépendance refusée par le registre de quarantaine.
+NEVER_EXEMPT = ("registre-invalide", "configuration-illisible", "exception-invalide", "quarantaine")
 EXCEPTION_DAYS = 30
 _MCP_NAME = re.compile(
     # Les SDK comptent aussi : un avis sur le transport HTTP touche tout serveur construit avec eux.
@@ -104,6 +105,28 @@ def exceptions(register, today=None):
 
 def check(component, register, cache, today=None, now=None):
     """Règles violées par un composant {ecosystem, package, version, transport, tools, hashes}."""
+    refused = _quarantined(component)
+    return ([("quarantaine", refused)] if refused else []) + _check(component, register, cache, today, now)
+
+
+def _quarantined(component):
+    """Motif de refus du registre de quarantaine, sinon None. Registre illisible : refus."""
+    if not component.get("package"):
+        return None
+    try:
+        status, reason, _ = quarantine.decide(
+            quarantine.current(),
+            component.get("ecosystem"),
+            component["package"],
+            component.get("version"),
+            component.get("hashes") or (),
+        )
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return "registre de quarantaine illisible"
+    return f"{status} : {reason}" if status in quarantine.REFUSED else None
+
+
+def _check(component, register, cache, today=None, now=None):
     package, version = component.get("package"), component.get("version")
     entry = (
         next(
