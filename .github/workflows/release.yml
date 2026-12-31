@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  TRIVY: aquasec/trivy:0.77.0
+  TRIVY: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
 
 jobs:
   images:
@@ -128,8 +128,8 @@ jobs:
         if: env.PUBLISH != 'true'
         env: { COSIGN_PASSWORD: "" }
         run: |
-          for attempt in 1 2 3; do docker pull registry:3.0.0 && break; [[ "$attempt" -eq 3 ]] && exit 1; sleep $((attempt * 8)); done
-          docker run -d --rm --name reg -p 127.0.0.1:5000:5000 registry:3.0.0
+          for attempt in 1 2 3; do docker pull registry:3.0.0@sha256:6c5666b861f3505b116bb9aa9b25175e71210414bd010d92035ff64018f9457e && break; [[ "$attempt" -eq 3 ]] && exit 1; sleep $((attempt * 8)); done
+          docker run -d --rm --name reg -p 127.0.0.1:5000:5000 registry:3.0.0@sha256:6c5666b861f3505b116bb9aa9b25175e71210414bd010d92035ff64018f9457e
           for _ in $(seq 1 20); do curl -fs http://127.0.0.1:5000/v2/ >/dev/null && break; sleep 0.5; done
           keydir=$(mktemp -d)
           (cd "$keydir" && cosign generate-key-pair >/dev/null && mkdir other \

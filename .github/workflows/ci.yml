@@ -108,7 +108,7 @@ jobs:
         run: python scripts/check_npm_licences.py cockpit/package-lock.json sdk/typescript/package-lock.json
       - name: secrets (gitleaks)
         run: |
-          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner -v
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git /repo --redact --no-banner -v
 
   deploy-assets:
     name: compose + scripts + image
@@ -132,10 +132,10 @@ jobs:
           sed 's/${TELEGRAM_CHAT_ID}/-1/' deploy/observability/alertmanager.yml.tmpl > state/alertmanager.yml
           docker compose -f compose.yaml -f compose.observability.yaml config -q
           ! docker compose -f compose.yaml -f compose.observability.yaml config --images | grep -E ':latest$|^[^:]+$'
-          for img in prom/prometheus:v3.16.0 prom/alertmanager:v0.35.1; do
+          for img in prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06 prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36; do
             for attempt in 1 2 3; do docker pull "$img" && break; [[ "$attempt" -eq 3 ]] && exit 1; sleep $((attempt * 8)); done
           done
-          P="docker run --rm -v $PWD/deploy/observability:/w -w /w --entrypoint promtool prom/prometheus:v3.16.0"
+          P="docker run --rm -v $PWD/deploy/observability:/w -w /w --entrypoint promtool prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
           $P check rules alerts.yml
           $P test rules alerts.test.yml
           python3 - <<'PY' > deploy/observability/v77-check.yml
@@ -151,19 +151,19 @@ jobs:
           PY
           $P check rules v77-check.yml
           docker run --rm -v "$PWD/deploy/observability:/etc/prometheus" -v "$PWD/secrets/prometheus_token:/run/dsig/prometheus_token:ro" \
-            --entrypoint promtool prom/prometheus:v3.16.0 check config /etc/prometheus/prometheus.yml
+            --entrypoint promtool prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06 check config /etc/prometheus/prometheus.yml
           docker run --rm -v "$PWD/state/alertmanager.yml:/a.yml:ro" -v "$PWD/secrets/telegram_bot_token:/run/dsig/telegram_bot_token:ro" \
-            --entrypoint amtool prom/alertmanager:v0.35.1 check-config /a.yml
+            --entrypoint amtool prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36 check-config /a.yml
       - name: build image passerelle
         run: docker build -t dsig-ai-gateway:ci app
       - name: scan image (Trivy, HIGH/CRITICAL corrigeables)
         run: |
-          for attempt in 1 2 3; do docker pull aquasec/trivy:0.77.0 && break; [[ "$attempt" -eq 3 ]] && exit 1; sleep $((attempt * 8)); done
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0             image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --no-progress dsig-ai-gateway:ci
+          for attempt in 1 2 3; do docker pull aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 && break; [[ "$attempt" -eq 3 ]] && exit 1; sleep $((attempt * 8)); done
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36             image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --no-progress dsig-ai-gateway:ci
       - name: SBOM CycloneDX de l'image (V13)
         run: |
           mkdir -p reports
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/reports:/out" aquasec/trivy:0.77.0             image --format cyclonedx --output /out/sbom-gateway.cdx.json --no-progress dsig-ai-gateway:ci
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/reports:/out" aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36             image --format cyclonedx --output /out/sbom-gateway.cdx.json --no-progress dsig-ai-gateway:ci
           python3 -c "import json;d=json.load(open('reports/sbom-gateway.cdx.json'));n=len(d.get('components',[]));print(n,'composants');assert n>50"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: sbom-gateway, path: reports/sbom-gateway.cdx.json }
@@ -186,7 +186,7 @@ jobs:
     # V22 : second passage en profil Enterprise contre PostgreSQL et Valkey réels (jetables).
     services:
       postgres:
-        image: pgvector/pgvector:1.0.0-pg17
+        image: pgvector/pgvector:1.0.0-pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
         env:
           POSTGRES_DB: dsig_gateway
           POSTGRES_USER: dsig_owner
@@ -196,7 +196,7 @@ jobs:
           --health-cmd "pg_isready -U dsig_owner -d dsig_gateway"
           --health-interval 5s --health-timeout 5s --health-retries 20
       valkey:
-        image: valkey/valkey:8.1.12-alpine
+        image: valkey/valkey:8.1.12-alpine@sha256:c3b7a10e8080c9de0c61791a78c791b293fa440e791d7b67bcd2be968f3446a7
         ports: ["6379:6379"]
         options: >-
           --health-cmd "valkey-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20

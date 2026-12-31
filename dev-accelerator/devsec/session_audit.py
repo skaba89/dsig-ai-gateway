@@ -6,6 +6,7 @@ dans le compte sans --utilisateur. Les motifs sont des signaux à relire, pas de
 """
 
 import argparse
+import fnmatch
 import hmac
 import json
 import os
@@ -68,6 +69,18 @@ _RULES = (
     ),
     (REVIEW, "changement de branche", re.compile(r"\bgit\b[^\n;|&]{0,300}\s(checkout|switch)\s+(?!--\s)")),
 )
+# Découpe en commandes simples, sans couper dans un texte entre guillemets.
+_PART = re.compile(r"""(?:"[^"]*"|'[^']*'|[^\n;|&"'])+""")
+_GET = re.compile(rf"(?i)(?<![\w./-]){skills._GET}")
+_SAVED = re.compile(
+    r"(?i)\s(?:--output(?:-document)?|-outfile|-[a-z]*o)(?:\s*=\s*|\s+)([^\s-]\S*)|(?<![\d&])>\s*([^\s&>]+)"
+)
+_VARIABLE = re.compile(rf"(?i)([a-z_]\w*)\s*=\s*[\"']?(?:\$\(|`)\s*{skills._GET}")
+_URL = re.compile(r"(?i)https?://[^\s?#]+/([^\s?#/]+)")
+_RUNNER = re.compile(r"(?i)((ba|z|da)?sh|python[\d.]*|node|perl|ruby|pwsh|powershell|source|\.)(\.exe)?\Z")
+_PREFIX = re.compile(r"(?i)(sudo|env|nohup|exec|nice|time|then|do|\w+=\S*|-\S+)\Z")
+_CD = re.compile(r"(?i)(?:(?:^|[\s;|&(])(?:cd|pushd|set-location)|\s-C)\s+(\"[^\"]+\"|'[^']+'|[^\s;|&()]+)")
+MAX_CD, MAX_BRACES, MAX_PATH = 8, 64, 4096
 # Tout autre nom est rendu par « autre » : un nom d'outil libre pourrait révéler un projet.
 _TOOLS = (
     _WRITE
@@ -201,19 +214,98 @@ def _command(data):
     return " ".join(map(str, value)) if isinstance(value, list) else str(value or "")
 
 
+def _base(word):
+    """Dernier élément d'un chemin, sans guillemets, comparable entre deux commandes."""
+    return re.split(r"[/\\]", word.strip("\"'`(){}"))[-1].lower()
+
+
+def _fetched_then_run(text, known):
+    """Vrai si un contenu téléchargé plus tôt est exécuté. known : noms déjà téléchargés, complété ici."""
+    found = False
+    for part in _PART.findall(text):
+        words = [x.strip("\"'") for x in part.split()]
+        while words and _PREFIX.match(words[0]) and not _VARIABLE.match(part.strip()):
+            words.pop(0)
+        if words and known:
+            head, rest = words[0], [x for x in words[1:] if x != "<"]
+            if _RUNNER.match(re.split(r"[/\\]", head)[-1]) or head.lower() == "eval":
+                # « -c » exécute la valeur suivante ; « -n » et « -m » n'exécutent pas le fichier cité.
+                while rest and rest[0].startswith("-") and not re.match(r"-[a-z]*[nm]\Z", rest[0]):
+                    rest.pop(0)
+                found |= bool(rest) and _base(rest[0].replace("$", "")) in known
+            elif re.search(r"[/\\]", head):
+                found |= _base(head) in known
+        for one in _VARIABLE.finditer(part):
+            known.add(one[1].lower())
+        if get := _GET.search(part):
+            saved = [x[1] or x[2] for x in _SAVED.finditer(part)]
+            remote = get[1].lower() == "wget" or re.search(r"\s(-[a-zA-Z]*O|--remote-name)\b", part)
+            if not saved and remote:
+                saved = [x[1] for x in _URL.finditer(part)]
+            known.update(x for x in map(_base, saved) if x and x not in ("-", "null", "stdout"))
+    return found
+
+
+def _braces(word):
+    """Variantes de « {a,b} ». Au-delà de la limite, le reste n'est pas développé."""
+    done, todo = [], [word]
+    while todo and len(done) + len(todo) < MAX_BRACES:
+        one = todo.pop()
+        found = re.search(r"\{([^{}]*,[^{}]*)\}", one)
+        if found:
+            todo += [one[: found.start()] + x + one[found.end() :] for x in found[1].split(",")]
+        else:
+            done.append(one)
+    return done + todo
+
+
+def _matches(pattern, target):
+    """Vrai si un chemin à motif peut désigner target ou son contenu. « * » seul ne désigne rien."""
+    parts, goal = (os.path.normcase(os.path.normpath(x)).split(os.sep) for x in (pattern, target))
+    parts = [x for n, x in enumerate(parts) if x != "**" or parts[n - 1 : n] != ["**"]]
+    at = {0}
+    for depth, name in enumerate(goal):
+        after, last = set(), depth == len(goal) - 1
+        for start in at:
+            while start < len(parts) and parts[start] == "**":
+                if not last:
+                    after.add(start)
+                start += 1
+            if start < len(parts) and fnmatch.fnmatchcase(name, parts[start].replace("[^", "[!")):
+                if not last or parts[start].strip("*?"):
+                    after.add(start + 1)
+        at = after
+    return bool(at)
+
+
+def _visited(text, start):
+    """Dossiers atteints par les « cd » et « -C » d'une commande, dans l'ordre."""
+    places = []
+    for found in _CD.finditer(text):
+        start = os.path.join(start, found[1].strip("\"'"))
+        places.append(start)
+        if len(places) == MAX_CD:
+            break
+    return places
+
+
 def _reaches(text, places, cwd, forbidden):
-    """Vrai si un chemin interdit est cité, en absolu ou depuis le dossier courant ou la racine."""
+    """Vrai si un chemin interdit est cité, en absolu ou depuis un dossier courant, visité ou racine."""
     if not forbidden:
         return False
     text = re.sub(r"\$\{?PWD\}?", ".", text)
     # Lu deux fois : les guillemets séparent des mots, ou disparaissent comme dans « 'sec'ret ».
     text_bis = re.sub(r"['\"\\]", "", text)
     words = {x for one in (text, text_bis) for x in re.split(r"[\s'\"=;|&<>()]+", one) if x}
-    full = {os.path.join(base, x) for x in words | set(places) for base in cwd}
+    words = {y for x in words | set(places) for y in (_braces(x) if "{" in x else [x])}
+    full = {os.path.join(base, x) for x in words for base in [*cwd, *_visited(text, cwd[0])]}
+    globs = [x for x in full if len(x) < MAX_PATH and re.search(r"[*?\[]", x)]
     for one in forbidden:
         targets = [os.path.join(base, one) for base in cwd]
         # Un chemin avec espaces n'est pas un mot : recherche directe, seulement s'il ressemble à un chemin.
         if (re.search(r"[\s/\\]", one) and one in text) or any(inside(x, targets) for x in full):
+            return True
+        if any(_matches(x, y) for x in globs for y in set(targets)):
             return True
     return False
 
@@ -295,7 +387,7 @@ def audit(path, agent, roots, *, forbidden=(), approved=None, salt=None, now=Non
 
     mcp, known = approvals() if approved is None else approved
     count, findings, rows, tokens = Counter(), Counter(), [], {}
-    pending, seen, results = {}, Counter(), Counter()
+    pending, seen, results, fetched = {}, Counter(), Counter(), set()
     cwd = branch = version = None
     stopped = False
     for event in events:
@@ -322,6 +414,8 @@ def audit(path, agent, roots, *, forbidden=(), approved=None, salt=None, now=Non
             notes = list(dict.fromkeys(judge(event, cwd, roots, forbidden, mcp, known)))
             pending[event["id"]] = event["outil"]
             data = event["entree"] if isinstance(event["entree"], dict) else {}
+            if event["outil"] in _SHELL and _fetched_then_run(skills.joined(_command(data)), fetched):
+                notes.append((REVIEW, "fichier téléchargé puis exécuté"))
             if event["outil"] in _SHELL | _WRITE:
                 # Codex joint le résultat à l'action : seule la demande sert à reconnaître une répétition.
                 asked = _command(data) or json.dumps(

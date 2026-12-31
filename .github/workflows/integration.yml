@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: pgvector/pgvector:1.0.0-pg17
+        image: pgvector/pgvector:1.0.0-pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
         env:
           POSTGRES_DB: dsig_gateway
           POSTGRES_USER: dsig_owner
@@ -27,7 +27,7 @@ jobs:
           --health-cmd "pg_isready -U dsig_owner -d dsig_gateway"
           --health-interval 5s --health-timeout 5s --health-retries 20
       valkey:
-        image: valkey/valkey:8.1.12-alpine
+        image: valkey/valkey:8.1.12-alpine@sha256:c3b7a10e8080c9de0c61791a78c791b293fa440e791d7b67bcd2be968f3446a7
         ports: ["6379:6379"]
         options: >-
           --health-cmd "valkey-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20
@@ -46,7 +46,7 @@ jobs:
       - name: V77 isolated encrypted PostgreSQL restore
         run: |
           set -Eeuo pipefail
-          image=$(docker image inspect --format '{{.Id}}' pgvector/pgvector:1.0.0-pg17)
+          image=$(docker image inspect --format '{{.Id}}' pgvector/pgvector:1.0.0-pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061)
           project=v72-ci-"${GITHUB_RUN_ID}"-demo
           src=$(docker run --name "$project-pg" -d --network none --pull=never \
             --tmpfs /var/lib/postgresql/data:rw,size=256m,mode=0700 \
