@@ -9,17 +9,17 @@ Windows réel n'a été essayé.
 
 | Mesure | Résultat |
 |---|---|
-| CI des neuf PR | @CI@ |
-| Tests du module | @TESTS@ |
-| 80 familles, Linux | @LINUX@ |
-| 80 familles, Windows | @WINDOWS@ |
-| Couverture des treize modules | 97 à 100 % des lignes, 94 à 100 % des branches, sauf `install_lab` |
-| `install_lab` | 57 % des lignes par les tests unitaires ; le reste s'exécute dans le laboratoire réel de la CI, sans mesure |
+| CI des neuf PR | 23 contrôles sur 23 verts pour chacune, sur le commit `1ac0869` pour PR-09 |
+| Tests du module | 584 en CI, 3 ignorés sous Linux, 4 sous Windows ; Python 3.10 à 3.14 |
+| 80 familles, Linux | 78 PASS, 1 SKIP, 1 NOT_TESTED (CI) |
+| 80 familles, Windows | 76 PASS, 2 SKIP, 2 NOT_TESTED (CI) |
+| Couverture des treize modules | 96 à 100 %, lignes et branches cumulées, laboratoire réel compris ; seuils de 95 % et 90 % respectés |
 | Régression V4.8, V5.0 et montants GNF | aucune |
 
 La plupart des familles utilisent des données fictives ; la preuve l'indique pour chacune.
 
-**Un résultat non obtenu n'est pas compté comme réussi.** T79 (assistants réels) reste NOT_TESTED. Sous Linux, T78 ne
+**Un résultat non obtenu n'est pas compté comme réussi.** T79 (assistants réels) reste NOT_TESTED, et T30
+(laboratoire `pip`) l'est aussi sous Windows. T80 est SKIP, car quelques tests ne valent que pour l'autre système. Sous Linux, T78 ne
 prouve que le lanceur : le script PowerShell 5.1 est exécuté par la CI Windows.
 
 ## Relecture

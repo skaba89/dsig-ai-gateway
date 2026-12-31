@@ -1,17 +1,42 @@
 {
  "schema": 1,
  "campagne": "DEVACC-V51-20261231",
- "source": "exécution locale provisoire",
+ "source": "exécution locale, compte administrateur",
  "environnements": [
   {
-   "nom": "linux",
-   "sha": "6ea015e836e90a1db87f7c5872bb0a114726b800",
-   "arbre_modifie": true,
+   "nom": "linux-local",
+   "sha": "1ac08695e895d21ba284d749c30523f185a60e67",
+   "arbre_modifie": false,
    "systeme": "Linux 6.18.44-fc-v5796",
-   "python": "3.13.18",
+   "python": "3.12.3",
    "git": "git version 2.43.0"
   }
  ],
+ "ci": {
+  "execution": "https://github.com/skaba89/dsig-ai-gateway/actions/runs/53025015727",
+  "sha_branche": "1ac08695e895d21ba284d749c30523f185a60e67",
+  "linux": {
+   "python": "3.12",
+   "tests": 584,
+   "ignores": 3,
+   "familles": {
+    "PASS": 78,
+    "SKIP": 1,
+    "NOT_TESTED": 1
+   }
+  },
+  "windows": {
+   "python": "3.12",
+   "tests": 584,
+   "ignores": 4,
+   "familles": {
+    "PASS": 76,
+    "SKIP": 2,
+    "NOT_TESTED": 2
+   }
+  },
+  "note": "Totaux lus dans les journaux. Le détail par famille est dans les artefacts preuves-linux et preuves-windows de cette exécution, non copiés ici."
+ },
  "tests": [
   {
    "id": "T01",
@@ -20,7 +45,7 @@
    "attendu": "manifestes, verrous, workflows et images lus",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "4 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.04
@@ -34,7 +59,7 @@
    "attendu": "toute graphie reconnue",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "2 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.01
@@ -48,7 +73,7 @@
    "attendu": "admise si version, empreinte et personne concordent",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "2 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -62,10 +87,10 @@
    "attendu": "refusée",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "2 tests, 0 échecs, 0 ignorés",
-     "duree_s": 0.02
+     "duree_s": 0.03
     }
    }
   },
@@ -76,7 +101,7 @@
    "attendu": "signalée",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "2 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -90,7 +115,7 @@
    "attendu": "aucun faux refus",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -104,7 +129,7 @@
    "attendu": "refusée, parents nommés",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.01
@@ -118,7 +143,7 @@
    "attendu": "refusée",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "2 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -132,7 +157,7 @@
    "attendu": "INCONNU, jamais sain",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "2 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.01
@@ -146,7 +171,7 @@
    "attendu": "incertitude signalée",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "2 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.01
@@ -160,7 +185,7 @@
    "attendu": "classe avec attestation",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.01
@@ -174,7 +199,7 @@
    "attendu": "UNVERIFIED, pas malveillant",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -188,7 +213,7 @@
    "attendu": "SUSPICIOUS",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -202,7 +227,7 @@
    "attendu": "signalé",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "2 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -216,7 +241,7 @@
    "attendu": "SUSPICIOUS ou UNVERIFIED",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -230,7 +255,7 @@
    "attendu": "refusée",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.01
@@ -244,7 +269,7 @@
    "attendu": "SUSPICIOUS",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "5 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -258,7 +283,7 @@
    "attendu": "SUSPICIOUS",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -272,7 +297,7 @@
    "attendu": "refusée",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.01
@@ -286,7 +311,7 @@
    "attendu": "jamais automatique",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -300,7 +325,7 @@
    "attendu": "aucun constat",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.01
@@ -314,7 +339,7 @@
    "attendu": "relecture exigée ou refus",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "2 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.01
@@ -328,7 +353,7 @@
    "attendu": "refusée",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -342,7 +367,7 @@
    "attendu": "refusées",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "2 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.01
@@ -356,7 +381,7 @@
    "attendu": "code au démarrage refusé",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.01
@@ -370,7 +395,7 @@
    "attendu": "à relire",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -384,10 +409,10 @@
    "attendu": "refusé",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "2 tests, 0 échecs, 0 ignorés",
-     "duree_s": 0.0
+     "duree_s": 0.01
     }
    }
   },
@@ -398,7 +423,7 @@
    "attendu": "refus avant épuisement",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.24
@@ -412,7 +437,7 @@
    "attendu": "aucune commande lancée",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "5 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.03
@@ -426,7 +451,7 @@
    "attendu": "comportement réel de pip mesuré",
    "simule": false,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "9 mesures réelles avec pip, réseau fermé",
      "duree_s": 0.0
@@ -440,7 +465,7 @@
    "attendu": "OK",
    "simule": false,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.03
@@ -454,7 +479,7 @@
    "attendu": "observé et accepté",
    "simule": false,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.03
@@ -468,7 +493,7 @@
    "attendu": "arrêté",
    "simule": false,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.05
@@ -482,7 +507,7 @@
    "attendu": "jamais exécuté",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -496,7 +521,7 @@
    "attendu": "signalé",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "2 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.01
@@ -510,7 +535,7 @@
    "attendu": "signalé",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "3 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.02
@@ -524,7 +549,7 @@
    "attendu": "suivi et signalé",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -538,10 +563,10 @@
    "attendu": "signalée",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
-     "duree_s": 0.01
+     "duree_s": 0.0
     }
    }
   },
@@ -552,7 +577,7 @@
    "attendu": "processus arrêté",
    "simule": false,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 2.03
@@ -566,7 +591,7 @@
    "attendu": "aucun marqueur écrit",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -580,7 +605,7 @@
    "attendu": "acceptée",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.01
@@ -594,7 +619,7 @@
    "attendu": "401",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -608,7 +633,7 @@
    "attendu": "401",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -622,7 +647,7 @@
    "attendu": "401",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -636,7 +661,7 @@
    "attendu": "403",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -650,7 +675,7 @@
    "attendu": "403",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -664,7 +689,7 @@
    "attendu": "identifiant volé inutile",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.51
@@ -678,10 +703,10 @@
    "attendu": "bloquée",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "4 tests, 0 échecs, 0 ignorés",
-     "duree_s": 0.11
+     "duree_s": 0.07
     }
    }
   },
@@ -692,7 +717,7 @@
    "attendu": "429",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -706,7 +731,7 @@
    "attendu": "ni réponse ni journal",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.5
@@ -720,7 +745,7 @@
    "attendu": "entrée valide",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.01
@@ -734,7 +759,7 @@
    "attendu": "doublon refusé",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -748,7 +773,7 @@
    "attendu": "effectif sur toutes les portes",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "6 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.01
@@ -762,7 +787,7 @@
    "attendu": "refusée",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "2 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.01
@@ -776,7 +801,7 @@
    "attendu": "une seule réussit",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.01
@@ -790,7 +815,7 @@
    "attendu": "signalées",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -804,7 +829,7 @@
    "attendu": "STALE, faits gardés",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -818,7 +843,7 @@
    "attendu": "refusée",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "2 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -832,7 +857,7 @@
    "attendu": "non exécuté",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -846,7 +871,7 @@
    "attendu": "complet et immuable",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "3 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -860,7 +885,7 @@
    "attendu": "signalé sans erreur",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.01
@@ -874,10 +899,10 @@
    "attendu": "listés, jamais lancés",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
-     "duree_s": 0.01
+     "duree_s": 0.0
     }
    }
   },
@@ -888,7 +913,7 @@
    "attendu": "lu",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.01
@@ -902,10 +927,10 @@
    "attendu": "lu",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
-     "duree_s": 0.06
+     "duree_s": 0.05
     }
    }
   },
@@ -916,7 +941,7 @@
    "attendu": "inventaire partiel",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.04
@@ -930,10 +955,10 @@
    "attendu": "signalées",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
-     "duree_s": 0.02
+     "duree_s": 0.01
     }
    }
   },
@@ -944,7 +969,7 @@
    "attendu": "lu",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.01
@@ -958,7 +983,7 @@
    "attendu": "lus",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.01
@@ -972,7 +997,7 @@
    "attendu": "signalée",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "SKIP",
      "observe": "2 tests, 0 échecs, 1 ignorés : droits POSIX, hors root",
      "duree_s": 0.01
@@ -986,7 +1011,7 @@
    "attendu": "jamais déclaré propre",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "2 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.05
@@ -1000,7 +1025,7 @@
    "attendu": "cinq niveaux",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "2 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.0
@@ -1014,7 +1039,7 @@
    "attendu": "détectée",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.04
@@ -1028,7 +1053,7 @@
    "attendu": "fichiers et environnements nommés",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.04
@@ -1042,7 +1067,7 @@
    "attendu": "originaux intacts",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.02
@@ -1056,7 +1081,7 @@
    "attendu": "aucune valeur",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
      "duree_s": 0.01
@@ -1070,10 +1095,10 @@
    "attendu": "non exécuté",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "1 tests, 0 échecs, 0 ignorés",
-     "duree_s": 0.03
+     "duree_s": 0.02
     }
    }
   },
@@ -1084,10 +1109,10 @@
    "attendu": "complet",
    "simule": true,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "2 tests, 0 échecs, 0 ignorés",
-     "duree_s": 0.14
+     "duree_s": 0.12
     }
    }
   },
@@ -1098,10 +1123,10 @@
    "attendu": "lanceur de l'environnement courant, script sans Python sous Windows",
    "simule": false,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "PASS",
      "observe": "aide affichée en UTF-8, code 2 conservé pour une commande inconnue",
-     "duree_s": 0.52
+     "duree_s": 0.48
     }
    }
   },
@@ -1112,10 +1137,10 @@
    "attendu": "crochet par contrat et binaires réels",
    "simule": false,
    "resultats": {
-    "linux": {
+    "linux-local": {
      "statut": "NOT_TESTED",
      "observe": "assistant absent de cet environnement",
-     "duree_s": 0.28
+     "duree_s": 0.25
     }
    }
   },
@@ -1126,10 +1151,10 @@
    "attendu": "toute la suite réussit, aucun test ignoré",
    "simule": false,
    "resultats": {
-    "linux": {
-     "statut": "FAIL",
-     "observe": "581 tests, 2 échecs, 5 ignorés : test_documents_have_valid_links (test_devsec_v51.Integration.test_documents_have_valid_links); test_every_v51_file_has_one_owner (test_devsec_v51.Integration.test_every_v51_file_has_one_owner)",
-     "duree_s": 38.87
+    "linux-local": {
+     "statut": "SKIP",
+     "observe": "584 tests, 0 échecs, 5 ignorés dans cet environnement Linux",
+     "duree_s": 40.69
     }
    }
   }
