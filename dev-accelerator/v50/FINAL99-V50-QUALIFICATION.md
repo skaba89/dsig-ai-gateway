@@ -27,14 +27,14 @@ Une relecture adverse, faite par un second agent sans accès au raisonnement de 
 reproductibles, dont trois bloquants. Une seconde passe a trouvé des contournements de certains correctifs. Les défauts
 des deux passes sont corrigés dans `14cb67b`, sauf les limites ci-dessous.
 
-Une troisième passe, faite par une autre session, a relu ces correctifs et trouvé d'autres défauts importants, **encore
-présents dans `main` tant que #267 n'est pas fusionnée** :
+Une troisième passe, faite par une autre session, a relu ces correctifs et trouvé d'autres défauts importants, **corrigés par
+#267, fusionnée le 31 décembre 2026** :
 
-- `bash -c "$(curl …)"` et les formes voisines ne sont pas détectées ;
-- les `CLAUDE.md` de sous-dossier, les sous-agents, les commandes et les fichiers joints aux skills échappent à la garde
+- `bash -c "$(curl …)"` et les formes voisines n'étaient pas détectées ;
+- les `CLAUDE.md` de sous-dossier, les sous-agents, les commandes et les fichiers joints aux skills échappaient à la garde
   des mémoires ;
-- une dépendance de skill déclarée sans version est acceptée ;
-- un montant à l'exposant extrême devient zéro sans erreur, et un identifiant suivi d'un espace peut être compté deux
+- une dépendance de skill déclarée sans version était acceptée ;
+- un montant à l'exposant extrême devenait zéro sans erreur, et un identifiant suivi d'un espace pouvait être compté deux
   fois.
 
 Les corrections de #267 ont été relues par l'auteur du code d'origine, sans défaut bloquant. **Aucune personne n'a relu
@@ -70,9 +70,9 @@ Ces notes sont une estimation de l'auteur d'après l'échelle ci-dessus, pas une
 | Update Signature Guard | GO pour les développeurs |
 | Compromised Key Registry | GO ; aucune clé n'est approuvée à ce jour |
 | CVE-2026-161333 | **NO-GO pour MCPHub Desktop**, sans correctif ; postes Windows à vérifier |
-| Agent Session Audit | GO, après #267, pour Claude Code et Codex, NO-GO pour Cursor |
-| Memory Change Guard | GO à l'essai sur un projet, après #267 |
-| Skill Review Evidence Gate | GO, après #267 ; elle refuse tous les skills tant qu'aucun n'est approuvé |
+| Agent Session Audit | GO pour Claude Code et Codex, NO-GO pour Cursor |
+| Memory Change Guard | GO à l'essai sur un projet |
+| Skill Review Evidence Gate | GO ; elle refuse tous les skills tant qu'aucun n'est approuvé |
 | Financial Reconciliation QA | GO pour les tests, **NO-GO dans une application** |
 | Montants GNF | GO technique, règles d'arrondi à valider |
 | Compatibilité Claude Code, Codex | GO sous Linux |
@@ -88,10 +88,9 @@ Ces notes sont une estimation de l'auteur d'après l'échelle ci-dessus, pas une
 
 ## Actions restantes
 
-1. Lancer `updates detect` sur chaque poste Windows ([guide](WINDOWS-POWERSHELL51-GUIDE.md)).
+1. Lancer `updates detect mcphub` sur chaque poste Windows ([guide](WINDOWS-POWERSHELL51-GUIDE.md)).
 2. Relire et approuver, ou refuser, les premières clés et les premiers skills.
 3. Faire valider les quatre points du [rapport financier](FINANCIAL-QA-REPORT.md) par un responsable métier.
-4. Relire et fusionner #267, puis #268 (avis GHSA-f897-62hf-6gxq).
-5. Actions GitHub désignées par empreinte : #268 pour le Dev Accelerator, #269 pour les autres workflows. Il reste les
-   images Docker, et le sort du reste de V4.9 à décider.
+4. Faire relire par une personne le code fusionné, en commençant par #267 (contrôles de sécurité et moteur financier).
+5. Désigner les images Docker par empreinte (actions GitHub : fait par #268 et #269) et décider du sort du reste de V4.9.
 6. Essayer Cursor, ou le retirer du périmètre.

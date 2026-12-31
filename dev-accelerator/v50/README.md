@@ -5,7 +5,7 @@ Six contrôles en lecture seule par défaut, sans dépendance ni service. À lan
 
 | Besoin | Commande | Détail |
 |---|---|---|
-| Voir les mises à jour, chercher un logiciel | `updates inventory`, `updates detect` | [signatures](UPDATE-SIGNATURE-SECURITY.md) |
+| Voir les mises à jour, chercher un logiciel | `updates inventory`, `updates detect NOM` | [signatures](UPDATE-SIGNATURE-SECURITY.md) |
 | Vérifier un paquet avant installation | `updates verify` | idem |
 | Contrôler les clés de signature | `keys verify`, `keys audit` | [révocation](SIGNING-KEY-REVOCATION-POLICY.md), [incident](SIGNING-KEY-INCIDENT-PLAYBOOK.md) |
 | Lire ou rafraîchir les avis CVE | `advisories show`, `advisories refresh` | [CVE-2026-161333](CVE-2026-161333-AUDIT.md) |
