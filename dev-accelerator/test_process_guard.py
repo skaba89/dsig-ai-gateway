@@ -32,12 +32,14 @@ with open('heartbeat', 'ab', buffering=0) as f:
 """
         parent = """
 import subprocess, sys, time
-subprocess.Popen([sys.executable, '-c', sys.argv[1]])
+subprocess.Popen([sys.executable, '-I', '-S', '-c', sys.argv[1]])
 time.sleep(30)
 """
+        # Windows lance ici trois Python à la suite : 3 s peuvent manquer sur une machine chargée.
+        limit = 8 if os.name == "nt" else 3
         with tempfile.TemporaryDirectory() as root:
             with self.assertRaises(subprocess.TimeoutExpired):
-                run_guarded([sys.executable, "-c", parent, grandchild], 3, cwd=root)
+                run_guarded([sys.executable, "-I", "-S", "-c", parent, grandchild], limit, cwd=root)
             marker = Path(root) / "heartbeat"
             time.sleep(0.2)
             before = marker.stat().st_size
