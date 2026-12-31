@@ -58,7 +58,7 @@ class Gpg(unittest.TestCase):
         cls.artifact = cls.folder / "paquet été.zip"
         cls.artifact.write_bytes(GOOD)
         past = ["--faked-system-time", "20200101T000000"]
-        # L'heure simulée repart à chaque appel : signer plus tard, sinon la clé semble « créée dans le futur ».
+        # L'heure simulée repart à chaque appel : signer plus tard, sinon la clé semble créée dans le futur.
         later = ["--faked-system-time", "20200101T010000"]
         cls.marks = {}
         for name, options, expire in (("ok", [], "2d"), ("vieille", past, "1d"), ("retiree", [], "2d")):
