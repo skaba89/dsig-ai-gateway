@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
-from devsec import mal, mcpgate, quarantine
+from devsec import configs, mal, mcpgate, quarantine
 from devsec.quarantine import APPROVED, BLOCKED, DISCOVERED, QUARANTINED, REVIEW, SUSPICIOUS
 
 UTC = timezone.utc  # noqa: UP017 (Python 3.10)
@@ -418,6 +418,29 @@ class Command(Folder):
         with mock.patch.object(quarantine, "base_registry", return_value=registry(entry(name="ote"))):
             code, out, _ = self.run_it("verify", "--base", "main")
         self.assertEqual((code, "supprimée" in out), (1, True))
+
+
+class Commands(unittest.TestCase):
+    def server(self, **conf):
+        return configs._server("claude", "projet", "x", conf, "essai")
+
+    def test_every_form_of_a_command_is_split(self):
+        words = ["uvx", "outil==1.0", "--x"]
+        for conf in (
+            {"command": "uvx", "args": words[1:]},
+            {"command": words},
+            {"command": "uvx outil==1.0 --x"},
+            {"command": "cmd", "args": ["/c", *words]},
+        ):
+            with self.subTest(conf):
+                server = self.server(**conf)
+                self.assertEqual((server.argv, server.package, server.version), (words, "outil", "1.0"))
+        self.assertEqual(self.server(command="C:\\outils\\uvx.exe x").argv, ["C:\\outils\\uvx.exe", "x"])
+        self.assertEqual(self.server(command="uvx 'mal cité").argv, ["uvx", "'mal", "cité"])
+
+    def test_address_and_command_together_are_undetermined(self):
+        both = {"url": "http://127.0.0.1:1/mcp", "command": "uvx"}
+        self.assertEqual(self.server(**both).transport, "inconnu")
 
 
 if __name__ == "__main__":

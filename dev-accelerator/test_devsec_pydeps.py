@@ -3,14 +3,13 @@
 import contextlib
 import io
 import json
-import sys
 import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 
-from devsec import mal, pydeps, quarantine
+from devsec import configs, mal, pydeps, quarantine
 
 UTC = timezone.utc  # noqa: UP017 (Python 3.10)
 NOW = datetime(2026, 12, 31, tzinfo=UTC)
@@ -20,7 +19,7 @@ REGISTRY = {
     "schema": 1,
     "entrees": [BAD | {"id": "pypi/fictif-malveillant", "malveillant": True, "avis": ["MAL-2026-1"]}],
 }
-TOML = unittest.skipUnless(sys.version_info >= (3, 11), "tomllib absent de Python 3.10")
+TOML = unittest.skipUnless(configs.tomllib, "tomllib absent de Python 3.10")
 
 
 def cache(**packages):
@@ -345,6 +344,12 @@ class Command(Project):
                 )
                 self.write("z/uv.lock", locked)
                 self.assertEqual(pydeps.public(self.rows()[0]), {"public"})
+
+    def test_unread_toml_keeps_names_local(self):
+        self.write("pyproject.toml", "[project]\n")
+        self.write("requirements.txt", "p==1\n")
+        with mock.patch.object(configs, "tomllib", None):
+            self.assertEqual(pydeps.public(self.rows()[0]), set())  # un index privé peut y être déclaré
 
     def test_public_wheel_index_is_not_private(self):
         self.write("requirements.txt", "--extra-index-url https://download.pytorch.org/whl/cpu\npublic==1\n")
