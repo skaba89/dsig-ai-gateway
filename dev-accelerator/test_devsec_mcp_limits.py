@@ -11,7 +11,8 @@ import threading
 import time
 import unittest
 
-from devsec.mcp_limits import Limits, Protect, Refusal, check_message
+from devsec.mcp_limits import CALL as APPEL
+from devsec.mcp_limits import CONTROL, STREAM, Limits, Protect, Refusal, check_message
 
 REAL = all(importlib.util.find_spec(x) for x in ("mcp", "uvicorn"))
 CALL = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
@@ -72,6 +73,10 @@ class App:
             await send({"type": "http.response.body", "body": part, "more_body": i < len(self.answer)})
 
 
+def busy(guard):
+    return {kind: dict(x) for kind, x in guard.active.items() if x}
+
+
 def run(app, client):
     return asyncio.run(asyncio.wait_for(client.to(app), 20))
 
@@ -89,9 +94,18 @@ class Settings(unittest.TestCase):
             {"call_seconds": float("nan")},
             {"calls": 2},
             {"streams": 1},
+            {"others": 1},
+            {"batch": 5},
         ):
             with self.subTest(change), self.assertRaises(ValueError):
                 Limits(**change)
+
+    def test_published_defaults(self):
+        """Valeurs du tableau de v49/README.md : les changer est une décision, pas un effet de bord."""
+        self.assertEqual(
+            Limits(),
+            Limits(1_000_000, 10, 0, 64, 50_000, 4_000_000, 60, 16, 4, 32, 8, 32, 8),
+        )
 
 
 class Messages(unittest.TestCase):
@@ -102,14 +116,22 @@ class Messages(unittest.TestCase):
         return seen.exception.reason
 
     def test_batches(self):
-        self.assertEqual(check_message(encode(CALL), Limits()), 1)
+        self.assertEqual(check_message(encode(CALL), Limits()), (APPEL, 1))
         self.assertIn("refusés", self.refused(encode([CALL])))
-        self.assertEqual(check_message(encode([CALL] * 5), Limits(batch=5)), 5)
-        self.refused(encode([CALL] * 6), batch=5)
-        self.refused(b"[]", batch=5)
+        self.assertEqual(check_message(encode([CALL] * 4), Limits(batch=4)), (APPEL, 4))
+        self.refused(encode([CALL] * 5), batch=4)
+        self.refused(b"[]", batch=4)
+
+    def test_kinds(self):
+        note, answer = {"jsonrpc": "2.0", "method": "notifications/cancelled"}, {"id": 1, "result": {}}
+        listen = CALL | {"method": "subscriptions/listen"}
+        for message, kind in ((note, CONTROL), (answer, CONTROL), (listen, STREAM), ({}, APPEL), (3, APPEL)):
+            with self.subTest(message):
+                self.assertEqual(check_message(encode(message), Limits()), (kind, 1))
+        self.assertEqual(check_message(encode([note, CALL, listen]), Limits(batch=4)), (APPEL, 2))
 
     def test_unreadable_messages(self):
-        for body in (b"", b"{", b"\xff\xfe", b"[" * 100_000, b"1" * 10_000):
+        for body in (b"", b"{", b"\xff\xfe", b"[" * 60, b"1" * 10_000):
             with self.subTest(body[:5]):
                 self.assertEqual(self.refused(body), "message illisible")
 
@@ -117,8 +139,15 @@ class Messages(unittest.TestCase):
         def nested(count):
             return b'{"a":' * count + b"1" + b"}" * count
 
-        self.assertEqual(check_message(nested(64), Limits()), 1)
+        self.assertEqual(check_message(nested(64), Limits()), (APPEL, 1))
         self.assertIn("imbriqué", self.refused(nested(65)))
+        self.assertIn("imbriqué", self.refused(b'{"a":' + b"[" * 64 + b"]" * 64 + b"}"))
+
+    def test_containers_are_counted_before_parsing(self):
+        body = b'{"a":[' + b",".join([b"[]"] * 49_998) + b"]}"
+        self.assertEqual(check_message(body, Limits()), (APPEL, 1))
+        self.assertIn("complexe", self.refused(body.replace(b"[]", b"[[]]", 1)))
+        self.refused(b"[" * 50_000)  # trop profond pour l'analyseur, selon la version de Python
 
 
 class Requests(unittest.TestCase):
@@ -130,7 +159,7 @@ class Requests(unittest.TestCase):
     def test_requests_without_body(self):
         app = App()
         self.assertEqual(run(Protect(app), Client(b"", method="DELETE", headers=[])).status, 200)
-        self.assertEqual(run(Protect(app), Client(method="GET", headers=[], peer=None)).status, 200)
+        self.assertEqual(run(Protect(app), Client(b"", method="GET", headers=[], peer=None)).status, 200)
 
     def test_oauth_form(self):
         form = [(b"Content-Type", b"application/x-www-form-urlencoded; charset=utf-8")]
@@ -146,6 +175,7 @@ class Requests(unittest.TestCase):
             (400, [(size, b"5"), (size, b"5")], []),
             (400, [(size, b"-5")], []),
             (415, [(packed, b"gzip")], []),
+            (415, [(packed, b"br")], []),
             (400, [], [encode([CALL])]),
         ):
             with self.subTest(status=status, headers=headers):
@@ -171,7 +201,7 @@ class Requests(unittest.TestCase):
         app = App()
         guard = Protect(app)
         self.assertEqual(run(guard, Client({"type": "http.disconnect"})).sent, [])
-        self.assertEqual((app.seen, dict(guard.active["appel"])), ([], {}))
+        self.assertEqual((app.seen, busy(guard)), ([], {}))
 
     def test_other_protocols(self):
         app = App()
@@ -204,7 +234,7 @@ class Replies(unittest.TestCase):
     def test_long_call(self):
         guard = Protect(App(wait=30), Limits(call_seconds=0.05))
         self.assertEqual(run(guard, Client(encode(CALL))).status, 504)
-        self.assertEqual(dict(guard.active["appel"]), {})
+        self.assertEqual(busy(guard), {})
 
         async def endless(scope, receive, send):
             await send({"type": "http.response.start", "status": 200, "headers": []})
@@ -214,6 +244,61 @@ class Replies(unittest.TestCase):
         client = run(Protect(endless, Limits(call_seconds=0.05)), Client(encode(CALL)))
         self.assertEqual((client.status, len(client.sent)), (200, 2))
 
+    def test_a_call_ignoring_its_cancellation_answers_in_time_and_keeps_its_slot(self):
+        async def deaf(scope, receive, send):
+            limit = time.monotonic() + 0.5
+            while time.monotonic() < limit:
+                with contextlib.suppress(asyncio.CancelledError):
+                    await asyncio.sleep(0.02)
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+
+        async def scenario():
+            guard, begin = Protect(deaf, Limits(call_seconds=0.05)), time.monotonic()
+            client = await Client(encode(CALL)).to(guard)
+            self.assertLess(time.monotonic() - begin, 0.4)
+            self.assertEqual((client.status, busy(guard)), (504, {"appel": {"a": 1}}))
+            await asyncio.sleep(0.8)
+            self.assertEqual((len(client.sent), busy(guard)), (2, {}))
+
+        asyncio.run(scenario())
+
+    def test_cancelled_request_frees_the_slot(self):
+        async def scenario():
+            guard = Protect(App(wait=30))
+            task = asyncio.create_task(Client(encode(CALL)).to(guard))
+            await asyncio.sleep(0.05)
+            self.assertEqual(busy(guard), {"appel": {"a": 1}})
+            task.cancel()
+            await asyncio.wait({task})
+            await asyncio.sleep(0.05)
+            self.assertTrue(task.cancelled())
+            self.assertEqual(busy(guard), {})
+
+        asyncio.run(scenario())
+
+    def test_large_body_is_sent_in_pieces(self):
+        client = run(Protect(App([b"x" * 200_000])), Client(encode(CALL)))
+        self.assertEqual(client.body, b"x" * 200_000)
+        self.assertLessEqual(max(len(x["body"]) for x in client.sent[1:]), 65_536)
+        self.assertEqual([x.get("more_body") for x in client.sent[1:]], [True] * 3 + [False])
+
+    def test_event_stream_headers_are_immediate(self):
+        async def stream(scope, receive, send):
+            self.assertEqual(scope["extensions"], {})
+            head = [(b"content-type", b"text/event-stream; charset=utf-8")]
+            await send({"type": "http.response.start", "status": 200, "headers": head})
+            await asyncio.sleep(30)
+
+        client = run(Protect(stream, Limits(call_seconds=0.05)), Client(encode(CALL)))
+        self.assertEqual((client.status, len(client.sent)), (200, 1))
+
+    def test_application_timeout_is_not_a_long_call(self):
+        async def broken(scope, receive, send):
+            raise asyncio.TimeoutError("base")  # noqa: UP041
+
+        with self.assertRaises(asyncio.TimeoutError):  # noqa: UP041
+            run(Protect(broken), Client(encode(CALL)))
+
     def test_application_errors_are_not_hidden_and_free_the_slot(self):
         async def broken(scope, receive, send):
             raise KeyError("panne")
@@ -221,7 +306,7 @@ class Replies(unittest.TestCase):
         guard = Protect(broken)
         with self.assertRaises(KeyError):
             run(guard, Client(encode(CALL)))
-        self.assertEqual(dict(guard.active["appel"]), {})
+        self.assertEqual(busy(guard), {})
 
 
 class Slots(unittest.TestCase):
@@ -237,23 +322,65 @@ class Slots(unittest.TestCase):
         clients = [Client(encode(CALL), peer=x) for x in "aaabb"]
         self.assertEqual(self.statuses(guard, *clients), [200, 200, 429, 200, 503])
         self.assertIn((b"retry-after", b"1"), clients[2].sent[0]["headers"])
-        self.assertEqual(dict(guard.active["appel"]), {})
+        self.assertEqual(busy(guard), {})
         self.assertEqual(run(guard, Client(encode(CALL))).status, 200)
 
     def test_streams_do_not_use_call_slots(self):
         guard = Protect(App(wait=0.1), Limits(calls=1, calls_per_client=1, streams=2, streams_per_client=1))
-        clients = [Client(method="GET", peer=x) for x in "aabc"] + [Client(encode(CALL))]
-        self.assertEqual(self.statuses(guard, *clients), [200, 429, 200, 503, 200])
+        sse, listen = [(b"accept", b"text/event-stream")], encode(CALL | {"method": "subscriptions/listen"})
+        clients = [Client(b"", method="GET", headers=sse, peer=x) for x in "aabc"]
+        clients += [Client(encode(CALL)), Client(listen), Client(b"", method="GET", headers=[])]
+        self.assertEqual(self.statuses(guard, *clients), [200, 429, 200, 503, 200, 429, 200])
+        self.assertEqual(busy(guard), {})
+
+    def test_listening_has_no_duration_or_size_limit(self):
+        guard = Protect(App([b"x" * 60] * 3, wait=0.2), Limits(call_seconds=0.05, response=100))
+        client = run(guard, Client(encode(CALL | {"method": "subscriptions/listen"})))
+        self.assertEqual((client.status, len(client.body)), (200, 180))
+
+    def test_a_busy_client_can_still_cancel_answer_and_leave(self):
+        guard = Protect(App(wait=0.1), Limits(calls_per_client=1))
+        clients = [Client(encode(CALL)), Client(encode(CALL)), Client(encode({"id": 1, "result": {}}))]
+        clients += [Client(encode({"method": "notifications/cancelled"})), Client(b"", method="DELETE")]
+        self.assertEqual(self.statuses(guard, *clients), [200, 429, 200, 200, 200])
+
+    def test_batch_uses_one_slot_per_call(self):
+        guard = Protect(App(wait=0.1), Limits(batch=3, calls_per_client=3))
+        clients = [Client(encode([CALL] * 2)), Client(encode([CALL] * 2)), Client(encode(CALL))]
+        self.assertEqual(self.statuses(guard, *clients), [200, 429, 200])
+
+    def test_receptions_are_bounded(self):
+        half = {"type": "http.request", "body": b"{", "more_body": True}
+        guard = Protect(App(), Limits(others=2, others_per_client=1, body_seconds=0.1))
+        clients = [Client(half, peer=x) for x in "aabc"]
+        self.assertEqual(sorted(self.statuses(guard, *clients)), [408, 408, 429, 503])
 
     def test_identity(self):
         guard = Protect(App(wait=0.1), Limits(calls_per_client=1), lambda scope: scope["headers"][-1][1])
         clients = [Client(encode(CALL), headers=[*JSON, (b"x-compte", x)]) for x in (b"a", b"a", b"b")]
         self.assertEqual(self.statuses(guard, *clients), [200, 429, 200])
 
+        async def slow_identity(scope):
+            return scope["headers"][-1][1]
+
+        guard = Protect(App(wait=0.1), Limits(calls_per_client=1), slow_identity)
+        for x in clients:
+            x.parts, x.sent = [encode(CALL)], []
+        self.assertEqual(self.statuses(guard, *clients), [200, 429, 200])
+
 
 INIT = {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "essai", "version": "1"}}
+MODERN = {"protocolVersion": "2026-07-28", "clientCapabilities": {}, "clientInfo": INIT["clientInfo"]}
 IDS = itertools.count(1)  # le SDK confond deux appels de même identifiant dans une session
-SMALL = Limits(body=50_000, body_seconds=1, response=100_000, call_seconds=2, calls=6, calls_per_client=3)
+SMALL = Limits(
+    body=50_000,
+    body_seconds=1,
+    response=100_000,
+    call_seconds=2,
+    calls=6,
+    calls_per_client=3,
+    others_per_client=3,
+)
 
 
 @unittest.skipUnless(REAL, "SDK MCP absent : essai fait par le laboratoire de la CI")
@@ -266,7 +393,7 @@ class RealServer(unittest.TestCase):
         cls.addClassCleanup(stop)
 
     @staticmethod
-    def start(protected):
+    def start(protected, whole=False):
         import uvicorn
         from mcp.server.mcpserver import MCPServer
 
@@ -281,7 +408,12 @@ class RealServer(unittest.TestCase):
         def remplir(octets: int) -> str:
             return "x" * octets
 
-        app = server.streamable_http_app(host="127.0.0.1")
+        @server.tool()
+        def bloquer(secondes: float) -> str:
+            time.sleep(secondes)
+            return "fini"
+
+        app = server.streamable_http_app(host="127.0.0.1", stateless_http=whole, json_response=whole)
         guard = Protect(app, SMALL, lambda scope: dict(scope["headers"]).get(b"x-compte", b"anonyme"))
         probe = socket.create_server(("127.0.0.1", 0))
         served = guard if protected else app
@@ -349,9 +481,9 @@ class RealServer(unittest.TestCase):
 
     def settled(self):
         limit = time.monotonic() + 5
-        while self.guard.active["appel"] and time.monotonic() < limit:
+        while busy(self.guard) and time.monotonic() < limit:
             time.sleep(0.02)
-        self.assertEqual(dict(self.guard.active["appel"]), {})
+        self.assertEqual(busy(self.guard), {})
 
     def test_huge_bodies(self):
         begin = time.monotonic()
@@ -364,7 +496,7 @@ class RealServer(unittest.TestCase):
     def test_slow_bodies(self):
         links = [self.raw("eve", "Content-Length: 100", start=b"{") for _ in range(3)]
         limit = time.monotonic() + 0.8
-        while self.guard.active["appel"][b"eve"] < 3 and time.monotonic() < limit:
+        while self.guard.active["reception"][b"eve"] < 3 and time.monotonic() < limit:
             time.sleep(0.01)
         self.assertEqual(self.post(CALL, "eve")[0], 429)
         self.served()
@@ -412,6 +544,71 @@ class RealServer(unittest.TestCase):
         self.assertLess(time.monotonic() - begin, 5)
         self.settled()
         self.served("anne")
+
+    def modern(self, method, account, **params):
+        """Appel du protocole 2026-07-28, sans session."""
+        meta = {f"io.modelcontextprotocol/{k}": v for k, v in MODERN.items()}
+        extra = {"MCP-Protocol-Version": MODERN["protocolVersion"], "Mcp-Method": method}
+        extra |= {"Mcp-Name": params["name"]} if "name" in params else {}
+        message = {"jsonrpc": "2.0", "id": next(IDS), "method": method, "params": params | {"_meta": meta}}
+        return self.post(message, account, **extra)
+
+    def test_synchronous_tool(self):
+        """Rien n'interrompt un outil synchrone : le client est libéré à temps, la place reste prise."""
+        begin = time.monotonic()
+        status, _, _ = self.modern("tools/call", "eve", name="bloquer", arguments={"secondes": 4})
+        self.assertEqual(status, 504)
+        self.assertLess(time.monotonic() - begin, 3)
+        self.assertEqual(self.guard.active["appel"][b"eve"], 1)
+        self.settled()
+
+    def test_listening_leaves_the_call_slots_free(self):
+        listen = {"notifications": {"toolsListChanged": True}}
+        links = []
+        meta = {f"io.modelcontextprotocol/{k}": v for k, v in MODERN.items()}
+        extra = {"MCP-Protocol-Version": MODERN["protocolVersion"], "Mcp-Method": "subscriptions/listen"}
+        for _ in range(3):
+            link = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+            self.addCleanup(link.close)
+            message = {"jsonrpc": "2.0", "id": next(IDS), "method": "subscriptions/listen"}
+            message["params"] = listen | {"_meta": meta}
+            link.request("POST", "/mcp", encode(message), self.headers("eve") | extra)
+            links.append((link, link.getresponse()))
+        self.assertEqual([x.status for _, x in links], [200] * 3)
+        time.sleep(SMALL.call_seconds + 0.2)
+        self.assertEqual(self.guard.active["flux"][b"eve"], 3)
+        self.assertEqual(self.modern("tools/list", "eve")[0], 200)
+        for link, answer in links:
+            answer.close()
+            link.close()
+        self.settled()
+
+    def test_unread_replies_keep_their_slot(self):
+        self.guard, self.port, stop = self.start(protected=True, whole=True)
+        self.addCleanup(stop)
+        self.guard.limits = Limits(call_seconds=2)
+        params = {"name": "remplir", "arguments": {"octets": 1_900_000}}
+        body = encode({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params})
+        link = socket.socket()
+        self.addCleanup(link.close)
+        link.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
+        link.connect(("127.0.0.1", self.port))
+        head = [f"{k}: {v}" for k, v in self.headers("eve").items()]
+        lines = ["POST /mcp HTTP/1.1", f"Host: 127.0.0.1:{self.port}", f"Content-Length: {len(body)}", *head]
+        link.sendall("\r\n".join(lines).encode() + b"\r\n\r\n" + body)
+        time.sleep(1)
+        self.assertEqual(self.guard.active["appel"][b"eve"], 1)
+        self.settled()
+
+    def test_stream_slot_is_freed_when_the_client_leaves(self):
+        session = self.open("eve")
+        link = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        link.request("GET", "/mcp", headers=self.headers("eve", session))
+        self.assertEqual(link.getresponse().status, 200)
+        self.assertEqual(self.guard.active["flux"][b"eve"], 1)
+        link.sock.close() if link.sock else None
+        link.close()
+        self.settled()
 
     def test_abrupt_disconnections(self):
         for _ in range(10):

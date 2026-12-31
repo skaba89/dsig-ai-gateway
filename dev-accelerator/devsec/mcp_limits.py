@@ -7,11 +7,13 @@ appels simultanés en trop. L'enveloppe n'authentifie personne et ses compteurs 
 """
 
 import asyncio
+import inspect
 import json
 from collections import Counter
-from contextlib import contextmanager
 from dataclasses import dataclass, fields
 
+CALL, STREAM, CONTROL, RECEPTION = "appel", "flux", "controle", "reception"
+CHUNK = 65_536
 MAX_BATCH = 100  # plafond retenu par le SDK TypeScript corrigé, GHSA-f897-62hf-6gxq
 
 
@@ -21,12 +23,17 @@ class Limits:
     body_seconds: float = 10  # pour recevoir tout le corps
     batch: int = 0  # 0 : tout lot refusé, le protocole les a retirés en 2025-06-18
     depth: int = 64
-    response: int = 4_000_000  # octets, hors flux GET
-    call_seconds: float = 60  # hors flux GET
+    containers: int = 50_000  # crochets et accolades ouvrants, y compris dans les textes
+    response: int = 4_000_000  # octets, hors flux
+    call_seconds: float = 60  # hors flux
     calls: int = 16
     calls_per_client: int = 4
-    streams: int = 32  # flux GET ouverts
+    streams: int = 32  # flux GET et subscriptions/listen
     streams_per_client: int = 8
+    # Deux compteurs de même taille : corps en cours de réception, puis messages de contrôle.
+    # Séparés des appels, sinon un client ne pourrait ni annuler ses appels ni leur répondre.
+    others: int = 32
+    others_per_client: int = 8
 
     def __post_init__(self):
         for item in fields(self):
@@ -37,8 +44,11 @@ class Limits:
                 raise ValueError(f"limite invalide : {item.name}")
         if self.batch > MAX_BATCH:
             raise ValueError(f"un lot ne dépasse jamais {MAX_BATCH} messages")
-        if self.calls_per_client > self.calls or self.streams_per_client > self.streams:
-            raise ValueError("la part d'un client dépasse le total")
+        for name in ("calls", "streams", "others"):
+            if getattr(self, f"{name}_per_client") > getattr(self, name):
+                raise ValueError("la part d'un client dépasse le total")
+        if self.batch > self.calls_per_client:
+            raise ValueError("un lot plein dépasserait toujours la part d'un client")
 
 
 class Refusal(Exception):
@@ -50,7 +60,9 @@ class Refusal(Exception):
 
 
 def check_message(body, limits):
-    """Nombre de messages JSON-RPC du corps, ou Refusal."""
+    """(compteur, nombre de places) du corps JSON, ou Refusal."""
+    if body.count(b"[") + body.count(b"{") > limits.containers:  # avant l'analyse, qui bloquerait le serveur
+        raise Refusal(400, "message trop complexe")
     try:
         data = json.loads(body.decode("utf-8"))
     except (ValueError, RecursionError):
@@ -66,7 +78,12 @@ def check_message(body, limits):
         if depth > limits.depth:
             raise Refusal(400, "message trop imbriqué")
         level = [y for x in level for y in (x.values() if isinstance(x, dict) else x)]
-    return len(data) if isinstance(data, list) else 1
+    messages = data if isinstance(data, list) else [data]
+    # Un appel porte une méthode et un identifiant ; sinon notification ou réponse du client.
+    calls = sum(not isinstance(x, dict) or ("method" in x) == ("id" in x) for x in messages)
+    if isinstance(data, dict) and calls and data.get("method") == "subscriptions/listen":
+        return STREAM, 1
+    return (CALL, calls) if calls else (CONTROL, 1)
 
 
 async def read_body(scope, receive, limits):
@@ -103,57 +120,65 @@ def _header(headers, name):
 
 
 class _Reply:
-    """Relaie la réponse en comptant ses octets. Le début est retenu jusqu'au premier morceau du corps."""
+    """Relaie la réponse en comptant ses octets, par morceaux pour que le serveur HTTP freine l'envoi.
+
+    Hors flux SSE, le début attend le premier morceau : un refus propre reste ainsi possible.
+    """
 
     def __init__(self, send, limit):
         self.send, self.limit = send, limit
-        self.size, self.start, self.started, self.exceeded = 0, None, False, False
+        self.size, self.start, self.started, self.exceeded, self.closed = 0, None, False, False, False
+
+    async def _begin(self):
+        start, self.start, self.started = self.start, None, True
+        await self.send(start)
 
     async def __call__(self, event):
+        if self.closed:
+            raise RuntimeError("appel abandonné")
         if event["type"] == "http.response.start":
             self.start = event
+            if any(x.startswith(b"text/event-stream") for x in _header(event["headers"], b"content-type")):
+                await self._begin()
             return
-        self.size += len(event.get("body", b""))
+        body = event.get("body", b"")
+        self.size += len(body)
         if self.exceeded or self.size > self.limit:
             self.exceeded = True
             raise RuntimeError("réponse trop grande")
         if self.start:
-            start, self.start, self.started = self.start, None, True
-            await self.send(start)
-        await self.send(event)
+            await self._begin()
+        while len(body) > CHUNK:
+            await self.send({"type": "http.response.body", "body": body[:CHUNK], "more_body": True})
+            body = body[CHUNK:]
+        await self.send({**event, "body": body})
 
 
 class Protect:
-    """Enveloppe ASGI. identity(scope) rend le client à compter, par défaut son adresse.
-
-    Derrière un mandataire, toutes les adresses sont celles du mandataire : fournir identity.
-    """
+    """Enveloppe ASGI. identity(scope), synchrone ou non, nomme le client à compter (défaut : adresse)."""
 
     def __init__(self, app, limits=None, identity=None):
         self.app, self.limits = app, limits or Limits()
         self.identity = identity or (lambda scope: (scope.get("client") or ("inconnu",))[0])
-        self.active = {"appel": Counter(), "flux": Counter()}
+        self.active = {x: Counter() for x in (CALL, STREAM, CONTROL, RECEPTION)}
+        self._tasks = set()
 
-    @contextmanager
-    def _slot(self, kind, client):
-        """Une place, sans file d'attente : attendre garderait la mémoire occupée."""
-        total, share = (
-            (self.limits.calls, self.limits.calls_per_client)
-            if kind == "appel"
-            else (self.limits.streams, self.limits.streams_per_client)
-        )
+    def _take(self, kind, client, places=1):
+        """Prend des places et rend la fonction qui les libère. Sans file : attendre occuperait la mémoire."""
+        name = {CALL: "calls", STREAM: "streams"}.get(kind, "others")
         table = self.active[kind]
-        if table[client] >= share:
-            raise Refusal(429, "trop d'appels simultanés pour ce client", retry=1)
-        if sum(table.values()) >= total:
+        if table[client] + places > getattr(self.limits, f"{name}_per_client"):
+            raise Refusal(429, "trop de requêtes simultanées pour ce client", retry=1)
+        if sum(table.values()) + places > getattr(self.limits, name):
             raise Refusal(503, "serveur occupé", retry=1)
-        table[client] += 1
-        try:
-            yield
-        finally:
-            table[client] -= 1
+        table[client] += places
+
+        def release(_=None):
+            table[client] -= places
             if not table[client]:
                 del table[client]
+
+        return release
 
     async def __call__(self, scope, receive, send):
         if scope["type"] == "lifespan":
@@ -161,38 +186,66 @@ class Protect:
         if scope["type"] != "http":  # MCP n'emploie pas WebSocket
             return await send({"type": "websocket.close", "code": 1008})
         try:
-            if scope["method"] == "GET":
-                with self._slot("flux", self.identity(scope)):
-                    return await self.app(scope, receive, send)
-            with self._slot("appel", self.identity(scope)):
-                await self._call(scope, receive, send)
+            client = self.identity(scope)
+            if inspect.isawaitable(client):
+                client = await client
+            await self._serve(scope, receive, send, client)
         except Refusal as refusal:
             await _refuse(scope, send, refusal)
 
-    async def _call(self, scope, receive, send):
-        body = await read_body(scope, receive, self.limits)
+    async def _serve(self, scope, receive, send, client):
+        release = self._take(RECEPTION, client)
+        try:
+            body = await read_body(scope, receive, self.limits)
+        finally:
+            release()
         if body is None:
             return
-        form = [x.partition(b";")[0].strip().lower() for x in _header(scope["headers"], b"content-type")]
-        if body and form != [b"application/x-www-form-urlencoded"]:  # échange de jetons OAuth
-            check_message(body, self.limits)
+        kind, places = self._classify(scope, body)
+        release = self._take(kind, client, places)
         pending = [{"type": "http.request", "body": body, "more_body": False}]
 
         async def replay():
             return pending.pop() if pending else await receive()
 
-        reply = _Reply(send, self.limits.response)
+        stream = kind == STREAM
+        reply = _Reply(send, float("inf") if stream else self.limits.response)
+        # Sans extensions, l'application ne peut pas envoyer un fichier hors du décompte.
+        task = asyncio.ensure_future(self.app({**scope, "extensions": {}}, replay, reply))
+        self._tasks.add(task)
+        # Les places restent prises tant que l'application tourne, même abandonnée : sinon les outils
+        # synchrones, que rien n'interrompt, s'accumuleraient.
+        task.add_done_callback(release)
+        task.add_done_callback(self._tasks.discard)
         try:
-            await asyncio.wait_for(self.app(scope, replay, reply), self.limits.call_seconds)
-        except asyncio.TimeoutError:  # noqa: UP041
-            if not reply.started:
-                raise Refusal(504, "appel trop long") from None
-        except Exception:
-            if not reply.exceeded:
-                raise
+            done, _ = await asyncio.wait({task}, timeout=None if stream else self.limits.call_seconds)
+        finally:
+            if not task.done():
+                reply.closed = True
+                task.add_done_callback(lambda x: x.cancelled() or x.exception())
+                task.cancel()
         # Réponse déjà commencée : la laisser incomplète fait fermer la connexion par le serveur HTTP.
-        if reply.exceeded and not reply.started:
-            raise Refusal(500, "réponse trop grande")
+        if not done:
+            if not reply.started:
+                raise Refusal(504, "appel trop long")
+        elif not reply.exceeded:
+            task.result()
+        else:
+            task.cancelled() or task.exception()
+            if not reply.started:
+                raise Refusal(500, "réponse trop grande")
+
+    def _classify(self, scope, body):
+        head = scope["headers"]
+        if scope["method"] == "GET":
+            wanted = b",".join(_header(head, b"accept")).lower()
+            return (STREAM if b"text/event-stream" in wanted else CONTROL), 1
+        if scope["method"] != "POST":
+            return CONTROL, 1
+        form = [x.partition(b";")[0].strip().lower() for x in _header(head, b"content-type")]
+        if not body or form == [b"application/x-www-form-urlencoded"]:  # échange de jetons OAuth
+            return CALL, 1
+        return check_message(body, self.limits)
 
 
 async def _refuse(scope, send, refusal):
