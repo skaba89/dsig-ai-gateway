@@ -13,6 +13,8 @@ La [matrice exhaustive](owners.json) complète docs/OWNERSHIP.md. Toute extensio
 
 ## Utilisation
 
+Contrôles de sécurité, sessions, mémoires, skills et montants : voir [V5.0](v50/README.md).
+
 Consulter [les assistants et MCP](ASSISTANTS.md), [l'installation et le rollback](INSTALL.md) et [le moteur](ENGINE.md) dans leurs lots respectifs. Commencer sans installation.
 
 ```sh
