@@ -1,0 +1,1162 @@
+{
+ "schema": 1,
+ "campagne": "DEVACC-V51-20261231",
+ "source": "exécution locale, compte administrateur",
+ "environnements": [
+  {
+   "nom": "linux-local",
+   "sha": "1ac08695e895d21ba284d749c30523f185a60e67",
+   "arbre_modifie": false,
+   "systeme": "Linux 6.18.44-fc-v5796",
+   "python": "3.12.3",
+   "git": "git version 2.43.0"
+  }
+ ],
+ "ci": {
+  "execution": "https://github.com/skaba89/dsig-ai-gateway/actions/runs/53025015727",
+  "sha_branche": "1ac08695e895d21ba284d749c30523f185a60e67",
+  "linux": {
+   "python": "3.12",
+   "tests": 584,
+   "ignores": 3,
+   "familles": {
+    "PASS": 78,
+    "SKIP": 1,
+    "NOT_TESTED": 1
+   }
+  },
+  "windows": {
+   "python": "3.12",
+   "tests": 584,
+   "ignores": 4,
+   "familles": {
+    "PASS": 76,
+    "SKIP": 2,
+    "NOT_TESTED": 2
+   }
+  },
+  "note": "Totaux lus dans les journaux. Le détail par famille est dans les artefacts preuves-linux et preuves-windows de cette exécution, non copiés ici."
+ },
+ "tests": [
+  {
+   "id": "T01",
+   "famille": "Inventaire Python",
+   "commande": "python -m unittest test_devsec_pydeps.Inventory.test_requirements test_devsec_pydeps.Inventory.test_workflows_and_dockerfiles test_devsec_pydeps.Inventory.test_other_names_mcp_and_pipfile test_devsec_pydeps.Inventory.test_pyproject",
+   "attendu": "manifestes, verrous, workflows et images lus",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "4 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.04
+    }
+   }
+  },
+  {
+   "id": "T02",
+   "famille": "Normalisation",
+   "commande": "python -m unittest test_devsec_pydeps.Inventory.test_normalization test_devsec_quarantine.Decisions.test_blocked_whatever_the_spelling",
+   "attendu": "toute graphie reconnue",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "2 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.01
+    }
+   }
+  },
+  {
+   "id": "T03",
+   "famille": "Dépendance approuvée",
+   "commande": "python -m unittest test_devsec_pydeps.Judgement.test_incorrect_hash_and_approval test_devsec_quarantine.Decisions.test_approval_is_tied_to_version_hash_and_date",
+   "attendu": "admise si version, empreinte et personne concordent",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "2 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T04",
+   "famille": "Dépendance interdite",
+   "commande": "python -m unittest test_devsec_quarantine.Decisions.test_published_registry test_devsec_pydeps.Command.test_actions",
+   "attendu": "refusée",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "2 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.03
+    }
+   }
+  },
+  {
+   "id": "T05",
+   "famille": "Version affectée",
+   "commande": "python -m unittest test_devsec_pydeps.Judgement.test_affected_and_unaffected_versions test_devsec_quarantine.Decisions.test_versions",
+   "attendu": "signalée",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "2 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T06",
+   "famille": "Version non affectée",
+   "commande": "python -m unittest test_devsec_pydeps.Judgement.test_affected_and_unaffected_versions",
+   "attendu": "aucun faux refus",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T07",
+   "famille": "Transitive interdite",
+   "commande": "python -m unittest test_devsec_pydeps.Inventory.test_locks_name_transitive_parents",
+   "attendu": "refusée, parents nommés",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.01
+    }
+   }
+  },
+  {
+   "id": "T08",
+   "famille": "Empreinte incorrecte",
+   "commande": "python -m unittest test_devsec_pydeps.Judgement.test_incorrect_hash_and_approval test_devsec_quarantine.Decisions.test_known_archive_under_another_name",
+   "attendu": "refusée",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "2 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T09",
+   "famille": "Avis indisponible",
+   "commande": "python -m unittest test_devsec_pydeps.Command.test_unavailable_advisories test_devsec_pydeps.Judgement.test_unknown_is_never_clean",
+   "attendu": "INCONNU, jamais sain",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "2 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.01
+    }
+   }
+  },
+  {
+   "id": "T10",
+   "famille": "Faux positif et inventaire incomplet",
+   "commande": "python -m unittest test_devsec_pydeps.Inventory.test_broken_file_is_never_an_absence test_devsec_pydeps.Judgement.test_exposure",
+   "attendu": "incertitude signalée",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "2 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.01
+    }
+   }
+  },
+  {
+   "id": "T11",
+   "famille": "Identité vérifiée",
+   "commande": "python -m unittest test_devsec_mcp_identity.Classes.test_verified_identities",
+   "attendu": "classe avec attestation",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.01
+    }
+   }
+  },
+  {
+   "id": "T12",
+   "famille": "Éditeur inconnu",
+   "commande": "python -m unittest test_devsec_mcp_identity.Classes.test_unknown_publisher_is_unverified_not_malicious",
+   "attendu": "UNVERIFIED, pas malveillant",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T13",
+   "famille": "Dépôt contradictoire",
+   "commande": "python -m unittest test_devsec_mcp_identity.Classes.test_contradictory_repository",
+   "attendu": "SUSPICIOUS",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T14",
+   "famille": "Nom similaire",
+   "commande": "python -m unittest test_devsec_mcp_identity.Names.test_similar_names test_devsec_mcp_identity.Names.test_distance",
+   "attendu": "signalé",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "2 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T15",
+   "famille": "Affiliation non démontrée",
+   "commande": "python -m unittest test_devsec_mcp_identity.Classes.test_unproven_affiliation",
+   "attendu": "SUSPICIOUS ou UNVERIFIED",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T16",
+   "famille": "Version non verrouillée",
+   "commande": "python -m unittest test_devsec_mcp_identity.Admission.test_unapproved_configurations",
+   "attendu": "refusée",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.01
+    }
+   }
+  },
+  {
+   "id": "T17",
+   "famille": "Provenance incorrecte",
+   "commande": "python -m unittest test_devsec_mcp_identity.Classes.test_incorrect_provenance test_devsec_mcp_identity.Provenance",
+   "attendu": "SUSPICIOUS",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "5 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T18",
+   "famille": "Empreinte MCP incorrecte",
+   "commande": "python -m unittest test_devsec_mcp_identity.Classes.test_incorrect_hash",
+   "attendu": "SUSPICIOUS",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T19",
+   "famille": "Configuration non approuvée",
+   "commande": "python -m unittest test_devsec_mcp_identity.Admission.test_unapproved_configurations",
+   "attendu": "refusée",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.01
+    }
+   }
+  },
+  {
+   "id": "T20",
+   "famille": "Approbation humaine",
+   "commande": "python -m unittest test_devsec_mcp_identity.Admission.test_approval_stays_human",
+   "attendu": "jamais automatique",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T21",
+   "famille": "Wheel synthétique",
+   "commande": "python -m unittest test_devsec_install.Wheel.test_harmless_wheel",
+   "attendu": "aucun constat",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.01
+    }
+   }
+  },
+  {
+   "id": "T22",
+   "famille": "Archive source",
+   "commande": "python -m unittest test_devsec_install.Source.test_harmless_source_still_needs_review test_devsec_install.Source.test_setup_script",
+   "attendu": "relecture exigée ou refus",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "2 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.01
+    }
+   }
+  },
+  {
+   "id": "T23",
+   "famille": "Dépendance de construction interdite",
+   "commande": "python -m unittest test_devsec_install.Source.test_forbidden_build_dependency",
+   "attendu": "refusée",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T24",
+   "famille": "Métadonnées incohérentes",
+   "commande": "python -m unittest test_devsec_install.Wheel.test_metadata_must_match_the_name test_devsec_install.Wheel.test_record",
+   "attendu": "refusées",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "2 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.01
+    }
+   }
+  },
+  {
+   "id": "T25",
+   "famille": "Fichier .pth",
+   "commande": "python -m unittest test_devsec_install.Wheel.test_startup_code",
+   "attendu": "code au démarrage refusé",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.01
+    }
+   }
+  },
+  {
+   "id": "T26",
+   "famille": "Point d'entrée non approuvé",
+   "commande": "python -m unittest test_devsec_install.Wheel.test_entry_points_native_code_and_data",
+   "attendu": "à relire",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T27",
+   "famille": "Chemin invalide",
+   "commande": "python -m unittest test_devsec_install.Archive.test_invalid_paths test_devsec_install.Archive.test_links_duplicates_and_encryption",
+   "attendu": "refusé",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "2 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.01
+    }
+   }
+  },
+  {
+   "id": "T28",
+   "famille": "Limite de décompression",
+   "commande": "python -m unittest test_devsec_install.Archive.test_decompression_limits",
+   "attendu": "refus avant épuisement",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.24
+    }
+   }
+  },
+  {
+   "id": "T29",
+   "famille": "Refus avant installation",
+   "commande": "python -m unittest test_devsec_install.Guard.test_refusal test_devsec_install.Guard.test_everyday_commands_do_not_slip_through test_devsec_install.Guard.test_malformed_registry_refuses test_devsec_install.Guard.test_assistant_hook test_devsec_install.Guard.test_isolated_install_refuses_quarantined_pins",
+   "attendu": "aucune commande lancée",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "5 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.03
+    }
+   }
+  },
+  {
+   "id": "T30",
+   "famille": "Qualification isolée",
+   "commande": "unshare -n python -m devsec.install_lab --sortie installation.json",
+   "attendu": "comportement réel de pip mesuré",
+   "simule": false,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "9 mesures réelles avec pip, réseau fermé",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T31",
+   "famille": "Import normal",
+   "commande": "python -m unittest test_devsec_import_guard.Trial.test_normal_import",
+   "attendu": "OK",
+   "simule": false,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.03
+    }
+   }
+  },
+  {
+   "id": "T32",
+   "famille": "Effet autorisé",
+   "commande": "python -m unittest test_devsec_import_guard.Trial.test_allowed_effect",
+   "attendu": "observé et accepté",
+   "simule": false,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.03
+    }
+   }
+  },
+  {
+   "id": "T33",
+   "famille": "Effet interdit",
+   "commande": "python -m unittest test_devsec_import_guard.Trial.test_hidden_effect_is_stopped_at_run_time",
+   "attendu": "arrêté",
+   "simule": false,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.05
+    }
+   }
+  },
+  {
+   "id": "T34",
+   "famille": "Module non approuvé",
+   "commande": "python -m unittest test_devsec_import_guard.Trial.test_unapproved_content_is_never_run",
+   "attendu": "jamais exécuté",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T35",
+   "famille": "Masquage local",
+   "commande": "python -m unittest test_devsec_import_guard.Surface.test_local_shadowing test_devsec_import_guard.Reading.test_a_fake_standard_module_hides_nothing",
+   "attendu": "signalé",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "2 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.01
+    }
+   }
+  },
+  {
+   "id": "T36",
+   "famille": "Chemin de résolution inattendu",
+   "commande": "python -m unittest test_devsec_import_guard.Surface.test_local_shadowing test_devsec_import_guard.Surface.test_a_file_outside_the_import_path_hides_nothing test_devsec_install.Wheel.test_unusual_install_folders",
+   "attendu": "signalé",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "3 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.02
+    }
+   }
+  },
+  {
+   "id": "T37",
+   "famille": "Import transitif interdit",
+   "commande": "python -m unittest test_devsec_import_guard.Reading.test_effects_in_sibling_modules",
+   "attendu": "suivi et signalé",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T38",
+   "famille": "Personnalisation Python",
+   "commande": "python -m unittest test_devsec_import_guard.Surface.test_python_customization",
+   "attendu": "signalée",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T39",
+   "famille": "Délai dépassé",
+   "commande": "python -m unittest test_devsec_import_guard.Trial.test_timeout_error_and_crash",
+   "attendu": "processus arrêté",
+   "simule": false,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 2.03
+    }
+   }
+  },
+  {
+   "id": "T40",
+   "famille": "Refus avant exécution",
+   "commande": "python -m unittest test_devsec_import_guard.Trial.test_forbidden_effect_is_refused_before_execution",
+   "attendu": "aucun marqueur écrit",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T41",
+   "famille": "Authentification valide",
+   "commande": "python -m unittest test_devsec_mcp_auth.Tokens.test_valid_authentication",
+   "attendu": "acceptée",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.01
+    }
+   }
+  },
+  {
+   "id": "T42",
+   "famille": "Authentification absente",
+   "commande": "python -m unittest test_devsec_mcp_auth.Tokens.test_missing_authentication",
+   "attendu": "401",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T43",
+   "famille": "Jeton expiré",
+   "commande": "python -m unittest test_devsec_mcp_auth.Tokens.test_invalid_tokens",
+   "attendu": "401",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T44",
+   "famille": "Audience incorrecte",
+   "commande": "python -m unittest test_devsec_mcp_auth.Tokens.test_invalid_tokens",
+   "attendu": "401",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T45",
+   "famille": "Portée insuffisante",
+   "commande": "python -m unittest test_devsec_mcp_auth.Tokens.test_scopes",
+   "attendu": "403",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T46",
+   "famille": "Écriture refusée",
+   "commande": "python -m unittest test_devsec_mcp_auth.Tokens.test_write_is_refused_without_its_own_scope",
+   "attendu": "403",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T47",
+   "famille": "Isolation entre sessions",
+   "commande": "python -m unittest test_devsec_mcp_auth.Server.test_sessions_are_bound_to_the_authenticated_user",
+   "attendu": "identifiant volé inutile",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.51
+    }
+   }
+  },
+  {
+   "id": "T48",
+   "famille": "Exposition réseau non conforme",
+   "commande": "python -m unittest test_devsec_mcp_auth.Exposure.test_compose test_devsec_mcp_auth.Exposure.test_compose_forms_that_hid_a_port test_devsec_mcp_auth.Exposure.test_declared_servers test_devsec_mcp_auth.Exposure.test_published_ports",
+   "attendu": "bloquée",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "4 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.07
+    }
+   }
+  },
+  {
+   "id": "T49",
+   "famille": "Limitation des requêtes",
+   "commande": "python -m unittest test_devsec_mcp_auth.Tokens.test_rate_limits",
+   "attendu": "429",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T50",
+   "famille": "Absence de fuite de secrets",
+   "commande": "python -m unittest test_devsec_mcp_auth.Server.test_no_secret_in_answers_or_logs",
+   "attendu": "ni réponse ni journal",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.5
+    }
+   }
+  },
+  {
+   "id": "T51",
+   "famille": "Ajout au registre",
+   "commande": "python -m unittest test_devsec_quarantine.Files.test_add",
+   "attendu": "entrée valide",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.01
+    }
+   }
+  },
+  {
+   "id": "T52",
+   "famille": "Déduplication",
+   "commande": "python -m unittest test_devsec_quarantine.Files.test_duplicates",
+   "attendu": "doublon refusé",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T53",
+   "famille": "Blocage",
+   "commande": "python -m unittest test_devsec_quarantine.Decisions.test_a_local_exception_never_readmits test_devsec_install.Guard.test_refusal test_devsec_install.Guard.test_isolated_install_refuses_quarantined_pins test_devsec_install.Wheel.test_hash_and_quarantine test_devsec_install.Wheel.test_dependencies test_devsec_mcp_identity.Classes.test_refused_by_a_registry",
+   "attendu": "effectif sur toutes les portes",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "6 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.01
+    }
+   }
+  },
+  {
+   "id": "T54",
+   "famille": "Transition invalide",
+   "commande": "python -m unittest test_devsec_quarantine.Files.test_invalid_transitions test_devsec_quarantine.Validation.test_history",
+   "attendu": "refusée",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "2 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.01
+    }
+   }
+  },
+  {
+   "id": "T55",
+   "famille": "Modification concurrente",
+   "commande": "python -m unittest test_devsec_quarantine.Files.test_concurrent_changes",
+   "attendu": "une seule réussit",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.01
+    }
+   }
+  },
+  {
+   "id": "T56",
+   "famille": "Sources contradictoires",
+   "commande": "python -m unittest test_devsec_quarantine.Advisory.test_contradiction",
+   "attendu": "signalées",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T57",
+   "famille": "Cache obsolète",
+   "commande": "python -m unittest test_devsec_quarantine.Advisory.test_stale_cache_keeps_the_facts",
+   "attendu": "STALE, faits gardés",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T58",
+   "famille": "Réapprobation interdite",
+   "commande": "python -m unittest test_devsec_quarantine.Files.test_malicious_package_is_never_reapproved test_devsec_quarantine.Files.test_weakening_is_detected_even_in_a_pull_request",
+   "attendu": "refusée",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "2 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T59",
+   "famille": "Plan de remédiation",
+   "commande": "python -m unittest test_devsec_quarantine.Files.test_remediation_plan_runs_nothing",
+   "attendu": "non exécuté",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T60",
+   "famille": "Historique",
+   "commande": "python -m unittest test_devsec_quarantine.Validation.test_history test_devsec_quarantine.Files.test_weakening_is_detected_even_in_a_pull_request test_devsec_quarantine.Command.test_a_refusal_is_never_lifted_without_a_person",
+   "attendu": "complet et immuable",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "3 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T61",
+   "famille": "Python absent",
+   "commande": "python -m unittest test_devsec_py_inventory.Project.test_no_python_at_all",
+   "attendu": "signalé sans erreur",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.01
+    }
+   }
+  },
+  {
+   "id": "T62",
+   "famille": "Plusieurs interpréteurs",
+   "commande": "python -m unittest test_devsec_py_inventory.Project.test_several_interpreters_are_listed_not_run",
+   "attendu": "listés, jamais lancés",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T63",
+   "famille": "Environnement virtuel",
+   "commande": "python -m unittest test_devsec_py_inventory.Project.test_virtual_environment_with_spaces_and_accents",
+   "attendu": "lu",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.01
+    }
+   }
+  },
+  {
+   "id": "T64",
+   "famille": "Environnement uv synthétique",
+   "commande": "python -m unittest test_devsec_py_inventory.Account.test_tools_and_caches",
+   "attendu": "lu",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.05
+    }
+   }
+  },
+  {
+   "id": "T65",
+   "famille": "Cache non accessible",
+   "commande": "python -m unittest test_devsec_py_inventory.Account.test_inaccessible_cache",
+   "attendu": "inventaire partiel",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.04
+    }
+   }
+  },
+  {
+   "id": "T66",
+   "famille": "Métadonnées corrompues",
+   "commande": "python -m unittest test_devsec_py_inventory.Project.test_corrupted_metadata_makes_the_inventory_partial",
+   "attendu": "signalées",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.01
+    }
+   }
+  },
+  {
+   "id": "T67",
+   "famille": "Chemin avec espaces",
+   "commande": "python -m unittest test_devsec_py_inventory.Project.test_virtual_environment_with_spaces_and_accents",
+   "attendu": "lu",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.01
+    }
+   }
+  },
+  {
+   "id": "T68",
+   "famille": "Accents",
+   "commande": "python -m unittest test_devsec_py_inventory.Project.test_virtual_environment_with_spaces_and_accents",
+   "attendu": "lus",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.01
+    }
+   }
+  },
+  {
+   "id": "T69",
+   "famille": "Permission refusée",
+   "commande": "python -m unittest test_devsec_py_inventory.Project.test_denied_folder test_devsec_py_inventory.Project.test_real_denied_folder",
+   "attendu": "signalée",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "SKIP",
+     "observe": "2 tests, 0 échecs, 1 ignorés : droits POSIX, hors root",
+     "duree_s": 0.01
+    }
+   }
+  },
+  {
+   "id": "T70",
+   "famille": "Inventaire partiel",
+   "commande": "python -m unittest test_devsec_py_inventory.Project.test_corrupted_metadata_makes_the_inventory_partial test_devsec_py_inventory.Project.test_environments_that_were_missed",
+   "attendu": "jamais déclaré propre",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "2 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.05
+    }
+   }
+  },
+  {
+   "id": "T71",
+   "famille": "Classification",
+   "commande": "python -m unittest test_devsec_incidents.Classification",
+   "attendu": "cinq niveaux",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "2 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.0
+    }
+   }
+  },
+  {
+   "id": "T72",
+   "famille": "Dépendance fictive interdite",
+   "commande": "python -m unittest test_devsec_incidents.Scope.test_scope_of_a_refused_dependency",
+   "attendu": "détectée",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.04
+    }
+   }
+  },
+  {
+   "id": "T73",
+   "famille": "Périmètre",
+   "commande": "python -m unittest test_devsec_incidents.Scope.test_scope_of_a_refused_dependency",
+   "attendu": "fichiers et environnements nommés",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.04
+    }
+   }
+  },
+  {
+   "id": "T74",
+   "famille": "Préservation des preuves",
+   "commande": "python -m unittest test_devsec_incidents.Scope.test_evidence_is_masked_and_never_overwritten",
+   "attendu": "originaux intacts",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.02
+    }
+   }
+  },
+  {
+   "id": "T75",
+   "famille": "Masquage des secrets synthétiques",
+   "commande": "python -m unittest test_devsec_incidents.Scope.test_secrets_are_located_never_read",
+   "attendu": "aucune valeur",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.01
+    }
+   }
+  },
+  {
+   "id": "T76",
+   "famille": "Plan de remédiation d'incident",
+   "commande": "python -m unittest test_devsec_incidents.Scope.test_plan",
+   "attendu": "non exécuté",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "1 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.02
+    }
+   }
+  },
+  {
+   "id": "T77",
+   "famille": "Plan de reconstruction",
+   "commande": "python -m unittest test_devsec_incidents.Scope.test_plan test_devsec_incidents.Scope.test_synthetic_exercise",
+   "attendu": "complet",
+   "simule": true,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "2 tests, 0 échecs, 0 ignorés",
+     "duree_s": 0.12
+    }
+   }
+  },
+  {
+   "id": "T78",
+   "famille": "Windows PowerShell 5.1 ou Linux",
+   "commande": "lanceur dsig avec « help » puis une commande inconnue",
+   "attendu": "lanceur de l'environnement courant, script sans Python sous Windows",
+   "simule": false,
+   "resultats": {
+    "linux-local": {
+     "statut": "PASS",
+     "observe": "aide affichée en UTF-8, code 2 conservé pour une commande inconnue",
+     "duree_s": 0.48
+    }
+   }
+  },
+  {
+   "id": "T79",
+   "famille": "Claude Code, Codex et Cursor",
+   "commande": "python -m unittest test_devsec_install.Guard.test_assistant_hook && claude mcp get|list dans un compte et un projet temporaires && codex mcp get|list dans un compte et un projet temporaires && cursor mcp get|list dans un compte et un projet temporaires",
+   "attendu": "crochet par contrat et binaires réels",
+   "simule": false,
+   "resultats": {
+    "linux-local": {
+     "statut": "NOT_TESTED",
+     "observe": "assistant absent de cet environnement",
+     "duree_s": 0.25
+    }
+   }
+  },
+  {
+   "id": "T80",
+   "famille": "Non-régression V4.8, V4.9, V5.0 et V5.1",
+   "commande": "python -m unittest discover -s dev-accelerator",
+   "attendu": "toute la suite réussit, aucun test ignoré",
+   "simule": false,
+   "resultats": {
+    "linux-local": {
+     "statut": "SKIP",
+     "observe": "584 tests, 0 échecs, 5 ignorés dans cet environnement Linux",
+     "duree_s": 40.69
+    }
+   }
+  }
+ ]
+}

@@ -1,4 +1,4 @@
-"""Point d'entrée du Dev Accelerator V5.0. Lecture seule par défaut, sorties masquées.
+"""Point d'entrée du Dev Accelerator V5.1. Lecture seule par défaut, sorties masquées.
 
 Codes de retour : 0 conforme, 1 constat bloquant ou test en échec, 2 erreur d'usage ou contrôle impossible,
 3 opération Git refusée.
@@ -20,12 +20,23 @@ from devsec import (  # noqa: E402
     evidence_gate,
     gitcred,
     hook,
+    import_guard,
+    incidents,
+    install_guard,
+    install_lab,
     inventory,
+    mcp_exposure,
+    mcp_identity,
     mcpgate,
     memory_guard,
+    package_inspect,
+    py_inventory,
     pycompat,
+    pydeps,
     qualify,
     qualify50,
+    qualify51,
+    quarantine,
     session_audit,
     sessions,
     signing_keys,
@@ -44,6 +55,18 @@ COMMANDS = {
     ("mcp", "audit"): (sessions.main, [], "transports et isolation des serveurs déclarés"),
     ("mcp", "verify"): (mcpgate.main, ["check"], "registre, versions et avis de sécurité"),
     ("mcp", "sbom"): (inventory.main, ["verify"], "verrou, inventaire et SBOM concordants"),
+    ("mcp", "identity"): (mcp_identity.main, [], "verify ou refresh : éditeur, dépôt et provenance"),
+    ("mcp", "exposure"): (mcp_exposure.main, [], "écoute réseau, ports Docker et reverse proxies déclarés"),
+    ("dependencies", "plan"): (install_guard.main, [], "plan d'installation à relire, jamais exécuté"),
+    ("dependencies",): (pydeps.main, [], "inventory, audit, verify ou exposure : dépendances Python"),
+    ("packages", "inspect"): (
+        package_inspect.main,
+        [],
+        "lecture d'un wheel ou d'une archive, sans exécution",
+    ),
+    ("packages", "qualify"): (install_lab.main, [], "laboratoire d'installation, réseau fermé exigé"),
+    ("quarantine",): (quarantine.main, [], "list, verify, report, refresh, add ou restrict"),
+    ("incidents",): (incidents.main, [], "assess, plan, preserve ou exercise : dépendance compromise"),
     ("skills", "inventory"): (skills.main, ["inventory"], "skills présents et absents du registre"),
     ("skills", "verify"): (skills.main, ["verify"], "empreintes, scripts, réseau et permissions"),
     ("skills", "review"): (evidence_gate.main, ["review"], "lecture statique d'un skill, sans exécution"),
@@ -54,11 +77,14 @@ COMMANDS = {
     ("python", "doctor"): (pycompat.main, ["doctor"], "interpréteurs et incompatibilités"),
     ("python", "matrix"): (pycompat.main, ["matrix"], "compatibilité déclarée par version"),
     ("python", "install"): (pycompat.main, ["install"], "plan d'installation isolée, sans effet par défaut"),
+    ("python", "inventory"): (py_inventory.main, [], "environnements et paquets, sans lancer d'interpréteur"),
+    ("python", "imports"): (import_guard.main, [], "surface ou audit : code exécuté à l'import"),
     ("sessions", "test"): (qualify.main, ["--seulement", "T18-T23"], "isolation des sessions"),
     ("agents", "qualify"): (qualify.main, ["--seulement", "T29-T31"], "Claude Code, Codex et Cursor"),
     ("agents", "sessions"): (session_audit.main, [], "audit, report ou purge : métadonnées seulement"),
     ("agents", "memory"): (memory_guard.main, [], "inventory, preview, approve, apply, rollback, verify"),
     ("finance",): (finance.main, [], "test, validate ou reconcile : montants exacts"),
+    ("qualify", "v51"): (qualify51.main, [], "exécute les 80 familles V5.1 et écrit les preuves"),
     ("qualify",): (qualify50.main, [], "exécute les 60 familles V5.0 et écrit les preuves"),
     ("worktree",): (worktree.main, [], "list, overlaps, claim, release ou check"),
     ("evidence", "verify"): (evidence.main, ["verify"], "aucun secret dans un dossier de preuves"),
@@ -85,6 +111,9 @@ def audit(root):
         "inventaire des mises à jour": lambda: (
             not updates.validate(json.loads(updates.INVENTORY.read_text("utf-8")))
         ),
+        "quarantaine": lambda: not quarantine.validate(quarantine.current()),
+        "dépendances Python": lambda: pydeps.audit(root, quarantine.current())["conforme"],
+        "exposition MCP": lambda: mcp_exposure.audit(root, project_only=True)["conforme"],
         "Python": lambda: not pycompat.doctor(root, project_only=True)["constats"],
     }
     rows = []

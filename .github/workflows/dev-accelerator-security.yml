@@ -1,5 +1,5 @@
 name: dev-accelerator-security
-# Qualification V4.8 et V5.0 : versions de Python, Windows, laboratoire MCP réel sans réseau, couverture. Aucun secret.
+# Qualification V4.8, V5.0 et V5.1 : versions de Python, Windows, laboratoire MCP réel sans réseau, couverture. Aucun secret.
 on:
   pull_request:
     paths:
@@ -55,6 +55,10 @@ jobs:
         if: matrix.python == '3.12' && github.event_name == 'pull_request'
         shell: bash
         run: python -B dev-accelerator/dsig.py keys verify --base "origin/${{ github.base_ref }}"
+      - name: quarantaine, sans suppression ni affaiblissement
+        if: matrix.python == '3.12' && github.event_name == 'pull_request'
+        shell: bash
+        run: python -B dev-accelerator/dsig.py quarantine verify --base "origin/${{ github.base_ref }}"
       - name: Git Bash
         if: runner.os == 'Windows' && matrix.python == '3.12'
         shell: bash
@@ -66,6 +70,7 @@ jobs:
           mkdir preuves-brutes
           code=0; python -B dev-accelerator/dsig.py security qualify --sortie preuves-brutes/windows.json || code=$?
           python -B dev-accelerator/dsig.py qualify --sortie preuves-brutes/windows-v50.json || code=$?
+          python -B dev-accelerator/dsig.py qualify v51 --sortie preuves-brutes/windows-v51.json || code=$?
           python -B dev-accelerator/dsig.py evidence export preuves-brutes preuves
           grep -h -B6 '"statut": "FAIL"' preuves/*.json | grep -E '"(id|observe)"' || true
           exit "$code"
@@ -115,6 +120,13 @@ jobs:
           test "$code" = 2
           code=0; "$RUNNER_TEMP/corrige/bin/python" -B -m coverage run -m devsec.install_lab || code=$?
           test "$code" = 2
+      - name: avis relus à la source, dépendances du dépôt comparées
+        run: |
+          cp dev-accelerator/v51/MALICIOUS-PACKAGE-REGISTRY.json "$RUNNER_TEMP/faits.json"
+          code=0; python -B dev-accelerator/dsig.py quarantine refresh --faits "$RUNNER_TEMP/faits.json" || code=$?
+          test "$code" -le 1 # source muette : les faits précédents restent, avec leur date
+          python -B dev-accelerator/dsig.py quarantine verify --faits "$RUNNER_TEMP/faits.json"
+          python -B dev-accelerator/dsig.py dependencies verify --refresh --markdown >> "$GITHUB_STEP_SUMMARY"
       - name: couverture par module, 95 % des lignes et 90 % des branches
         run: |
           py="$RUNNER_TEMP/corrige/bin/python"
@@ -140,10 +152,11 @@ jobs:
           mkdir preuves-brutes
           code=0; "$RUNNER_TEMP/corrige/bin/python" -B dev-accelerator/dsig.py security qualify --labo "$LABO" --sortie preuves-brutes/linux.json || code=$?
           "$RUNNER_TEMP/corrige/bin/python" -B dev-accelerator/dsig.py qualify --sortie preuves-brutes/linux-v50.json || code=$?
-          cp "$LABO"/corrige.json "$LABO"/vulnerable.json preuves-brutes/
+          "$RUNNER_TEMP/corrige/bin/python" -B dev-accelerator/dsig.py qualify v51 --labo "$LABO" --sortie preuves-brutes/linux-v51.json || code=$?
+          cp "$LABO"/corrige.json "$LABO"/vulnerable.json "$LABO"/installation.json preuves-brutes/
           python -B dev-accelerator/dsig.py evidence export preuves-brutes preuves
           python -B dev-accelerator/dsig.py evidence verify preuves
-          python -B dev-accelerator/dsig.py report preuves/linux.json preuves/linux-v50.json >> "$GITHUB_STEP_SUMMARY"
+          python -B dev-accelerator/dsig.py report preuves/linux.json preuves/linux-v50.json preuves/linux-v51.json >> "$GITHUB_STEP_SUMMARY"
           exit "$code"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: "!cancelled()"
