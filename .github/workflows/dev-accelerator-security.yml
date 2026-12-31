@@ -106,11 +106,14 @@ jobs:
           isole() { sudo unshare -n -- sh -c 'ip link set lo up && exec sudo -u "$SUDO_USER" -- "$@"' _ "$@"; }
           isole env COVERAGE_RCFILE="$COVERAGE_RCFILE" "$RUNNER_TEMP/vulnerable/bin/python" -B -m devsec.mcp_lab --attendu vulnerable > "$LABO/vulnerable.json"
           isole env COVERAGE_RCFILE="$COVERAGE_RCFILE" "$RUNNER_TEMP/corrige/bin/python" -B -m coverage run -m devsec.mcp_lab --attendu corrige > "$LABO/corrige.json"
+          isole env COVERAGE_RCFILE="$COVERAGE_RCFILE" "$RUNNER_TEMP/corrige/bin/python" -B -m coverage run -m devsec.install_lab > "$LABO/installation.json"
           grep -h '"statut"' "$LABO"/*.json
       - name: le laboratoire refuse un réseau ouvert
         working-directory: dev-accelerator
         run: |
           code=0; "$RUNNER_TEMP/corrige/bin/python" -B -m coverage run -m devsec.mcp_lab || code=$?
+          test "$code" = 2
+          code=0; "$RUNNER_TEMP/corrige/bin/python" -B -m coverage run -m devsec.install_lab || code=$?
           test "$code" = 2
       - name: couverture par module, 95 % des lignes et 90 % des branches
         run: |

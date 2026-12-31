@@ -8,7 +8,7 @@ import re
 import sys
 from pathlib import Path
 
-from . import configs
+from . import configs, quarantine
 from .redact import redact, redact_obj, run
 from .versions import InvalidVersion, in_range
 
@@ -252,7 +252,11 @@ def plan(package, version, python, lock, folder=None, links=None):
         match = re.match(r"([A-Za-z0-9][\w.-]*)(?:\[[^\]]*\])?==([^\s;]+)", line)
         if not match or not re.search(r"--hash=sha256:[0-9a-f]{64}", line) or "://" in line or " @ " in line:
             raise ValueError("verrou refusé : chaque ligne exige une version exacte et une empreinte sha256")
-        pins[re.sub(r"[-_.]+", "-", match[1]).lower()] = match[2]
+        name = re.sub(r"[-_.]+", "-", match[1]).lower()
+        pins[name], marks = match[2], re.findall(r"--hash=sha256:([0-9a-f]{64})", line)
+        status, reason, _ = quarantine.decide(quarantine.current(), "pypi", name, match[2], marks)
+        if status in quarantine.REFUSED:
+            raise ValueError(f"dépendance refusée : {name}, {status}, {reason}")
     if pins.get(package) != version:
         raise ValueError("le verrou ne contient pas le paquet à cette version")
     target = Path(folder or user_folder()) / f"{package}-{version}"
