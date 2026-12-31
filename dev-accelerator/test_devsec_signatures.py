@@ -58,13 +58,16 @@ class Gpg(unittest.TestCase):
         cls.artifact = cls.folder / "paquet été.zip"
         cls.artifact.write_bytes(GOOD)
         past = ["--faked-system-time", "20200101T000000"]
+        # L'heure simulée repart à chaque appel : signer plus tard, sinon la clé semble créée dans le futur.
+        later = ["--faked-system-time", "20200101T010000"]
         cls.marks = {}
         for name, options, expire in (("ok", [], "2d"), ("vieille", past, "1d"), ("retiree", [], "2d")):
             cls.gpg(*options, "--quick-gen-key", f"{name}@example.invalid", "ed25519", "sign", expire)
             out = cls.gpg("--with-colons", "--list-keys", f"{name}@example.invalid").decode()
             cls.marks[name] = next(x.split(":")[9] for x in out.splitlines() if x.startswith("fpr"))
             target = cls.folder / f"{name}.sig"
-            cls.gpg(*options, "-u", cls.marks[name], "-o", cls.place(target), "-b", cls.place(cls.artifact))
+            sign = ["-u", cls.marks[name], "-o", cls.place(target), "-b", cls.place(cls.artifact)]
+            cls.gpg(*(options and later), *sign)
         revocation = (cls.home / "openpgp-revocs.d" / f"{cls.marks['retiree']}.rev").read_text("utf-8")
         ready = cls.folder / "revocation.asc"
         ready.write_text(revocation.replace(":-----BEGIN", "-----BEGIN"), encoding="utf-8")
