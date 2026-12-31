@@ -244,9 +244,13 @@ def _commands(text):
                 yield base | {k: item[k] for k in ("nom", "version", "sha256")}
 
 
+class _NoToml(ValueError):
+    """Python 3.10 ne sait pas lire ce format."""
+
+
 def _toml(path):
     if configs.tomllib is None:
-        raise ValueError("Python 3.11 requis pour lire ce fichier TOML")
+        raise _NoToml("Python 3.11 requis pour lire ce fichier TOML")
     return configs.tomllib.loads(path.read_text("utf-8"))
 
 
@@ -407,7 +411,7 @@ def inventory(root, home=None):
                     continue
             rows += [{"parents": []} | x | {"source": name} for x in found]
         except (OSError, ValueError, KeyError, TypeError, AttributeError, configparser.Error) as error:
-            issues.append("illisible" if configs.tomllib or path.suffix == ".txt" else str(error))
+            issues.append(str(error) if isinstance(error, _NoToml) else "illisible")
         problems += [{"source": name, "motif": x} for x in sorted(set(issues))]
     servers, unreadable = configs.discover(root, home, project_only=home is None)
     problems += unreadable
@@ -427,7 +431,9 @@ def inventory(root, home=None):
                 }
             )
     # Un seul index privé suffit : seuls les verrous qui nomment leur source gardent une origine publique.
-    private = any(x["origine"] == "index" for x in rows) or any(x["motif"] == _READABLE[1] for x in problems)
+    private = any(x["origine"] == "index" for x in rows) or any(
+        x["motif"] == _READABLE[1] or "Python 3.11" in x["motif"] for x in problems
+    )  # un fichier TOML non lu peut déclarer un index privé
     return (
         [_indexed(x, private and x["source"].rpartition("/")[2] not in _LOCK) for x in rows],
         problems,
