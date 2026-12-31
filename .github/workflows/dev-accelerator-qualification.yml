@@ -62,9 +62,9 @@ jobs:
       - name: modèles locaux sur runner isolé (aucun service permanent)
         run: |
           set -euo pipefail
-          for attempt in 1 2 3; do docker pull -q ollama/ollama:0.40.21 && break; [[ "$attempt" -eq 3 ]] && exit 1; sleep $((attempt * 10)); done
+          for attempt in 1 2 3; do docker pull -q ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd && break; [[ "$attempt" -eq 3 ]] && exit 1; sleep $((attempt * 10)); done
           docker run -d --rm --name qualif-ollama --memory 6g --cpus 4 -p 127.0.0.1:11434:11434 \
-            -e OLLAMA_NO_CLOUD=1 -e OLLAMA_MAX_LOADED_MODELS=1 -e OLLAMA_NUM_PARALLEL=1 ollama/ollama:0.40.21
+            -e OLLAMA_NO_CLOUD=1 -e OLLAMA_MAX_LOADED_MODELS=1 -e OLLAMA_NUM_PARALLEL=1 ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
           trap 'docker stop qualif-ollama >/dev/null' EXIT
           for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:11434/api/tags >/dev/null && break; sleep 1; done
           docker exec qualif-ollama ollama pull qwen3:1.7b >/dev/null 2>&1
