@@ -1,0 +1,26 @@
+{
+ "schema": 1,
+ "date": "2026-12-31",
+ "poste": "conteneur Linux jetable de la campagne, aucun poste de développeur",
+ "commande": "dsig.py python inventory --utilisateur --resume",
+ "non_couvert": [
+  "postes Windows des développeurs",
+  "serveurs OVH et Contabo",
+  "images Docker"
+ ],
+ "resultat": {
+  "conforme": true,
+  "complet": true,
+  "perimetre": "projet et compte",
+  "paquets_lus": 163,
+  "environnements": {
+   "uv tool": 5,
+   "site utilisateur": 1,
+   "système": 4
+  },
+  "refuses": [],
+  "ecarts_verrou": 0,
+  "traces_de_campagne": 0,
+  "problemes": 0
+ }
+}
