@@ -71,7 +71,7 @@ def _zip(path, limit):
         if len(members) > MAX_FILES:
             raise Refused("trop de fichiers")
         for item in members:
-            name, mode = _place(item.filename), item.external_attr >> 16
+            name, mode = _place(item.orig_filename), item.external_attr >> 16
             if stat.S_IFMT(mode) not in (0, stat.S_IFREG, stat.S_IFDIR):
                 raise Refused("lien ou fichier spécial")
             if item.flag_bits & 1:
