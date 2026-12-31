@@ -10,6 +10,7 @@ on:
       - "**/requirements*.txt"
       - "**/requirements*.in"
       - "**/package.json"
+      - "**/package-lock.json"
       - "dev-accelerator/devsec/**"
       - "dev-accelerator/v48/*.json"
       - .github/workflows/dev-accelerator-mcp-gate.yml

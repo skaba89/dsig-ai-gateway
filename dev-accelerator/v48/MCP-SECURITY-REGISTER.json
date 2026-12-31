@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "updated": "2026-12-28",
+ "updated": "2026-12-30",
  "note": "Aucun serveur n'est approuvé. Une approbation est une décision DSIG : statut APPROVED, version exacte, empreintes, date et approbateur.",
  "components": [
   {
@@ -60,6 +60,118 @@
     {
      "url": "https://pypi.org/project/mcp-server-git/2026.12.25/",
      "consulted": "2026-12-28"
+    }
+   ]
+  },
+  {
+   "name": "mcp-typescript-sdk",
+   "ecosystem": "npm",
+   "package": "@modelcontextprotocol/sdk",
+   "publisher": "Model Context Protocol",
+   "class": "officiel",
+   "repository": "https://github.com/modelcontextprotocol/typescript-sdk",
+   "license": "MIT",
+   "status": "DISCOVERED",
+   "cost": "aucun",
+   "installed_version": null,
+   "approved_versions": [],
+   "forbidden": ">= 1.10.0, < 1.30.1",
+   "transports": [],
+   "permissions": {},
+   "dependencies": [],
+   "last_qualified": null,
+   "sources": [
+    {
+     "url": "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-f897-62hf-6gxq",
+     "consulted": "2026-12-30"
+    },
+    {
+     "url": "https://registry.npmjs.org/@modelcontextprotocol/sdk",
+     "consulted": "2026-12-30"
+    }
+   ]
+  },
+  {
+   "name": "mcp-typescript-server",
+   "ecosystem": "npm",
+   "package": "@modelcontextprotocol/server",
+   "publisher": "Model Context Protocol",
+   "class": "officiel",
+   "repository": "https://github.com/modelcontextprotocol/typescript-sdk",
+   "license": "Apache-2.0",
+   "status": "DISCOVERED",
+   "cost": "aucun",
+   "installed_version": null,
+   "approved_versions": [],
+   "forbidden": ">= 2.0.0, < 2.1.0",
+   "transports": [],
+   "permissions": {},
+   "dependencies": [],
+   "last_qualified": null,
+   "sources": [
+    {
+     "url": "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-f897-62hf-6gxq",
+     "consulted": "2026-12-30"
+    },
+    {
+     "url": "https://registry.npmjs.org/@modelcontextprotocol/server",
+     "consulted": "2026-12-30"
+    }
+   ]
+  },
+  {
+   "name": "mcp-typescript-node",
+   "ecosystem": "npm",
+   "package": "@modelcontextprotocol/node",
+   "publisher": "Model Context Protocol",
+   "class": "officiel",
+   "repository": "https://github.com/modelcontextprotocol/typescript-sdk",
+   "license": "Apache-2.0",
+   "status": "DISCOVERED",
+   "cost": "aucun",
+   "installed_version": null,
+   "approved_versions": [],
+   "forbidden": ">= 2.0.0, < 2.1.0",
+   "transports": [],
+   "permissions": {},
+   "dependencies": [],
+   "last_qualified": null,
+   "sources": [
+    {
+     "url": "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-f897-62hf-6gxq",
+     "consulted": "2026-12-30"
+    },
+    {
+     "url": "https://registry.npmjs.org/@modelcontextprotocol/node",
+     "consulted": "2026-12-30"
+    }
+   ]
+  },
+  {
+   "name": "mcp-typescript-hono",
+   "ecosystem": "npm",
+   "package": "@modelcontextprotocol/hono",
+   "publisher": "Model Context Protocol",
+   "class": "officiel",
+   "repository": "https://github.com/modelcontextprotocol/typescript-sdk",
+   "license": "Apache-2.0",
+   "status": "DISCOVERED",
+   "cost": "aucun",
+   "installed_version": null,
+   "approved_versions": [],
+   "forbidden": ">= 2.0.0, < 2.0.1",
+   "transports": [],
+   "permissions": {},
+   "dependencies": [],
+   "last_qualified": null,
+   "sources": [
+    {
+     "url": "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-f897-62hf-6gxq",
+     "consulted": "2026-12-30"
+    },
+    {
+     "url": "https://registry.npmjs.org/@modelcontextprotocol/hono",
+     "consulted": "2026-12-30"
     }
    ]
   }

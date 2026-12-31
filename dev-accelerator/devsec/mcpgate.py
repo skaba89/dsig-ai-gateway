@@ -23,7 +23,8 @@ TEXT = ("name", "ecosystem", "package", "publisher", "repository", "license", "s
 NEVER_EXEMPT = ("registre-invalide", "configuration-illisible", "exception-invalide")
 EXCEPTION_DAYS = 30
 _MCP_NAME = re.compile(
-    r"(?:^|/)(?:mcp-server-|server-|mcp-)|-mcp(?:-server)?$|^@modelcontextprotocol/server-"
+    # Les SDK comptent aussi : un avis sur le transport HTTP touche tout serveur construit avec eux.
+    r"(?:^|/)(?:mcp-server-|server-|mcp-)|-mcp(?:-server)?$|^@modelcontextprotocol/|^(?:fast)?mcp$"
 )
 
 
@@ -195,6 +196,20 @@ def dependencies(root):
                         "version": match[3],
                         "hashes": re.findall(r"--hash=sha256:([0-9a-f]{64})", line),
                     }
+        elif base in ("package-lock.json", "npm-shrinkwrap.json"):
+            try:
+                locked = json.loads(path.read_text("utf-8")).get("packages") or {}
+                for place, entry in locked.items():
+                    package = entry.get("name") or place.rpartition("node_modules/")[2]
+                    if "node_modules/" in place and _MCP_NAME.search(package):
+                        yield {
+                            "source": name,
+                            "ecosystem": "npm",
+                            "package": package,
+                            "version": entry.get("version"),
+                        }
+            except (OSError, ValueError, AttributeError):
+                yield {"source": name, "ecosystem": "npm", "package": None, "version": None}
         elif base == "package.json":
             try:
                 data = json.loads(path.read_text("utf-8"))

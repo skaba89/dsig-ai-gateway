@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "fetched_at": "2026-12-28T08:26:46+00:00",
+ "fetched_at": "2026-12-30T23:07:00+00:00",
  "packages": {
   "pypi/mcp-server-git": {
    "complete": true,
@@ -347,6 +347,236 @@
      "source": "osv",
      "range": "0.2.0 || 0.3.0 || 0.4.0 || 0.4.1 || 0.5.0 || 0.5.1 || 0.6.0 || 0.6.1 || 0.6.2 || 2025.1.14 || 2025.11.25 || 2025.12.18 || 2025.7.1 || 2025.9.25 || < 2026.1.14",
      "url": "https://osv.dev/vulnerability/PYSEC-2026-2630"
+    }
+   ]
+  },
+  "npm/@modelcontextprotocol/sdk": {
+   "complete": true,
+   "advisories": [
+    {
+     "id": "GHSA-22jm-h49p-29qw",
+     "severity": "high",
+     "source": "osv",
+     "range": ">= 1.24.0, < 1.32.0",
+     "url": "https://osv.dev/vulnerability/GHSA-22jm-h49p-29qw"
+    },
+    {
+     "id": "GHSA-22jm-h49p-29qw",
+     "severity": "high",
+     "source": "éditeur",
+     "range": ">= 1.24.0, < 1.32.0",
+     "url": "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-22jm-h49p-29qw"
+    },
+    {
+     "id": "GHSA-345p-7cg4-v4c7",
+     "severity": "high",
+     "source": "osv",
+     "range": ">= 1.10.0, < 1.26.0",
+     "url": "https://osv.dev/vulnerability/GHSA-345p-7cg4-v4c7"
+    },
+    {
+     "id": "GHSA-345p-7cg4-v4c7",
+     "severity": "high",
+     "source": "éditeur",
+     "range": ">= 1.10.0, <= 1.25.3",
+     "url": "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-345p-7cg4-v4c7"
+    },
+    {
+     "id": "GHSA-46jr-4wx8-v453",
+     "severity": "high",
+     "source": "osv",
+     "range": ">= 1.3.0, < 1.32.0",
+     "url": "https://osv.dev/vulnerability/GHSA-46jr-4wx8-v453"
+    },
+    {
+     "id": "GHSA-46jr-4wx8-v453",
+     "severity": "high",
+     "source": "éditeur",
+     "range": ">= 1.3.0, < 1.32.0",
+     "url": "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-46jr-4wx8-v453"
+    },
+    {
+     "id": "GHSA-6prh-2h8m-c8cw",
+     "severity": "medium",
+     "source": "osv",
+     "range": "< 1.32.0",
+     "url": "https://osv.dev/vulnerability/GHSA-6prh-2h8m-c8cw"
+    },
+    {
+     "id": "GHSA-6prh-2h8m-c8cw",
+     "severity": "medium",
+     "source": "éditeur",
+     "range": "< 1.32.0",
+     "url": "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-6prh-2h8m-c8cw"
+    },
+    {
+     "id": "GHSA-6qxp-vccf-f47h",
+     "severity": "high",
+     "source": "osv",
+     "range": ">= 1.12.0, < 1.31.0",
+     "url": "https://osv.dev/vulnerability/GHSA-6qxp-vccf-f47h"
+    },
+    {
+     "id": "GHSA-6qxp-vccf-f47h",
+     "severity": "high",
+     "source": "éditeur",
+     "range": ">= 1.12.0, < 1.31.0",
+     "url": "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-6qxp-vccf-f47h"
+    },
+    {
+     "id": "GHSA-8r9q-7v3j-jr4g",
+     "severity": "high",
+     "source": "osv",
+     "range": ">= 1.3.0, < 1.25.2",
+     "url": "https://osv.dev/vulnerability/GHSA-8r9q-7v3j-jr4g"
+    },
+    {
+     "id": "GHSA-cqwc-fm46-7fff",
+     "severity": "high",
+     "source": "éditeur",
+     "range": "<1.25.2",
+     "url": "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-cqwc-fm46-7fff"
+    },
+    {
+     "id": "GHSA-f897-62hf-6gxq",
+     "severity": "high",
+     "source": "osv",
+     "range": ">= 1.10.0, < 1.30.1",
+     "url": "https://osv.dev/vulnerability/GHSA-f897-62hf-6gxq"
+    },
+    {
+     "id": "GHSA-f897-62hf-6gxq",
+     "severity": "high",
+     "source": "éditeur",
+     "range": ">= 1.10.0, < 1.30.1",
+     "url": "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-f897-62hf-6gxq"
+    },
+    {
+     "id": "GHSA-rvq5-wwqv-78pq",
+     "severity": "medium",
+     "source": "osv",
+     "range": ">= 1.6.0, < 1.32.0",
+     "url": "https://osv.dev/vulnerability/GHSA-rvq5-wwqv-78pq"
+    },
+    {
+     "id": "GHSA-rvq5-wwqv-78pq",
+     "severity": "medium",
+     "source": "éditeur",
+     "range": ">= 1.6.0, < 1.32.0",
+     "url": "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-rvq5-wwqv-78pq"
+    },
+    {
+     "id": "GHSA-w48q-cv73-mx4w",
+     "severity": "high",
+     "source": "osv",
+     "range": "< 1.24.0",
+     "url": "https://osv.dev/vulnerability/GHSA-w48q-cv73-mx4w"
+    },
+    {
+     "id": "GHSA-w48q-cv73-mx4w",
+     "severity": "high",
+     "source": "éditeur",
+     "range": "< 1.24.0",
+     "url": "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-w48q-cv73-mx4w"
+    }
+   ]
+  },
+  "npm/@modelcontextprotocol/server": {
+   "complete": true,
+   "advisories": [
+    {
+     "id": "GHSA-46jr-4wx8-v453",
+     "severity": "high",
+     "source": "osv",
+     "range": ">= 2.0.0, < 2.3.0",
+     "url": "https://osv.dev/vulnerability/GHSA-46jr-4wx8-v453"
+    },
+    {
+     "id": "GHSA-46jr-4wx8-v453",
+     "severity": "high",
+     "source": "éditeur",
+     "range": ">= 2.0.0, < 2.3.0",
+     "url": "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-46jr-4wx8-v453"
+    },
+    {
+     "id": "GHSA-f897-62hf-6gxq",
+     "severity": "high",
+     "source": "osv",
+     "range": ">= 2.0.0, < 2.1.0",
+     "url": "https://osv.dev/vulnerability/GHSA-f897-62hf-6gxq"
+    },
+    {
+     "id": "GHSA-f897-62hf-6gxq",
+     "severity": "high",
+     "source": "éditeur",
+     "range": ">= 2.0.0, < 2.1.0",
+     "url": "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-f897-62hf-6gxq"
+    },
+    {
+     "id": "GHSA-jm63-cq47-j5jp",
+     "severity": "high",
+     "source": "osv",
+     "range": ">= 2.0.0, < 2.3.0",
+     "url": "https://osv.dev/vulnerability/GHSA-jm63-cq47-j5jp"
+    },
+    {
+     "id": "GHSA-jm63-cq47-j5jp",
+     "severity": "high",
+     "source": "éditeur",
+     "range": ">= 2.0.0, < 2.3.0",
+     "url": "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-jm63-cq47-j5jp"
+    },
+    {
+     "id": "GHSA-rvq5-wwqv-78pq",
+     "severity": "medium",
+     "source": "osv",
+     "range": ">= 2.0.0, < 2.3.0",
+     "url": "https://osv.dev/vulnerability/GHSA-rvq5-wwqv-78pq"
+    },
+    {
+     "id": "GHSA-rvq5-wwqv-78pq",
+     "severity": "medium",
+     "source": "éditeur",
+     "range": ">= 2.0.0, < 2.3.0",
+     "url": "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-rvq5-wwqv-78pq"
+    }
+   ]
+  },
+  "npm/@modelcontextprotocol/node": {
+   "complete": true,
+   "advisories": [
+    {
+     "id": "GHSA-f897-62hf-6gxq",
+     "severity": "high",
+     "source": "osv",
+     "range": ">= 2.0.0, < 2.1.0",
+     "url": "https://osv.dev/vulnerability/GHSA-f897-62hf-6gxq"
+    },
+    {
+     "id": "GHSA-f897-62hf-6gxq",
+     "severity": "high",
+     "source": "éditeur",
+     "range": ">= 2.0.0, < 2.1.0",
+     "url": "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-f897-62hf-6gxq"
+    }
+   ]
+  },
+  "npm/@modelcontextprotocol/hono": {
+   "complete": true,
+   "advisories": [
+    {
+     "id": "GHSA-f897-62hf-6gxq",
+     "severity": "high",
+     "source": "osv",
+     "range": ">= 2.0.0, < 2.0.1",
+     "url": "https://osv.dev/vulnerability/GHSA-f897-62hf-6gxq"
+    },
+    {
+     "id": "GHSA-f897-62hf-6gxq",
+     "severity": "high",
+     "source": "éditeur",
+     "range": ">= 2.0.0, < 2.0.1",
+     "url": "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-f897-62hf-6gxq"
     }
    ]
   }
