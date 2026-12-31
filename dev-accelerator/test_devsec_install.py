@@ -170,7 +170,10 @@ class Archive(Folder):
     def test_invalid_paths(self):
         for name in ("../x", "/x", "a\\b", "C:/x", "a/../b", "a//b"):
             with self.subTest(name):
-                self.assertIn("chemin invalide", self.refused(self.zip(self.name, [(name, "")])))
+                path = self.zip(self.name, [(name.replace("\\", "/"), "")])
+                if "\\" in name:  # sous Windows, zipfile corrige ce nom à l'écriture comme à la lecture
+                    path.write_bytes(path.read_bytes().replace(b"a/b", b"a\\b"))
+                self.assertIn("chemin invalide", self.refused(path))
 
     def test_links_duplicates_and_encryption(self):
         link = zipfile.ZipInfo("lien")
