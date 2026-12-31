@@ -42,8 +42,8 @@ le code.**
 
 Limites connues et acceptées :
 
-- Un audit de session ne suit pas les `cd` et ne reconnaît pas un chemin interdit écrit avec un motif (`sec*`, `{a,b}`).
-- Un contenu téléchargé dans un fichier ou une variable, puis exécuté par une seconde commande, n'est pas signalé.
+- L'audit de session suit les `cd` d'une même commande et les motifs (#271), mais pas un chemin composé avec une variable,
+  ni un fichier téléchargé puis renommé ou extrait d'une archive.
 - Une instruction qui cite un début de clé PEM sans sa fin bloque les modifications situées après elle.
 - La lecture statique d'un skill ne voit pas un code volontairement masqué.
 
@@ -92,5 +92,6 @@ Ces notes sont une estimation de l'auteur d'après l'échelle ci-dessus, pas une
 2. Relire et approuver, ou refuser, les premières clés et les premiers skills.
 3. Faire valider les quatre points du [rapport financier](FINANCIAL-QA-REPORT.md) par un responsable métier.
 4. Faire relire par une personne le code fusionné, en commençant par #267 (contrôles de sécurité et moteur financier).
-5. Désigner les images Docker par empreinte (actions GitHub : fait par #268 et #269) et décider du sort du reste de V4.9.
+5. Désigner par empreinte les images des fichiers Compose et des Dockerfile (workflows : fait par #268, #269, #271 et #272),
+   et décider du sort du reste de V4.9.
 6. Essayer Cursor, ou le retirer du périmètre.
