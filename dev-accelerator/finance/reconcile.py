@@ -39,6 +39,9 @@ class Ecriture:
     def __post_init__(self):
         if not all(isinstance(x, str) and x.strip() for x in (self.id, self.tenant)):
             raise ValueError("identifiant et organisation requis")
+        # « T1 » et « T1 » suivi d'un espace désignent la même écriture : jamais comptée deux fois.
+        for champ in ("id", "annule"):
+            object.__setattr__(self, champ, str(getattr(self, champ) or "").strip())
         if type(self.date) is not date:
             raise ValueError("date requise")
         if self.nature not in NATURES or self.statut not in ("confirme", "en_attente"):

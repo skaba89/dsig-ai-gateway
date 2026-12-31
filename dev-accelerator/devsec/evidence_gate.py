@@ -56,7 +56,14 @@ _CALLS = {
     "os.chmod": "modification des permissions",
     "pickle.loads": "code dynamique",
     "marshal.loads": "code dynamique",
+    "os.rename": "écriture de fichiers",
+    "os.replace": "écriture de fichiers",
+    "shutil.move": "écriture de fichiers",
+    "asyncio.create_subprocess_shell": "commande lancée",
+    "asyncio.create_subprocess_exec": "commande lancée",
+    "asyncio.open_connection": "accès réseau",
 }
+_DYNAMIC = {"eval", "exec", "compile", "__import__", "__builtins__"}
 _MODULES = {
     "subprocess": "commande lancée",
     "socket": "accès réseau",
@@ -71,12 +78,26 @@ _MODULES = {
     "runpy": "code dynamique",
     "multiprocessing": "commande lancée",
     "winreg": "registre Windows",
+    "pty": "commande lancée",
+    "pip": "commande lancée",
+    "builtins": "code dynamique",
+    "aiohttp": "accès réseau",
+    "socketserver": "accès réseau",
+    "paramiko": "accès réseau",
+    "webbrowser": "accès réseau",
 }
 _TEXT = (
     ("code dynamique", r"\b(eval|new Function)\s*\(|\bInvoke-Expression\b|\biex\b"),
     ("commande lancée", r"child_process|\bStart-Process\b|\bexecSync\b"),
-    ("accès réseau", r"\bfetch\s*\(|XMLHttpRequest|Net\.WebClient|\bhttps?\.request\b"),
-    ("suppression de fichiers", r"\bfs\.(rm|unlink|rmdir)|\bRemove-Item\b|(?<!\w)rm\s+-"),
+    (
+        "accès réseau",
+        r"\bfetch\s*\(|XMLHttpRequest|Net\.WebClient|\bhttps?\.request\b|\baxios\b|WebSocket|"
+        r"[\"'](node:)?(net|tls|dgram|https?|http2)[\"']",
+    ),
+    (
+        "suppression de fichiers",
+        r"\bfs\.(rm|unlink|rmdir)|\b(rm|unlink|rmdir)(Sync)?\s*\(|\bRemove-Item\b|(?<!\w)rm\s+-",
+    ),
     (
         "persistance",
         r"\bcrontab\b|\bsystemctl\s+enable|schtasks|CurrentVersion\\Run|New-Service|LaunchAgents|"
@@ -107,6 +128,21 @@ def _dotted(node):
     return ".".join([node.id, *reversed(parts)]) if isinstance(node, ast.Name) else ""
 
 
+def _writes(node, full):
+    """Vrai si l'appel peut écrire un fichier. Un mode non littéral compte comme une écriture."""
+    method = isinstance(node.func, ast.Attribute) and node.func.attr
+    if method in ("write_text", "write_bytes"):
+        return True
+    if full not in ("open", "io.open", "os.fdopen") and method != "open":
+        return False
+    place = 1 if full in ("open", "io.open", "os.fdopen") else 0
+    mode = next((x.value for x in node.keywords if x.arg == "mode"), None)
+    mode = mode or (node.args[place] if len(node.args) > place else None)
+    return mode is not None and (
+        not isinstance(mode, ast.Constant) or bool(set("wax+") & set(str(mode.value)))
+    )
+
+
 def _python(text):
     """Comportements visibles dans l'arbre syntaxique, alias d'import compris."""
     tree, names = ast.parse(text), {}
@@ -119,6 +155,8 @@ def _python(text):
         elif isinstance(node, ast.ImportFrom) and node.module:
             for item in node.names:
                 names[item.asname or item.name] = f"{node.module}.{item.name}"
+                if item.name == "*":  # les noms importés deviennent invisibles
+                    yield "code dynamique"
     for full in names.values():
         if full.split(".")[0] in _MODULES:
             yield _MODULES[full.split(".")[0]]
@@ -132,10 +170,14 @@ def _python(text):
                 yield "commande lancée"
             if isinstance(node.func, ast.Attribute) and node.func.attr in ("unlink", "rmdir", "rmtree"):
                 yield "suppression de fichiers"
+            if _writes(node, full):
+                yield "écriture de fichiers"
             if full == "getattr" and not (len(node.args) > 1 and isinstance(node.args[1], ast.Constant)):
                 yield "code dynamique"
         elif isinstance(node, ast.Attribute) and node.attr in ("environ", "getenv"):
             yield "variable d'environnement lue"
+        elif isinstance(node, ast.Name) and node.id in _DYNAMIC:  # « f = eval » compte autant qu'un appel
+            yield "code dynamique"
 
 
 def _dependencies(name, text):
@@ -272,7 +314,9 @@ def gate(name, files, dossiers, registry, cache, agent=None, today=None, now=Non
     declared = {(x["ecosysteme"], x["paquet"], x["version"]) for x in item["dependances"]}
     if set(found["dependances"]) - declared:
         reasons.append("dépendance non déclarée ou sans version exacte")
-    for ecosystem, package, version in sorted(declared):
+    if any(not x[2] for x in declared):  # sans version, aucun avis ne peut être écarté
+        reasons.append("dépendance non déclarée ou sans version exacte")
+    for ecosystem, package, version in sorted(declared, key=str):
         status, _ = advisories.assess(cache, ecosystem, package, version, now)
         if status != advisories.CLEAN:
             label = "vulnérable" if status == advisories.VULNERABLE else "non auditée"

@@ -57,6 +57,8 @@ class Montants(unittest.TestCase):
             Decimal("NaN"),
             Decimal("Infinity"),
             Decimal("sNaN"),
+            Decimal("1E+1000000"),
+            Decimal("1E-1000100"),
             Decimal("1." + "0" * 60 + "1"),
             "0.5",
             Decimal("100.4"),
@@ -163,6 +165,8 @@ class Rapprochement(unittest.TestCase):
         self.assertEqual(rapprocher("a", [un, un], [ligne("e", "500", "REF-9")])["totaux"][0]["ecart"], "0")
         with self.assertRaisesRegex(ValueError, "contenu différent"):
             importer([un], [ligne("b1", "501", "REF-9")])
+        with self.assertRaisesRegex(ValueError, "contenu différent"):
+            importer([un], [ligne("b1 ", "501", "REF-9")])
         autre = ligne("b1", "501", "REF-9", tenant="b")
         self.assertEqual(len(importer([un], [autre])[0]), 2)
 

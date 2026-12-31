@@ -43,6 +43,8 @@ def _entre(valeur, code, chiffres=CHIFFRES):
     places = devise(code)
     if not valeur.is_finite():
         raise MontantInvalide("montant non fini")
+    if abs(valeur.as_tuple().exponent) > 100:  # hors des bornes de Decimal, le calcul échoue ou rend zéro
+        raise MontantInvalide("exposant hors limites")
     if len(valeur.as_tuple().digits) > 50:  # au-delà, la précision de calcul arrondirait sans le dire
         raise MontantInvalide("trop de chiffres")
     with localcontext(PRECISION):

@@ -164,6 +164,7 @@ class Gate(unittest.TestCase):
         undeclared = "dépendance non déclarée ou sans version exacte"
         self.assertIn(undeclared, need(b"sain==1.0\n"))
         self.assertIn(undeclared, need(b"sain>=1.0\n", ("sain", "1.0")))
+        self.assertIn(undeclared, need(b"sain>=1.0\n", ("sain", None)))
 
 
 class Static(unittest.TestCase):
@@ -181,9 +182,21 @@ class Static(unittest.TestCase):
             "from pathlib import Path\nPath('x').unlink()": "suppression de fichiers",
             "import os\ngetattr(os, 'sys' + 'tem')('x')": "code dynamique",
             "import os\nos.environ['X']": "variable d'environnement lue",
+            "from os import *\nsystem('x')": "code dynamique",
+            "f = eval\nf('1')": "code dynamique",
+            "import builtins\nbuiltins.exec('1')": "code dynamique",
+            "import asyncio\nasyncio.create_subprocess_shell('x')": "commande lancée",
+            "import pty": "commande lancée",
+            "import aiohttp": "accès réseau",
+            "open('x', 'w')": "écriture de fichiers",
+            "open('x', mode=m)": "écriture de fichiers",
+            "from pathlib import Path\nPath('x').open('a')": "écriture de fichiers",
+            "from pathlib import Path\nPath('x').write_text('y')": "écriture de fichiers",
+            "import shutil\nshutil.move('x', 'y')": "écriture de fichiers",
         }.items():
             with self.subTest(text):
                 self.assertEqual(self.seen("a.py", text), [label])
+        self.assertEqual(self.seen("a.py", "open('x')\nopen('x', 'rb')\n"), [])
         self.assertEqual(self.seen("a.py", "import json\nx = json.loads('1')\n(lambda: 1)()\n"), [])
 
     def test_python_without_the_usual_suffix(self):
@@ -221,6 +234,9 @@ class Static(unittest.TestCase):
         for name, text, label in (
             ("a.js", "require('child_process')", "commande lancée"),
             ("a.ts", "await fetch(url)", "accès réseau"),
+            ("a.mjs", "import net from 'node:net'", "accès réseau"),
+            ("b.js", "axios.post(url)", "accès réseau"),
+            ("c.js", "import {rmSync} from 'fs'; rmSync('x')", "suppression de fichiers"),
             ("a.ps1", "Remove-Item x", "suppression de fichiers"),
             ("a.sh", "echo x >> ~/.bashrc", "persistance"),
             ("sans-suffixe", "#!/bin/sh\nchmod 700 x", "modification des permissions"),
