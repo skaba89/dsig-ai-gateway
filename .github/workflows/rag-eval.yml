@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 45
     services:
       postgres:
-        image: pgvector/pgvector:1.0.0-pg17
+        image: pgvector/pgvector:1.0.0-pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
         env:
           POSTGRES_DB: dsig_gateway
           POSTGRES_USER: dsig_owner
@@ -46,9 +46,9 @@ jobs:
         run: nproc; free -m
       - name: Ollama 0.40.21 (4 Gio, un seul modèle chargé, une requête à la fois)
         run: |
-          for attempt in 1 2 3; do docker pull ollama/ollama:0.40.21 && break; [[ "$attempt" -eq 3 ]] && exit 1; sleep $((attempt * 8)); done
+          for attempt in 1 2 3; do docker pull ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd && break; [[ "$attempt" -eq 3 ]] && exit 1; sleep $((attempt * 8)); done
           docker run -d --name eval-ollama --memory 4g --memory-swap 4g -p 127.0.0.1:11434:11434 \
-            -e OLLAMA_MAX_LOADED_MODELS=1 -e OLLAMA_NUM_PARALLEL=1 -e LLAMA_ARG_CACHE_RAM=256 ollama/ollama:0.40.21
+            -e OLLAMA_MAX_LOADED_MODELS=1 -e OLLAMA_NUM_PARALLEL=1 -e LLAMA_ARG_CACHE_RAM=256 ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
           for _ in $(seq 1 60); do curl -sf http://127.0.0.1:11434/api/version && break; sleep 1; done
           docker exec eval-ollama ollama pull bge-m3
           docker exec eval-ollama ollama pull qwen3:4b-q4_K_M
