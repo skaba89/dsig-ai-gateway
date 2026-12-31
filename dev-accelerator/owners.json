@@ -1,4 +1,12 @@
 {
+  "devsec-v49-mcp-limits": {
+    "files": [
+      "dev-accelerator/devsec/mcp_limits.py",
+      "dev-accelerator/test_devsec_mcp_limits.py",
+      "dev-accelerator/v49/README.md"
+    ],
+    "needs": []
+  },
   "skills": {
     "files": [
       "dev-accelerator/ASSISTANTS.md",
