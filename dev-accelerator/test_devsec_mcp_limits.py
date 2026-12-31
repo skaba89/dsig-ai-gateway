@@ -251,6 +251,7 @@ class Replies(unittest.TestCase):
                 with contextlib.suppress(asyncio.CancelledError):
                     await asyncio.sleep(0.02)
             await send({"type": "http.response.start", "status": 200, "headers": []})
+            await send({"type": "http.response.body", "body": b"trop tard"})
 
         async def scenario():
             guard, begin = Protect(deaf, Limits(call_seconds=0.05)), time.monotonic()
