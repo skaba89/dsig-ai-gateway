@@ -1,0 +1,147 @@
+{
+ "schema": 1,
+ "avis": {
+  "MAL-2026-22514": {
+   "openssf": {
+    "etat": "PUBLISHED",
+    "paquet": "metamask-mcp",
+    "versions": [
+     "0.1.0",
+     "0.1.1"
+    ],
+    "publie": "2026-12-30",
+    "modifie": "2026-12-31",
+    "decouvreurs": [
+     "amazon-inspector",
+     "kam193"
+    ],
+    "sha256": [
+     "b96063eeb414db17970a40c7de110d3393531aadacecc3b409f5f98347dd397c"
+    ]
+   },
+   "osv": {
+    "etat": "PUBLISHED",
+    "paquet": "metamask-mcp",
+    "versions": [
+     "0.1.0",
+     "0.1.1"
+    ],
+    "publie": "2026-12-30",
+    "modifie": "2026-12-31",
+    "decouvreurs": [
+     "amazon-inspector",
+     "kam193"
+    ],
+    "sha256": [
+     "b96063eeb414db17970a40c7de110d3393531aadacecc3b409f5f98347dd397c"
+    ]
+   },
+   "lu_le": "2026-12-31T18:23:41+00:00"
+  },
+  "MAL-2026-22515": {
+   "openssf": {
+    "etat": "PUBLISHED",
+    "paquet": "okx-mcp",
+    "versions": [
+     "0.1.0"
+    ],
+    "publie": "2026-12-30",
+    "modifie": "2026-12-31",
+    "decouvreurs": [
+     "amazon-inspector",
+     "kam193"
+    ],
+    "sha256": [
+     "d4497df2be800f35b4722028dd53c784fd65951b27f13725d5906413ce467e62"
+    ]
+   },
+   "osv": {
+    "etat": "PUBLISHED",
+    "paquet": "okx-mcp",
+    "versions": [
+     "0.1.0"
+    ],
+    "publie": "2026-12-30",
+    "modifie": "2026-12-31",
+    "decouvreurs": [
+     "amazon-inspector",
+     "kam193"
+    ],
+    "sha256": [
+     "d4497df2be800f35b4722028dd53c784fd65951b27f13725d5906413ce467e62"
+    ]
+   },
+   "lu_le": "2026-12-31T18:23:41+00:00"
+  },
+  "MAL-2026-22516": {
+   "openssf": {
+    "etat": "PUBLISHED",
+    "paquet": "phantom-mcp",
+    "versions": [
+     "0.1.0"
+    ],
+    "publie": "2026-12-30",
+    "modifie": "2026-12-31",
+    "decouvreurs": [
+     "amazon-inspector",
+     "kam193"
+    ],
+    "sha256": [
+     "276fa34df9648a39f44f9e9dbcf9b6220ba4f0dc231d4e40b0eda6ab5379e97c"
+    ]
+   },
+   "osv": {
+    "etat": "PUBLISHED",
+    "paquet": "phantom-mcp",
+    "versions": [
+     "0.1.0"
+    ],
+    "publie": "2026-12-30",
+    "modifie": "2026-12-31",
+    "decouvreurs": [
+     "amazon-inspector",
+     "kam193"
+    ],
+    "sha256": [
+     "276fa34df9648a39f44f9e9dbcf9b6220ba4f0dc231d4e40b0eda6ab5379e97c"
+    ]
+   },
+   "lu_le": "2026-12-31T18:23:41+00:00"
+  },
+  "MAL-2026-22517": {
+   "openssf": {
+    "etat": "PUBLISHED",
+    "paquet": "rabby-mcp",
+    "versions": [
+     "0.1.0"
+    ],
+    "publie": "2026-12-30",
+    "modifie": "2026-12-31",
+    "decouvreurs": [
+     "amazon-inspector",
+     "kam193"
+    ],
+    "sha256": [
+     "af9a9b9fb809170eeb3afd8d2cb20c37fa1ee1178fae9210243ffc08328fe717"
+    ]
+   },
+   "osv": {
+    "etat": "PUBLISHED",
+    "paquet": "rabby-mcp",
+    "versions": [
+     "0.1.0"
+    ],
+    "publie": "2026-12-30",
+    "modifie": "2026-12-31",
+    "decouvreurs": [
+     "amazon-inspector",
+     "kam193"
+    ],
+    "sha256": [
+     "af9a9b9fb809170eeb3afd8d2cb20c37fa1ee1178fae9210243ffc08328fe717"
+    ]
+   },
+   "lu_le": "2026-12-31T18:23:41+00:00"
+  }
+ }
+}
