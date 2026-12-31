@@ -29,7 +29,7 @@ class Base(unittest.TestCase):
 
     def write(self, path, text=""):
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+        path.write_text(text, encoding="utf-8", newline="\n")
         return path
 
     def package(self, site, name="Fictif", version="1.0", kind="dist-info"):
