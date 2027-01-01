@@ -12,7 +12,7 @@ import time
 import unittest
 
 from devsec.mcp_limits import CALL as APPEL
-from devsec.mcp_limits import CONTROL, STREAM, Limits, Protect, Refusal, check_message
+from devsec.mcp_limits import CONTROL, RECEPTION, STREAM, Limits, Protect, Refusal, check_message
 
 REAL = all(importlib.util.find_spec(x) for x in ("mcp", "uvicorn"))
 CALL = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
@@ -613,7 +613,13 @@ class RealServer(unittest.TestCase):
 
     def test_abrupt_disconnections(self):
         for _ in range(10):
-            self.raw("eve", "Content-Length: 100", start=b"{").close()
+            link = self.raw("eve", "Content-Length: 100", start=b"{")
+            # Sans cette attente, les connexions arrivent groupées après la boucle et le 429 est légitime.
+            limit = time.monotonic() + 5
+            while not busy(self.guard) and time.monotonic() < limit:
+                time.sleep(0.002)
+            self.assertEqual(busy(self.guard), {RECEPTION: {b"eve": 1}})
+            link.close()
             self.settled()
         self.served("eve")
 
