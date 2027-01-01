@@ -1,0 +1,60 @@
+{"id": "fr-001", "topic": "navigation", "text": "Tournez à gauche au prochain carrefour.", "references": {}}
+{"id": "fr-002", "topic": "navigation", "text": "Tournez à droite après le pont.", "references": {}}
+{"id": "fr-003", "topic": "navigation", "text": "Continuez tout droit.", "references": {}}
+{"id": "fr-004", "topic": "navigation", "text": "Faites demi-tour quand la voie est libre.", "references": {}}
+{"id": "fr-005", "topic": "navigation", "text": "Le marché est à gauche de la mosquée.", "references": {}}
+{"id": "fr-006", "topic": "navigation", "text": "La gare routière est à droite, pas à gauche.", "references": {}}
+{"id": "fr-007", "topic": "navigation", "text": "Prenez la deuxième rue à droite.", "references": {}}
+{"id": "fr-008", "topic": "navigation", "text": "Revenez à la question précédente.", "references": {}}
+{"id": "fr-009", "topic": "securite", "text": "Attachez votre ceinture avant de démarrer.", "references": {}}
+{"id": "fr-010", "topic": "securite", "text": "Regardez dans le rétroviseur avant de changer de voie.", "references": {}}
+{"id": "fr-011", "topic": "securite", "text": "Un enfant peut surgir entre deux voitures.", "references": {}}
+{"id": "fr-012", "topic": "securite", "text": "Ralentissez quand la route est mouillée.", "references": {}}
+{"id": "fr-013", "topic": "securite", "text": "Gardez une distance avec le véhicule devant vous.", "references": {}}
+{"id": "fr-014", "topic": "securite", "text": "Une moto est difficile à voir la nuit.", "references": {}}
+{"id": "fr-015", "topic": "securite", "text": "Allumez vos feux quand il fait sombre.", "references": {}}
+{"id": "fr-016", "topic": "securite", "text": "Vérifiez vos freins avant un long voyage.", "references": {}}
+{"id": "fr-017", "topic": "nombres", "text": "Il y a 3 voitures et 2 motos.", "references": {}}
+{"id": "fr-018", "topic": "nombres", "text": "La question 12 comporte 4 réponses.", "references": {}}
+{"id": "fr-019", "topic": "nombres", "text": "Le prix est de 25 000 francs.", "references": {}}
+{"id": "fr-020", "topic": "nombres", "text": "Vous avez répondu à 18 questions sur 20.", "references": {}}
+{"id": "fr-021", "topic": "nombres", "text": "Le bus numéro 7 part du quai 5.", "references": {}}
+{"id": "fr-022", "topic": "nombres", "text": "Il reste 1 place.", "references": {}}
+{"id": "fr-023", "topic": "nombres", "text": "Comptez de 1 à 10.", "references": {}}
+{"id": "fr-024", "topic": "nombres", "text": "Le véhicule transporte 15 personnes.", "references": {}}
+{"id": "fr-025", "topic": "unites", "text": "Le pont mesure 250 mètres.", "references": {}}
+{"id": "fr-026", "topic": "unites", "text": "La voiture roule à 40 kilomètres par heure.", "references": {}}
+{"id": "fr-027", "topic": "unites", "text": "Le sac pèse 50 kilogrammes.", "references": {}}
+{"id": "fr-028", "topic": "unites", "text": "Le réservoir contient 45 litres.", "references": {}}
+{"id": "fr-029", "topic": "unites", "text": "La pause dure 20 minutes.", "references": {}}
+{"id": "fr-030", "topic": "unites", "text": "Le village est à 3,5 kilomètres.", "references": {}}
+{"id": "fr-031", "topic": "dates", "text": "La séance commence à 8 heures 30.", "references": {}}
+{"id": "fr-032", "topic": "dates", "text": "La formation a lieu lundi, pas mardi.", "references": {}}
+{"id": "fr-033", "topic": "dates", "text": "Revenez le 15 mars 2027.", "references": {}}
+{"id": "fr-034", "topic": "dates", "text": "Le centre est fermé le vendredi après-midi.", "references": {}}
+{"id": "fr-035", "topic": "dates", "text": "Arrivez 30 minutes avant la séance.", "references": {}}
+{"id": "fr-036", "topic": "negation", "text": "Ne téléphonez pas en conduisant.", "references": {}}
+{"id": "fr-037", "topic": "negation", "text": "Cette rue n'est pas à double sens.", "references": {}}
+{"id": "fr-038", "topic": "negation", "text": "Le feu n'est plus rouge.", "references": {}}
+{"id": "fr-039", "topic": "negation", "text": "Personne ne traverse.", "references": {}}
+{"id": "fr-040", "topic": "negation", "text": "Ce n'est pas obligatoire, c'est conseillé.", "references": {}}
+{"id": "fr-041", "topic": "negation", "text": "N'oubliez pas de vérifier les pneus.", "references": {}}
+{"id": "fr-042", "topic": "obligation", "text": "Vous devez vous arrêter.", "references": {}}
+{"id": "fr-043", "topic": "obligation", "text": "Vous pouvez vous arrêter.", "references": {}}
+{"id": "fr-044", "topic": "obligation", "text": "Il est interdit de stationner ici.", "references": {}}
+{"id": "fr-045", "topic": "obligation", "text": "Il est permis de stationner ici.", "references": {}}
+{"id": "fr-046", "topic": "obligation", "text": "Vous devez laisser passer les piétons.", "references": {}}
+{"id": "fr-047", "topic": "obligation", "text": "Vous n'êtes pas obligé d'attendre.", "references": {}}
+{"id": "fr-048", "topic": "ambigu", "text": "La voiture avance alors que le feu change.", "references": {}}
+{"id": "fr-049", "topic": "ambigu", "text": "Il conduit la voiture de son frère qui est malade.", "references": {}}
+{"id": "fr-050", "topic": "ambigu", "text": "Le conducteur a vu le piéton avec ses phares.", "references": {}}
+{"id": "fr-051", "topic": "ambigu", "text": "La voie de droite est libre.", "references": {}}
+{"id": "fr-052", "topic": "ambigu", "text": "La voix du moniteur est claire.", "references": {}}
+{"id": "fr-053", "topic": "court", "text": "Stop.", "references": {}}
+{"id": "fr-054", "topic": "court", "text": "Attention !", "references": {}}
+{"id": "fr-055", "topic": "court", "text": "Suivant.", "references": {}}
+{"id": "fr-056", "topic": "court", "text": "Écoutez encore.", "references": {}}
+{"id": "fr-057", "topic": "long", "text": "Avant de partir, vérifiez les pneus, les freins et les feux, puis réglez votre siège et vos rétroviseurs.", "references": {}}
+{"id": "fr-058", "topic": "long", "text": "Quand vous approchez d'un carrefour sans visibilité, ralentissez, regardez à gauche puis à droite, et avancez seulement si la voie est libre.", "references": {}}
+{"id": "fr-059", "topic": "long", "text": "Bonjour {prenom}, votre séance d'entraînement dure 20 minutes et comporte 10 questions fictives.", "references": {}}
+{"id": "fr-060", "topic": "long", "text": "Si un véhicule de secours arrive derrière vous, gardez votre calme, ralentissez et laissez-lui de la place.", "references": {}}
