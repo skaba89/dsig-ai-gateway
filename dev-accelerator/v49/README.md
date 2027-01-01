@@ -73,8 +73,9 @@ Sortie 1 s'il y a une rupture.
 | champ retiré d'une réponse ou qui peut désormais manquer | authentification modifiée, construction non analysée |
 
 Rejoué sur les quinze changements du contrat depuis décembre 2026. L'outil ne voit que ce que le contrat déclare : un calcul
-ou un code d'erreur changé sans toucher au contrat lui échappe. **Il n'est pas branché à la CI**, c'est une décision à
-prendre.
+ou un code d'erreur changé sans toucher au contrat lui échappe. La CI générale le lance sur
+chaque PR et affiche les ruptures en avertissement, **sans bloquer la fusion** (voir
+[`docs/CONTRACTS.md`](../../docs/CONTRACTS.md)).
 
 ## Approbation humaine
 
