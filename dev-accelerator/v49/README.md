@@ -83,6 +83,51 @@ Une seule règle, `skills.human`, sert désormais à toutes les approbations : c
 quarantaine et registre MCP. Ce dernier acceptait auparavant n'importe quel texte, même « claude ». Un nom d'outil ou
 « DSIG » seul est refusé. La règle ne prouve pas l'identité : la preuve reste la revue de la PR par une personne.
 
+## Facturation des abonnements
+
+[`finance/billing.py`](../finance/billing.py) applique les règles choisies par DSIG le 2027-01-01. Il **calcule et propose** :
+il n'encaisse, ne rembourse, ne suspend et n'envoie rien. Aucune application ne l'utilise encore.
+
+| Sujet | Règle | Fonction |
+|---|---|---|
+| forfait | mensuel, payé d'avance le premier du mois | `souscrire`, `renouveler` |
+| forfait plus cher | immédiat, différence due pour les jours restants, jour du changement compris | `changer` |
+| forfait moins cher | au mois suivant, sans remboursement | `changer` |
+| impayé | relances à 3 et 7 jours, suspension à 15 | `situation`, `suspendre` |
+| suspendu | plus de facture ; dette réglée, seuls les jours restants du mois de retour sont dus | `reactiver` |
+| résiliation | service jusqu'à la fin du mois, sans remboursement ; annulable jusque-là | `resilier`, `reprendre` |
+| remboursement | trop-perçu exact, validé par une personne | `corriger`, `rembourser` |
+| arrondi | au franc le plus proche, demi-franc au-dessus ; à confirmer par un comptable | |
+| TVA | non traitée, en attente du régime et du taux | |
+
+**Pour l'application qui l'utilisera :**
+
+- Enregistrer ensemble l'abonnement rendu et sa facture, avec une référence de facture unique en base. Recalculer une hausse
+  un autre jour depuis l'ancien état donnerait une autre facture.
+- Donner à `souscrire` le dernier abonnement du client (`precedent`), sinon des jours déjà payés seraient refacturés.
+  `souscrire` ne vérifie pas les dettes.
+- Chaque jour, appeler `suspendre` **avant** `renouveler`, sinon un mois de suspension serait facturé. Pour rattraper un
+  mois oublié, donner à `renouveler` le jour réel d'émission (`emise`).
+  Un traitement quotidien manqué peut offrir quelques jours de service avant une suspension.
+- Garder dans les tarifs un forfait retiré de la vente tant qu'un client l'utilise.
+- Avant un remboursement, regarder `situation` : `rembourser` ne voit que sa facture, pas les autres dettes du client.
+- Traiter à la main `anomalies` (argent à récupérer) et `non_affectees` (paiement sans facture reconnue).
+- Un même paiement importé sous deux identifiants passe pour un double paiement : la personne qui valide un
+  remboursement doit le vérifier sur le relevé. `skills.human` contrôle son nom, pas son identité.
+- Après une résiliation, `situation` ne regarde que les factures : la fin du service se lit dans `fin`.
+
+**Choix de l'auteur, à confirmer :**
+
+- le mois est le mois civil, et une souscription en cours de mois paie les jours restants ;
+- une facture est due le jour de son émission ;
+- une facture payée en partie reste impayée ;
+- un paiement rejeté par la banque relance le délai à partir du rejet, avec ses relances ;
+- plus cher ou moins cher se juge par rapport au prix payé ce mois-ci ; à prix égal, le changement attend le mois suivant.
+
+Deux relectures par des agents séparés ont reproduit onze défauts, dont trois graves : jours payés deux fois après une
+résiliation, suspension immédiate sur une facture émise en retard, mois de suspension facturé quand le seuil tombait un
+premier du mois. Ils sont corrigés et testés, ou décrits ci-dessus. **Aucune personne n'a relu le code.**
+
 ## Reste de V4.9
 
-Facturation SaaS : absente, elle attend les règles métier.
+Aucun composant à développer. Restent la TVA, les choix à confirmer et la relecture par une personne.

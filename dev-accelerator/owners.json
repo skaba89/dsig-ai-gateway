@@ -7,6 +7,13 @@
     ],
     "needs": []
   },
+  "v49-facturation": {
+    "files": [
+      "dev-accelerator/finance/billing.py",
+      "dev-accelerator/test_finance_billing.py"
+    ],
+    "needs": []
+  },
   "devsec-v49-breaking": {
     "files": [
       "dev-accelerator/devsec/breaking.py",
