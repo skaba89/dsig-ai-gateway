@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "scope": "training_only",
+  "concepts": [
+    {"id":"turn_left","fr":"tourner à gauche","critical":true,"contrast":"turn_right","meaning":"changer de direction vers la gauche"},
+    {"id":"turn_right","fr":"tourner à droite","critical":true,"contrast":"turn_left","meaning":"changer de direction vers la droite"},
+    {"id":"straight","fr":"tout droit","critical":true,"contrast":"turn_left","meaning":"continuer dans la même direction"},
+    {"id":"stop_required","fr":"vous devez vous arrêter","critical":true,"contrast":"stop_permitted","meaning":"arrêt obligatoire"},
+    {"id":"stop_permitted","fr":"vous pouvez vous arrêter","critical":true,"contrast":"stop_required","meaning":"arrêt permis, non imposé par la phrase"},
+    {"id":"parking_forbidden","fr":"stationnement interdit","critical":true,"contrast":"parking_permitted","meaning":"interdiction de stationner"},
+    {"id":"parking_permitted","fr":"stationnement permis","critical":true,"contrast":"parking_forbidden","meaning":"permission de stationner"},
+    {"id":"slow_down","fr":"ralentir","critical":true,"contrast":"stop_required","meaning":"réduire la vitesse, pas nécessairement s'arrêter"},
+    {"id":"red_light","fr":"feu rouge","critical":true,"contrast":"green_light","meaning":"couleur rouge d'un signal lumineux"},
+    {"id":"green_light","fr":"feu vert","critical":true,"contrast":"red_light","meaning":"couleur verte d'un signal lumineux"},
+    {"id":"seatbelt","fr":"ceinture de sécurité","critical":true,"contrast":null,"meaning":"dispositif de retenue de l'occupant"},
+    {"id":"pedestrian","fr":"piéton","critical":true,"contrast":null,"meaning":"personne se déplaçant à pied"},
+    {"id":"brakes","fr":"freins","critical":true,"contrast":null,"meaning":"dispositifs de ralentissement du véhicule"},
+    {"id":"distance","fr":"distance","critical":true,"contrast":null,"meaning":"séparation spatiale entre deux points"},
+    {"id":"km_per_hour","fr":"kilomètres par heure","critical":true,"contrast":"kilometre","meaning":"unité de vitesse"},
+    {"id":"kilometre","fr":"kilomètre","critical":true,"contrast":"km_per_hour","meaning":"unité de longueur"},
+    {"id":"road","fr":"route","critical":false,"contrast":null,"meaning":"voie destinée à la circulation"},
+    {"id":"lane","fr":"voie de circulation","critical":true,"contrast":"road","meaning":"partie de la chaussée suivie par une file"},
+    {"id":"mirror","fr":"rétroviseur","critical":true,"contrast":null,"meaning":"dispositif permettant de regarder vers l'arrière"},
+    {"id":"tyre","fr":"pneu","critical":false,"contrast":null,"meaning":"partie souple montée autour d'une roue"},
+    {"id":"junction","fr":"carrefour","critical":false,"contrast":null,"meaning":"zone de rencontre de plusieurs routes"},
+    {"id":"wet_road","fr":"route mouillée","critical":true,"contrast":null,"meaning":"surface de circulation humide"},
+    {"id":"emergency_vehicle","fr":"véhicule de secours","critical":true,"contrast":null,"meaning":"véhicule utilisé lors d'interventions de secours"},
+    {"id":"no_phone_while_driving","fr":"ne pas téléphoner en conduisant","critical":true,"contrast":null,"meaning":"négation appliquée à l'action de téléphoner en conduisant"}
+  ]
+}
