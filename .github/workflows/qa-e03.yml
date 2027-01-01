@@ -1,0 +1,44 @@
+name: qa-e03
+# Essai jetable E03 (GSP vers Kora). Cette branche ne doit jamais être fusionnée.
+on:
+  push:
+    branches: [qa/e03-gsp-kora]
+permissions:
+  contents: read
+concurrency:
+  group: qa-e03
+  cancel-in-progress: true
+jobs:
+  scenarios:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: pgvector/pgvector:1.0.0-pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+        env:
+          POSTGRES_PASSWORD: ci-only-e03
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      E03_ADMIN_URL: postgresql://postgres:ci-only-e03@localhost:5432/postgres
+      PYTHONPATH: ${{ github.workspace }}/.kora/apps/api/src
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Précontrôle de Kora, lecture seule, SHA figé
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: skaba89/kora-finance
+          ref: 1ed37553f9ea2731df5a38c7dab25e3f1c47f9c6
+          path: .kora
+          sparse-checkout: apps/api/src/kora
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.13" }
+      - run: pip install -q "psycopg[binary]==3.3.11" pytest==9.2.0 openpyxl==3.1.5 ruff==0.17.8
+      - run: ruff check --isolated --select E9,F,B poc/gsp-kora
+      - name: Scénarios, première exécution
+        run: python -m pytest poc/gsp-kora -c /dev/null --rootdir poc/gsp-kora -p no:cacheprovider -v --durations 5
+      - name: Scénarios, deuxième exécution
+        run: python -m pytest poc/gsp-kora -c /dev/null --rootdir poc/gsp-kora -p no:cacheprovider -q
