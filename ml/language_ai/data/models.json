@@ -1,0 +1,602 @@
+{
+ "schema_version": 1,
+ "models": [
+  {
+   "model_id": "mms-tts-sus",
+   "task": "tts",
+   "source_url": "https://huggingface.co/facebook/mms-tts-sus",
+   "revision": "17794ca9bb54231ee2c12cffea085255d43d5cd0",
+   "locales": [
+    "sus-Latn"
+   ],
+   "generic_codes": [],
+   "artifacts": [
+    {
+     "path": "model.safetensors",
+     "sha256": "b7c58b9eb32b0afb38adde1cb23dd7f328307abf402f6174f08e10d8322a23b1",
+     "size": 145219064
+    }
+   ],
+   "components": [
+    {
+     "kind": "weights",
+     "name": "facebook/mms-tts-sus",
+     "licence": "CC-BY-NC-4.0",
+     "evidence_url": "https://huggingface.co/facebook/mms-tts-sus",
+     "checked_on": "2027-01-01"
+    },
+    {
+     "kind": "voice",
+     "name": "voix MMS non documentee",
+     "licence": "UNKNOWN",
+     "evidence_url": "https://huggingface.co/facebook/mms-tts-sus",
+     "checked_on": "2027-01-01"
+    }
+   ],
+   "reviews": {
+    "legal": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    },
+    "technical": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    },
+    "linguistic": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    }
+   },
+   "availability": "available",
+   "notes": ""
+  },
+  {
+   "model_id": "mms-tts-ful",
+   "task": "tts",
+   "source_url": "https://huggingface.co/facebook/mms-tts-ful",
+   "revision": "3fad6a46405c074e35d0de5b246b5010cf116f7c",
+   "locales": [],
+   "generic_codes": [
+    "ful"
+   ],
+   "artifacts": [
+    {
+     "path": "model.safetensors",
+     "sha256": "ab724e06ef6c906211a6df91b71223348b0ec9f8840900b684100b8b3f86021c",
+     "size": 145229816
+    }
+   ],
+   "components": [
+    {
+     "kind": "weights",
+     "name": "facebook/mms-tts-ful",
+     "licence": "CC-BY-NC-4.0",
+     "evidence_url": "https://huggingface.co/facebook/mms-tts-ful",
+     "checked_on": "2027-01-01"
+    },
+    {
+     "kind": "voice",
+     "name": "voix MMS non documentee",
+     "licence": "UNKNOWN",
+     "evidence_url": "https://huggingface.co/facebook/mms-tts-ful",
+     "checked_on": "2027-01-01"
+    }
+   ],
+   "reviews": {
+    "legal": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    },
+    "technical": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    },
+    "linguistic": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    }
+   },
+   "availability": "available",
+   "notes": "Fulfulde generique : ne vaut pas le pular fuf."
+  },
+  {
+   "model_id": "mms-tts-mnk",
+   "task": "tts",
+   "source_url": "https://huggingface.co/facebook/mms-tts-mnk",
+   "revision": "ec6e5d17082badfba61eb2ce99e27e22af587497",
+   "locales": [],
+   "generic_codes": [
+    "mnk"
+   ],
+   "artifacts": [
+    {
+     "path": "model.safetensors",
+     "sha256": "4be310744b51c3b4aef13024b425985010a6d76870b635dd138600235059082d",
+     "size": 145222136
+    }
+   ],
+   "components": [
+    {
+     "kind": "weights",
+     "name": "facebook/mms-tts-mnk",
+     "licence": "CC-BY-NC-4.0",
+     "evidence_url": "https://huggingface.co/facebook/mms-tts-mnk",
+     "checked_on": "2027-01-01"
+    },
+    {
+     "kind": "voice",
+     "name": "voix MMS non documentee",
+     "licence": "UNKNOWN",
+     "evidence_url": "https://huggingface.co/facebook/mms-tts-mnk",
+     "checked_on": "2027-01-01"
+    }
+   ],
+   "reviews": {
+    "legal": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    },
+    "technical": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    },
+    "linguistic": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    }
+   },
+   "availability": "available",
+   "notes": "Mandinka : ne vaut pas le maninka emk."
+  },
+  {
+   "model_id": "mms-tts-kss",
+   "task": "tts",
+   "source_url": "https://huggingface.co/facebook/mms-tts-kss",
+   "revision": "29ca66b9f3daaefca0e5f08415693305c6c6d17f",
+   "locales": [],
+   "generic_codes": [
+    "kss"
+   ],
+   "artifacts": [
+    {
+     "path": "model.safetensors",
+     "sha256": "149c74c6b3475f6e0991865353b38715e5bac982e7e89fb948f91bd5766baff5",
+     "size": 145227512
+    }
+   ],
+   "components": [
+    {
+     "kind": "weights",
+     "name": "facebook/mms-tts-kss",
+     "licence": "CC-BY-NC-4.0",
+     "evidence_url": "https://huggingface.co/facebook/mms-tts-kss",
+     "checked_on": "2027-01-01"
+    },
+    {
+     "kind": "voice",
+     "name": "voix MMS non documentee",
+     "licence": "UNKNOWN",
+     "evidence_url": "https://huggingface.co/facebook/mms-tts-kss",
+     "checked_on": "2027-01-01"
+    }
+   ],
+   "reviews": {
+    "legal": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    },
+    "technical": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    },
+    "linguistic": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    }
+   },
+   "availability": "available",
+   "notes": "Kisi du Sud : ne vaut pas le kissi kqs."
+  },
+  {
+   "model_id": "mms-tts-lom",
+   "task": "tts",
+   "source_url": "https://huggingface.co/facebook/mms-tts-lom",
+   "revision": "7d97fd555b7fe5ebe9527777353596db00fefa02",
+   "locales": [],
+   "generic_codes": [
+    "lom"
+   ],
+   "artifacts": [
+    {
+     "path": "model.safetensors",
+     "sha256": "834d6ad7b2a687d8ca06c84ce9959df0e0300035f5500b1aca5d66e57ec2abfe",
+     "size": 145242104
+    }
+   ],
+   "components": [
+    {
+     "kind": "weights",
+     "name": "facebook/mms-tts-lom",
+     "licence": "CC-BY-NC-4.0",
+     "evidence_url": "https://huggingface.co/facebook/mms-tts-lom",
+     "checked_on": "2027-01-01"
+    },
+    {
+     "kind": "voice",
+     "name": "voix MMS non documentee",
+     "licence": "UNKNOWN",
+     "evidence_url": "https://huggingface.co/facebook/mms-tts-lom",
+     "checked_on": "2027-01-01"
+    }
+   ],
+   "reviews": {
+    "legal": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    },
+    "technical": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    },
+    "linguistic": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    }
+   },
+   "availability": "available",
+   "notes": "Loma du Liberia : ne vaut pas le toma tod."
+  },
+  {
+   "model_id": "nllb-susu-v2",
+   "task": "translate",
+   "source_url": "https://huggingface.co/2ADT-Consulting/nllb-susu-v2",
+   "revision": "4860fd9854bcae4bb0a7a47148973f369a126b99",
+   "locales": [
+    "sus-Latn"
+   ],
+   "generic_codes": [],
+   "artifacts": [
+    {
+     "path": "model.safetensors",
+     "sha256": "b3984416e38ade0d753bf276d2bb69a577b6e6a38e057c08c8960792c4fde0cd",
+     "size": 2460350816
+    }
+   ],
+   "components": [
+    {
+     "kind": "weights",
+     "name": "2ADT-Consulting/nllb-susu-v2",
+     "licence": "CC-BY-NC-4.0",
+     "evidence_url": "https://huggingface.co/2ADT-Consulting/nllb-susu-v2",
+     "checked_on": "2027-01-01"
+    },
+    {
+     "kind": "base_model",
+     "name": "facebook/nllb-200-distilled-600M",
+     "licence": "CC-BY-NC-4.0",
+     "evidence_url": "https://huggingface.co/facebook/nllb-200-distilled-600M",
+     "checked_on": "2027-01-01"
+    },
+    {
+     "kind": "training_data",
+     "name": "Bible, dictionnaire, manuel",
+     "licence": "UNKNOWN",
+     "evidence_url": "https://huggingface.co/2ADT-Consulting/nllb-susu-v2",
+     "checked_on": "2027-01-01"
+    }
+   ],
+   "reviews": {
+    "legal": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    },
+    "technical": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    },
+    "linguistic": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    }
+   },
+   "availability": "available",
+   "notes": "La fiche demande de verifier les sources avant redistribution."
+  },
+  {
+   "model_id": "mms-1b-pular-asr",
+   "task": "asr",
+   "source_url": "https://huggingface.co/SalimDiallo/mms-1b-pular-asr",
+   "revision": "ba0d9cf948c079269ab50a2b31b6b576fe448e49",
+   "locales": [
+    "fuf-Latn"
+   ],
+   "generic_codes": [],
+   "artifacts": [
+    {
+     "path": "model.safetensors",
+     "sha256": "4c2d763f1d5e80b810f262c0985ce3308541895dcbe98070be4e7e6ed1b843a5",
+     "size": 3858911364
+    }
+   ],
+   "components": [
+    {
+     "kind": "weights",
+     "name": "SalimDiallo/mms-1b-pular-asr",
+     "licence": "CC-BY-NC-4.0",
+     "evidence_url": "https://huggingface.co/SalimDiallo/mms-1b-pular-asr",
+     "checked_on": "2027-01-01"
+    },
+    {
+     "kind": "base_model",
+     "name": "facebook/mms-1b-all",
+     "licence": "CC-BY-NC-4.0",
+     "evidence_url": "https://huggingface.co/facebook/mms-1b-all",
+     "checked_on": "2027-01-01"
+    },
+    {
+     "kind": "training_data",
+     "name": "Kppwdfgu1/Fula-pular",
+     "licence": "UNKNOWN",
+     "evidence_url": "https://huggingface.co/SalimDiallo/mms-1b-pular-asr",
+     "checked_on": "2027-01-01"
+    }
+   ],
+   "reviews": {
+    "legal": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    },
+    "technical": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    },
+    "linguistic": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    }
+   },
+   "availability": "available",
+   "notes": ""
+  },
+  {
+   "model_id": "omnivoice",
+   "task": "tts",
+   "source_url": "https://huggingface.co/k2-fsa/OmniVoice",
+   "revision": "3fc979d1cd72492cd679c5ac2611e0d7ac047ba1",
+   "locales": [
+    "fuf-Latn"
+   ],
+   "generic_codes": [],
+   "artifacts": [
+    {
+     "path": "audio_tokenizer/model.safetensors",
+     "sha256": "fe7c5e8785e0a05833e1bfc3e002ec7f55af21e306b2e7154a448c1f54ccfb0d",
+     "size": 805665628
+    },
+    {
+     "path": "model.safetensors",
+     "sha256": "730839316de585f4c8298ec0e1712efc10fb19c6fa4e36eb741cb8d51ebcf6aa",
+     "size": 2450344112
+    }
+   ],
+   "components": [
+    {
+     "kind": "weights",
+     "name": "k2-fsa/OmniVoice",
+     "licence": "CC-BY-NC-4.0",
+     "evidence_url": "https://huggingface.co/k2-fsa/OmniVoice",
+     "checked_on": "2027-01-01"
+    },
+    {
+     "kind": "code",
+     "name": "k2-fsa/OmniVoice",
+     "licence": "Apache-2.0",
+     "evidence_url": "https://huggingface.co/k2-fsa/OmniVoice",
+     "checked_on": "2027-01-01"
+    },
+    {
+     "kind": "voice",
+     "name": "clonage de voix de reference",
+     "licence": "UNKNOWN",
+     "evidence_url": "https://huggingface.co/k2-fsa/OmniVoice",
+     "checked_on": "2027-01-01"
+    }
+   ],
+   "reviews": {
+    "legal": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    },
+    "technical": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    },
+    "linguistic": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    }
+   },
+   "availability": "available",
+   "notes": "Code Apache-2.0 mais poids CC BY-NC selon la fiche. Des copies tierces affichent Apache-2.0 : ne pas s'y fier."
+  },
+  {
+   "model_id": "madlad400-3b-mt-q4k",
+   "task": "translate",
+   "source_url": "https://huggingface.co/google/madlad400-3b-mt",
+   "revision": "fa184c675da0b5c9e1c8694fccd4e12e2d422094",
+   "locales": [
+    "sus-Latn"
+   ],
+   "generic_codes": [
+    "ff",
+    "ffm"
+   ],
+   "artifacts": [
+    {
+     "path": "model-q4k.gguf",
+     "sha256": "ea6e5531a3e95213c7f0635988d119e078a655c09306e47851e15d4c0c3f9c37",
+     "size": 1654597280
+    },
+    {
+     "path": "spiece.model",
+     "sha256": "ef11ac9a22c7503492f56d48dce53be20e339b63605983e9f27d2cd0e0f3922c",
+     "size": 4427844
+    }
+   ],
+   "components": [
+    {
+     "kind": "weights",
+     "name": "google/madlad400-3b-mt",
+     "licence": "Apache-2.0",
+     "evidence_url": "https://huggingface.co/google/madlad400-3b-mt",
+     "checked_on": "2027-01-01"
+    },
+    {
+     "kind": "training_data",
+     "name": "allenai/MADLAD-400 (CommonCrawl) ; fiche contradictoire : odc-by en tete, CC-BY-4.0 dans le texte",
+     "licence": "UNKNOWN",
+     "evidence_url": "https://huggingface.co/datasets/allenai/MADLAD-400",
+     "checked_on": "2027-01-01"
+    }
+   ],
+   "reviews": {
+    "legal": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    },
+    "technical": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    },
+    "linguistic": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    }
+   },
+   "availability": "available",
+   "notes": "Code <2sus> present dans le vocabulaire. <2ff> est generique et ne vaut pas le pular fuf. Qualite non mesuree."
+  },
+  {
+   "model_id": "omniasr-ctc-1b-v2",
+   "task": "asr",
+   "source_url": "https://huggingface.co/hf-audio/omniasr-ctc-1b-v2",
+   "revision": "9e5b822cfca5bdbb03d8a0d42ff736189e15f5b2",
+   "locales": [
+    "sus-Latn"
+   ],
+   "generic_codes": [
+    "ful_Latn",
+    "mnk_Latn",
+    "kss_Latn",
+    "lom_Latn",
+    "xpe_Latn"
+   ],
+   "artifacts": [
+    {
+     "path": "model.safetensors",
+     "sha256": "0e01db42fe37ee6fc60b69652e0c92433ce94b79009a2bf98735f783f3bab897",
+     "size": 3902801784
+    }
+   ],
+   "components": [
+    {
+     "kind": "weights",
+     "name": "hf-audio/omniasr-ctc-1b-v2",
+     "licence": "Apache-2.0",
+     "evidence_url": "https://huggingface.co/hf-audio/omniasr-ctc-1b-v2",
+     "checked_on": "2027-01-01"
+    },
+    {
+     "kind": "training_data",
+     "name": "facebook/omnilingual-asr-corpus",
+     "licence": "CC-BY-4.0",
+     "evidence_url": "https://huggingface.co/datasets/facebook/omnilingual-asr-corpus",
+     "checked_on": "2027-01-01"
+    },
+    {
+     "kind": "training_data",
+     "name": "autres corpus d'entrainement OmniASR",
+     "licence": "UNKNOWN",
+     "evidence_url": "https://github.com/facebookresearch/omnilingual-asr",
+     "checked_on": "2027-01-01"
+    }
+   ],
+   "reviews": {
+    "legal": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    },
+    "technical": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    },
+    "linguistic": {
+     "status": "pending",
+     "reviewer": "",
+     "date": "",
+     "evidence": ""
+    }
+   },
+   "availability": "available",
+   "notes": "Liste des langues lue dans lang_ids.py du depot amont. Qualite non mesuree."
+  }
+ ]
+}

@@ -1,0 +1,78 @@
+{
+ "schema_version": 1,
+ "languages": [
+  {
+   "locale": "fra-Latn",
+   "name": "français",
+   "variant": "témoin",
+   "confirmed_by_linguist": false,
+   "not_equivalent": [],
+   "coderoute_code": "fr"
+  },
+  {
+   "locale": "sus-Latn",
+   "name": "soussou",
+   "variant": "Guinée",
+   "confirmed_by_linguist": false,
+   "not_equivalent": [],
+   "coderoute_code": "sus"
+  },
+  {
+   "locale": "fuf-Latn",
+   "name": "pular",
+   "variant": "Fouta-Djalon",
+   "confirmed_by_linguist": false,
+   "not_equivalent": [
+    "ful",
+    "ff",
+    "ffm",
+    "fuc"
+   ],
+   "coderoute_code": "ff"
+  },
+  {
+   "locale": "emk-Latn",
+   "name": "maninka",
+   "variant": "Guinée, à préciser",
+   "confirmed_by_linguist": false,
+   "not_equivalent": [
+    "mnk",
+    "bam",
+    "man",
+    "mlq"
+   ],
+   "coderoute_code": "man"
+  },
+  {
+   "locale": "kqs-Latn",
+   "name": "kissi",
+   "variant": "Kissi du Nord",
+   "confirmed_by_linguist": false,
+   "not_equivalent": [
+    "kss"
+   ],
+   "coderoute_code": "kss"
+  },
+  {
+   "locale": "gkp-Latn",
+   "name": "guerzé",
+   "variant": "Kpelle de Guinée",
+   "confirmed_by_linguist": false,
+   "not_equivalent": [
+    "kpe",
+    "xpe"
+   ],
+   "coderoute_code": "gkp"
+  },
+  {
+   "locale": "tod-Latn",
+   "name": "toma",
+   "variant": "Guinée",
+   "confirmed_by_linguist": false,
+   "not_equivalent": [
+    "lom"
+   ],
+   "coderoute_code": "lom"
+  }
+ ]
+}
