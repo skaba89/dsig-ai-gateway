@@ -114,7 +114,11 @@ class KeyStore:
             raise AuthError("key store unavailable") from exc
         with self._lock:
             if mtime != self._mtime:
-                self._entries = _parse(json.loads(self._path.read_text("utf-8")))
+                try:
+                    raw = self._path.read_text("utf-8")
+                except OSError as exc:  # fichier retiré entre stat() et lecture : même refus
+                    raise AuthError("key store unavailable") from exc
+                self._entries = _parse(json.loads(raw))
                 self._mtime = mtime
             return self._entries
 
