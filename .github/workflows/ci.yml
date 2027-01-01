@@ -18,6 +18,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 2 } # la base de la PR, pour comparer le contrat
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: "app/requirements*.txt" }
       - run: pip install -r app/requirements-dev.txt
@@ -29,6 +30,10 @@ jobs:
         run: python -m pytest -q -m "not integration" --ignore=tests/ml --ignore=tests/rag_eval --junitxml=reports/unit.xml
       - name: OpenAPI a jour
         run: python scripts/export_openapi.py && git diff --exit-code docs/openapi.json
+      - name: ruptures du contrat OpenAPI (avertissement, non bloquant)
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: python scripts/openapi_breaking_warning.py HEAD^1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: unit-report, path: reports/ }

@@ -99,3 +99,13 @@ contenu, remboursement normal. La réponse porte `Cache-Control: no-store` et `X
 Le modèle demeure celui autorisé par le registre et la liste blanche opérateur. Les SDK
 serveur Python (`chat_stream`) et TypeScript (`chatStream`) exposent les événements
 jusqu'au terminal ; le consommateur doit traiter `error` et `length` explicitement.
+
+## Ruptures de compatibilité
+
+Chaque PR compare `docs/openapi.json` à sa base. Une rupture (champ retiré, devenu obligatoire, type changé…) s'affiche
+en avertissement sur la PR et dans le résumé de l'exécution. **Elle ne bloque pas la fusion** : prévenir d'abord les
+applications clientes. Pour contrôler avant d'ouvrir une PR :
+
+```sh
+python3 -B dev-accelerator/dsig.py api breaking --base origin/main
+```
