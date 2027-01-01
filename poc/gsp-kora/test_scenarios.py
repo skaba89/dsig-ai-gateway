@@ -514,6 +514,6 @@ def test_s16_dix_mille_evenements(monde):
     memoire = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
     bilan = f"S16 : envoi {envoi:.1f} s, lot {duree_lot:.2f} s, mémoire maximale du processus {memoire:.0f} Mio"
     print(bilan)
-    if chemin := os.environ.get("GITHUB_STEP_SUMMARY"):
+    if chemin := os.environ.get("E03_BILAN"):
         with open(chemin, "a") as f:
             f.write(bilan + "\n\n")

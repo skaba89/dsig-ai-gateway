@@ -21,6 +21,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
+      E03_BILAN: /tmp/e03-bilan.txt
       E03_ADMIN_URL: postgresql://postgres:ci-only-e03@localhost:5432/postgres
       PYTHONPATH: ${{ github.workspace }}/.kora/apps/api/src
     steps:
@@ -42,3 +43,6 @@ jobs:
         run: python -m pytest poc/gsp-kora -c /dev/null --rootdir poc/gsp-kora -p no:cacheprovider -v --durations 5
       - name: Scénarios, deuxième exécution
         run: python -m pytest poc/gsp-kora -c /dev/null --rootdir poc/gsp-kora -p no:cacheprovider -q
+      - run: cat /tmp/e03-bilan.txt
+      - name: Contre-épreuve, chaque protection retirée doit être vue
+        run: python poc/gsp-kora/sabotages.py

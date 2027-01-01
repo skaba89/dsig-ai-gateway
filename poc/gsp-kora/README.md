@@ -8,6 +8,7 @@
 | `gsp.py` | Faux GSP : opération et événement écrits dans la même transaction, reprises, lettres mortes |
 | `recepteur.py` | Faux récepteur : clé, établissement, doublons, ordre, lot signé, brouillons |
 | `test_scenarios.py` | Scénarios S1 à S16 sur PostgreSQL |
+| `sabotages.py` | Contre-épreuve : chaque protection retirée doit être détectée |
 
 Deux bases et deux rôles PostgreSQL distincts : aucun côté ne peut lire la base de l'autre.
 
