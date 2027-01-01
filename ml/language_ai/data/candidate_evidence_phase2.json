@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "checked_on": "2027-01-01",
+  "candidates": [
+    {
+      "id": "smol-susu", "task": "parallel_corpus", "locales": ["sus-Latn"], "related_codes": [],
+      "source": "https://huggingface.co/datasets/google/smol/blob/main/README.md",
+      "declared_licence": "CC-BY-4.0", "status": "REVIEW_REQUIRED",
+      "observations": "en_sus: lexique Gatitos, phrases SmolSent, documents SmolDoc. Source anglaise, pas français routier.",
+      "blockers": ["attribution", "frozen_revision_and_hashes", "domain_review", "reference_independence"]
+    },
+    {
+      "id": "simba-test", "task": "asr_corpus", "locales": ["sus-Latn", "fuf-Latn"], "related_codes": ["mlq", "fuc"],
+      "source": "https://huggingface.co/datasets/UBC-NLP/SimbaBench_dataset/blob/main/README.md",
+      "declared_licence": "CC-BY-4.0", "status": "REVIEW_REQUIRED",
+      "observations": "Fiche: asr_test_sus et asr_test_fuf; Western Maninkakan mlq et Pulaar fuc ne sont pas emk et fuf. Nicolingua est cite en amont; sa licence BY-SA exige une revue de provenance.",
+      "blockers": ["per_subset_upstream_licences", "speaker_rights", "frozen_revision_and_hashes", "overlap_with_training"]
+    },
+    {
+      "id": "simba-slid", "task": "language_identification", "locales": ["sus-Latn", "fuf-Latn"], "related_codes": ["mlq", "fuc"],
+      "source": "https://huggingface.co/UBC-NLP/Simba-SLID-49",
+      "declared_licence": "CC-BY-4.0", "status": "REVIEW_REQUIRED",
+      "observations": "Fiche indique HuBERT et identifiants sus, fuf. Ne fournit ni reconnaissance de texte ni traduction.",
+      "blockers": ["base_model_licence", "per_subset_upstream_licences", "frozen_revision_and_hashes", "local_variant_validation"]
+    },
+    {
+      "id": "simba-s", "task": "asr", "locales": [], "related_codes": ["bam"],
+      "source": "https://huggingface.co/UBC-NLP/Simba-S",
+      "declared_licence": "CC-BY-4.0", "status": "RESEARCH_RESTRICTED",
+      "observations": "Fiche: base SeamlessM4T-v2, licence de la base CC-BY-NC-4.0; liste ASR ne montre aucune des six variantes exactes.",
+      "upstream_sources": ["https://huggingface.co/facebook/seamless-m4t-v2-large"],
+      "blockers": ["noncommercial_base_model", "no_exact_locale"]
+    },
+    {
+      "id": "simba-m", "task": "asr", "locales": [], "related_codes": ["bam"],
+      "source": "https://huggingface.co/UBC-NLP/Simba-M",
+      "declared_licence": "CC-BY-4.0", "status": "RESEARCH_RESTRICTED",
+      "observations": "Fiche: base MMS-1b-all dont license CC-BY-NC-4.0; liste ASR ne montre aucune des six variantes exactes.",
+      "upstream_sources": ["https://huggingface.co/facebook/mms-1b-all"],
+      "blockers": ["noncommercial_base_model", "no_exact_locale"]
+    },
+    {
+      "id": "nicolingua-radio", "task": "untranscribed_audio_corpus", "locales": [], "related_codes": ["sus", "pular", "maninka", "kissi", "guerze", "toma"],
+      "source": "https://www.openslr.org/105/",
+      "declared_licence": "CC-BY-SA-4.0", "status": "REVIEW_REQUIRED",
+      "observations": "Archives de six radios guinéennes, présence de musique, appels et bruit; étiquettes régionales précises non établies.",
+      "blockers": ["sharealike_review", "speaker_and_third_party_rights", "local_variant_validation", "no_transcripts", "frozen_revision_and_hashes"]
+    },
+    {
+      "id": "nicolingua-transcribed", "task": "asr_corpus", "locales": [], "related_codes": ["sus", "pular", "maninka"],
+      "source": "https://www.openslr.org/106/",
+      "declared_licence": "CC-BY-SA-4.0", "status": "REVIEW_REQUIRED",
+      "observations": "Corpus de parole transcrite, pas de voix TTS autorisée; variantes à vérifier.",
+      "blockers": ["sharealike_review", "speaker_rights", "local_variant_validation", "frozen_revision_and_hashes"]
+    }
+  ]
+}
