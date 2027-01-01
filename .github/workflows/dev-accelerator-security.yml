@@ -63,20 +63,38 @@ jobs:
         if: runner.os == 'Windows' && matrix.python == '3.12'
         shell: bash
         run: sh dev-accelerator/dsig.sh mcp verify --root .
-      - name: qualification Windows
-        if: runner.os == 'Windows' && matrix.python == '3.12'
+
+  # À part des tests, une campagne par machine : réunies, elles approchaient du délai de 15 minutes.
+  qualification-windows:
+    name: qualification Windows (${{ matrix.campagne }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { campagne: v48, commande: security qualify, fichier: windows.json }
+          - { campagne: v50, commande: qualify, fichier: windows-v50.json }
+          - { campagne: v51, commande: qualify v51, fichier: windows-v51.json }
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: "${{ github.event.pull_request.head.sha || github.sha }}"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      - name: qualification et preuves masquées
         shell: bash
         run: |
           mkdir preuves-brutes
-          code=0; python -B dev-accelerator/dsig.py security qualify --sortie preuves-brutes/windows.json || code=$?
-          python -B dev-accelerator/dsig.py qualify --sortie preuves-brutes/windows-v50.json || code=$?
-          python -B dev-accelerator/dsig.py qualify v51 --sortie preuves-brutes/windows-v51.json || code=$?
+          code=0; python -B dev-accelerator/dsig.py ${{ matrix.commande }} --sortie preuves-brutes/${{ matrix.fichier }} || code=$?
           python -B dev-accelerator/dsig.py evidence export preuves-brutes preuves
           grep -h -B6 '"statut": "FAIL"' preuves/*.json | grep -E '"(id|observe)"' || true
           exit "$code"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: "!cancelled() && runner.os == 'Windows' && matrix.python == '3.12'"
-        with: { name: preuves-windows, path: preuves, retention-days: 30 }
+        if: "!cancelled()"
+        with: { name: "preuves-windows-${{ matrix.campagne }}", path: preuves, retention-days: 30 }
 
   laboratoire:
     name: laboratoire MCP réel, couverture et preuves
