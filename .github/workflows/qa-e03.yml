@@ -10,6 +10,11 @@ concurrency:
   cancel-in-progress: true
 jobs:
   scenarios:
+    strategy:
+      fail-fast: false
+      matrix:
+        tache: [scenarios-1, scenarios-2, sabotages-1, sabotages-2, sabotages-3, sabotages-4, sabotages-5]
+    name: ${{ matrix.tache }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -39,10 +44,13 @@ jobs:
         with: { python-version: "3.13" }
       - run: pip install -q "psycopg[binary]==3.3.11" pytest==9.2.0 openpyxl==3.1.5 ruff==0.17.8
       - run: ruff check --isolated --select E9,F,B poc/gsp-kora
-      - name: Scénarios, première exécution
-        run: python -m pytest poc/gsp-kora -c /dev/null --rootdir poc/gsp-kora -p no:cacheprovider -v --durations 5
-      - name: Scénarios, deuxième exécution
-        run: python -m pytest poc/gsp-kora -c /dev/null --rootdir poc/gsp-kora -p no:cacheprovider -q
-      - run: cat /tmp/e03-bilan.txt
+      - name: Scénarios S1 à S16
+        if: startsWith(matrix.tache, 'scenarios')
+        run: |
+          python -m pytest poc/gsp-kora -c /dev/null --rootdir poc/gsp-kora -p no:cacheprovider -v --durations 3
+          cat "$E03_BILAN"
       - name: Contre-épreuve, chaque protection retirée doit être vue
-        run: python poc/gsp-kora/sabotages.py
+        if: startsWith(matrix.tache, 'sabotages')
+        env:
+          TACHE: ${{ matrix.tache }}
+        run: python poc/gsp-kora/sabotages.py "${TACHE#sabotages-}/5"

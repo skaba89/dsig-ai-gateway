@@ -21,7 +21,7 @@ SABOTAGES = [
     ("signature ignorée", "recepteur.py", "if not hmac.compare_digest(", "if False and not hmac.compare_digest("),
     ("précontrôle Kora ignoré", "recepteur.py", "if not rapport.valid:", "if False:"),
     ("même personne acceptée", "recepteur.py", "AND etat='PREPARE' AND auteur<>%s", "AND etat='PREPARE' AND %s<>''"),
-    ("centimes acceptés", "contrat.py", "[1-9][0-9]{0,13}\"", "[1-9][0-9]{0,13}(\\\\.[0-9]+)?\""),
+    ("centimes acceptés", "contrat.py", "[1-9][0-9]{0,13}\"", "[1-9][0-9]{0,13}(\\.[0-9]+)?\""),
     ("nombre JSON accepté", "contrat.py", 'raise Refus("nombre_json")', "return str(_)"),
     ("champ libre accepté", "contrat.py", "set(p) != (COMMUN", "not set(p) >= (COMMUN"),
     ("accusé perdu traité en échec définitif", "gsp.py", "ESSAIS_MAX = 5", "ESSAIS_MAX = 1"),
@@ -34,8 +34,10 @@ def tests():
          "-q", "-x", "--tb=no", "-k", "not s16"], capture_output=True, text=True, check=False)
 
 
+# « sabotages.py 2/5 » : deuxième cinquième, pour répartir la CI.
+part, parts = map(int, (sys.argv[1] if len(sys.argv) > 1 else "1/1").split("/"))
 survivants = []
-for nom, fichier, avant, apres in SABOTAGES:
+for nom, fichier, avant, apres in SABOTAGES[part - 1::parts]:
     chemin = ICI / fichier
     original = chemin.read_text()
     assert original.count(avant) == 1, f"sabotage introuvable : {nom}"
