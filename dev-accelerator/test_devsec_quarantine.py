@@ -383,8 +383,8 @@ class Command(Folder):
         row = entry("UNDER_REVIEW", malicious=False, historique=steps)
         self.assertTrue(any("sans accord humain" in x for x in quarantine.validate(registry(row))))
         for name in ("Dsig CLI", "dsig-bot", "", None):
-            self.assertFalse(quarantine.person(name), name)
-        self.assertTrue(quarantine.person("Awa Bah (DSIG)"))
+            self.assertFalse(quarantine.human(name), name)
+        self.assertTrue(quarantine.human("Awa Bah (DSIG)"))
         before = registry(entry(BLOCKED, malicious=False))
         self.assertEqual(len(list(quarantine.lifted(before, registry(row)))), 1)
         self.assertEqual(list(quarantine.lifted(before, before)), [])

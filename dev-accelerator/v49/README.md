@@ -56,7 +56,32 @@ Un second agent, sans accès au raisonnement de l'auteur, a trouvé douze défau
 dont trois graves : annulation impossible quand les places étaient prises, délai contourné par un outil synchrone,
 abonnements coupés. Ils sont corrigés et testés, ou décrits ci-dessus. **Aucune personne n'a relu le code.**
 
+## Ruptures de compatibilité
+
+```sh
+python3 -B dev-accelerator/dsig.py api breaking --base origin/main
+```
+
+Compare [`docs/openapi.json`](../../docs/openapi.json) à une autre révision, celle que les applications clientes utilisent.
+Sortie 1 s'il y a une rupture.
+
+| Rupture | À vérifier |
+|---|---|
+| opération, réponse 2xx ou format retiré | réponse nouvelle, réponse d'erreur retirée |
+| champ ou paramètre devenu obligatoire, champ désormais refusé | champ ou paramètre désormais ignoré |
+| type changé, valeurs acceptées réduites, limite plus stricte | valeurs rendues élargies, valeur par défaut, motif ou format modifié |
+| champ retiré d'une réponse ou qui peut désormais manquer | authentification modifiée, construction non analysée |
+
+Rejoué sur les quinze changements du contrat depuis décembre 2026. L'outil ne voit que ce que le contrat déclare : un calcul
+ou un code d'erreur changé sans toucher au contrat lui échappe. **Il n'est pas branché à la CI**, c'est une décision à
+prendre.
+
+## Approbation humaine
+
+Une seule règle, `skills.human`, sert désormais à toutes les approbations : clés, mises à jour, skills, mémoires,
+quarantaine et registre MCP. Ce dernier acceptait auparavant n'importe quel texte, même « claude ». Un nom d'outil ou
+« DSIG » seul est refusé. La règle ne prouve pas l'identité : la preuve reste la revue de la PR par une personne.
+
 ## Reste de V4.9
 
-Facturation SaaS : absente, elle attend les règles métier. Détecteur de ruptures de compatibilité et garde commune
-d'approbation humaine : partiels.
+Facturation SaaS : absente, elle attend les règles métier.

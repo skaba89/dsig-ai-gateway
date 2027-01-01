@@ -15,6 +15,7 @@ sys.path.insert(0, str(HERE))
 
 from devsec import (  # noqa: E402
     advisories,
+    breaking,
     cves,
     evidence,
     evidence_gate,
@@ -79,6 +80,7 @@ COMMANDS = {
     ("python", "install"): (pycompat.main, ["install"], "plan d'installation isolée, sans effet par défaut"),
     ("python", "inventory"): (py_inventory.main, [], "environnements et paquets, sans lancer d'interpréteur"),
     ("python", "imports"): (import_guard.main, [], "surface ou audit : code exécuté à l'import"),
+    ("api", "breaking"): (breaking.main, [], "ruptures du contrat OpenAPI depuis une révision"),
     ("sessions", "test"): (qualify.main, ["--seulement", "T18-T23"], "isolation des sessions"),
     ("agents", "qualify"): (qualify.main, ["--seulement", "T29-T31"], "Claude Code, Codex et Cursor"),
     ("agents", "sessions"): (session_audit.main, [], "audit, report ou purge : métadonnées seulement"),

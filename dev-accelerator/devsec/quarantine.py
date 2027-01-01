@@ -56,12 +56,6 @@ def _scheme(ecosystem):
     return "semver" if ecosystem == "npm" else "pep440"
 
 
-def person(name):
-    """Une personne nommée. « dsig », valeur par défaut de la commande, n'en désigne aucune."""
-    words = [x for x in re.split(r"[\W_]+", str(name or "")) if x.lower() not in ("dsig", "cli", "ci")]
-    return human(name) and human(" ".join(words))
-
-
 def _day(value):
     try:
         return date.fromisoformat(str(value))
@@ -101,7 +95,7 @@ def _entry_errors(item, today):
     if item["malveillant"] and item["statut"] != BLOCKED:
         yield "paquet malveillant non bloqué"
     if item["statut"] == APPROVED:
-        if not person(item["approuve_par"]):
+        if not human(item["approuve_par"]):
             yield "approbation humaine absente"
         if not item["sha256"] or not item["versions"].strip() or not item["expire_le"]:
             yield "approbation sans empreinte, version ou échéance"
@@ -111,7 +105,7 @@ def _entry_errors(item, today):
             yield "historique sans origine"
         elif before is not None and (step["de"] != before or step["a"] not in TRANSITIONS.get(before, ())):
             yield f"transition interdite {step['de']} vers {step['a']}"
-        if before in REFUSED and step["a"] not in REFUSED and not person(step["par"]):
+        if before in REFUSED and step["a"] not in REFUSED and not human(step["par"]):
             yield "refus levé sans accord humain"
         if not _day(step["date"]) or not str(step["motif"]).strip() or not str(step["par"]).strip():
             yield "étape d'historique incomplète"
@@ -313,7 +307,7 @@ def move(path, name, status, reason, by, expected, today=None, facts=None, **fie
             if not withdrawn(item, facts):
                 raise ValueError("paquet malveillant : réapprobation interdite tant que l'avis est publié")
             item["malveillant"] = False
-        if status == APPROVED and not person(by):
+        if status == APPROVED and not human(by):
             raise ValueError("approbation humaine requise")
         item["historique"].append(
             {"date": today.isoformat(), "de": item["statut"], "a": status, "motif": reason, "par": by}
