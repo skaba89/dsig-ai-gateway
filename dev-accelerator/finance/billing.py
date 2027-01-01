@@ -137,10 +137,10 @@ def resilier(abonnement, jour):
         return abonnement
     if not abonnement.suspendu:  # un client suspendu n'est plus facturé : il peut partir à tout moment
         _en_cours(abonnement, jour)
-    elif jour < abonnement.jour:
+    elif jour < abonnement.suspendu:
         raise Refus("date antérieure à la dernière opération")
     fin = _mois(abonnement.jour)[1]
-    return replace(abonnement, fin=fin, prochain="", jour=min(jour, fin))
+    return replace(abonnement, fin=fin, jour=min(jour, fin))
 
 
 def reprendre(abonnement, jour):
@@ -153,11 +153,15 @@ def reprendre(abonnement, jour):
     return replace(abonnement, fin=None, jour=jour)
 
 
-def renouveler(abonnement, jour, tarifs):
+def renouveler(abonnement, jour, tarifs, *, emise=None):
     """(abonnement, facture du mois de ce jour, ou None). Relançable chaque jour sans double facture.
 
-    Une facture émise en retard est due le jour de son émission : elle ne suspend personne aussitôt.
+    emise : jour réel d'émission, pour rattraper un mois passé. La facture est due ce jour-là : émise en
+    retard, elle ne suspend personne aussitôt. Appeler suspendre avant, sinon un mois suspendu serait facturé.
     """
+    emise = emise or jour
+    if _mois(emise)[0] < _mois(jour)[0]:
+        raise Refus("émission antérieure au mois facturé")
     premier, _ = _mois(jour)
     actuel, dernier = _mois(abonnement.jour)
     if premier < actuel:
@@ -167,7 +171,7 @@ def renouveler(abonnement, jour, tarifs):
     if premier != dernier + timedelta(1):
         raise Refus("un mois précédent n'a pas été facturé")
     nouveau = _suite(abonnement, premier, tarifs)
-    return nouveau, _facture("ABO", nouveau, premier, nouveau.prix, emise=jour)
+    return nouveau, _facture("ABO", nouveau, premier, nouveau.prix, emise=emise)
 
 
 def _suite(abonnement, jour, tarifs):
@@ -177,13 +181,18 @@ def _suite(abonnement, jour, tarifs):
 
 
 def suspendre(abonnement, factures, ecritures, jour):
-    """Arrête la facturation. Refusé tant que le retard n'atteint pas le seuil de suspension."""
+    """Arrête la facturation. Refusé tant que le retard n'atteint pas le seuil de suspension.
+
+    Accepté aussi le mois suivant le dernier mois facturé : sinon il faudrait facturer ce mois pour suspendre.
+    """
     if abonnement.suspendu:
         return abonnement
-    _en_cours(abonnement, jour)
+    dernier = _mois(abonnement.jour)[1]
+    if _mois(jour)[0] != dernier + timedelta(1):
+        _en_cours(abonnement, jour)
     if situation(abonnement.tenant, factures, ecritures, jour)["etat"] != SUSPENDU:
         raise Refus("retard insuffisant pour suspendre")
-    return replace(abonnement, suspendu=jour, jour=jour)
+    return replace(abonnement, suspendu=jour, jour=min(jour, dernier))  # jour : toujours dans un mois facturé
 
 
 def reactiver(abonnement, factures, ecritures, jour, tarifs):
@@ -191,8 +200,11 @@ def reactiver(abonnement, factures, ecritures, jour, tarifs):
     if not abonnement.suspendu:
         raise Refus("abonnement non suspendu")
     premier, _ = _mois(jour)
-    if jour < abonnement.jour:
+    if jour < abonnement.suspendu:
         raise Refus("date antérieure à la dernière opération")
+    factures = tuple(factures)
+    if not factures:  # un oubli ferait passer la dette inaperçue
+        raise Refus("factures du client requises")
     if situation(abonnement.tenant, factures, ecritures, jour)["impayees"]:
         raise Refus("dette non réglée")
     if premier == _mois(abonnement.jour)[0]:  # mois déjà facturé
@@ -228,17 +240,17 @@ def _origines(ecritures):
 
 
 def _comptes(tenant, factures, ecritures, jour):
-    """({référence: [facture, dû, payé]}, identifiants des écritures sans facture connue), à cette date."""
+    """({référence: [facture, dû, payé, impayée depuis]}, écritures sans facture connue), à cette date."""
     _mois(jour)
     ecritures, _ = importer((), ecritures)  # une écriture répétée n'est comptée qu'une fois
     if any(x.tenant != tenant for x in (*factures, *ecritures)):
         raise AccesRefuse("élément d'une autre organisation")
     comptes = {}
     for x in factures:
-        if comptes.setdefault(x.reference, [x, x.montant, Decimal(0)])[0] != x:
+        if comptes.setdefault(x.reference, [x, x.montant, Decimal(0), x.echeance])[0] != x:
             raise Refus("même référence, facture différente")
     references, annulees = _origines(ecritures)
-    perdues = []
+    perdues, soldees = [], {}
     for x in sorted(ecritures, key=lambda x: (x.date, x.id)):
         if x.nature != "annulation":
             if x.nature not in ("paiement", "remboursement", "avoir"):
@@ -253,23 +265,27 @@ def _comptes(tenant, factures, ecritures, jour):
         compte = comptes[references[x.id]]
         if x.devise != compte[0].devise:
             raise MontantInvalide("devise différente")
+        cle = references[x.id], x.date
+        soldees.setdefault(cle, compte[2] >= compte[1])  # état avant les écritures de ce jour
         with localcontext(PRECISION):
             compte[1 if annulees.get(x.id, x.nature) == "avoir" else 2] += x.montant
+        # Un paiement rejeté après coup relance le délai : jamais de suspension sans relance.
+        compte[3] = max(x.date, compte[0].echeance) if soldees[cle] else compte[3]
     return comptes, perdues
 
 
 def situation(tenant, factures, ecritures, jour):
     """État conseillé à cette date, d'après la plus ancienne facture non soldée. Ne suspend rien."""
     comptes, perdues = _comptes(tenant, tuple(factures), ecritures, jour)
-    impayees = [x for x, du, paye in comptes.values() if paye < du and x.echeance <= jour]
-    retard = max((jour - x.echeance).days for x in impayees) if impayees else 0
+    impayees = [(x, depuis) for x, du, paye, depuis in comptes.values() if paye < du and x.echeance <= jour]
+    retard = max([0, *((jour - depuis).days for _, depuis in impayees)])
     return {
         "etat": next((etat for seuil, etat in SEUILS if retard >= seuil), A_JOUR),
         "retard_jours": retard,
-        "impayees": sorted(x.reference for x in impayees),
-        "trop_percus": sorted(x.reference for x, du, paye in comptes.values() if paye > du),
+        "impayees": sorted(x.reference for x, _ in impayees),
+        "trop_percus": sorted(x.reference for x, du, paye, _ in comptes.values() if paye > du),
         # Avoir supérieur à la facture, ou remboursement d'un paiement rejeté ensuite : argent à récupérer.
-        "anomalies": sorted(x.reference for x, du, paye in comptes.values() if du < 0 or paye < 0),
+        "anomalies": sorted(x.reference for x, du, paye, _ in comptes.values() if du < 0 or paye < 0),
         "non_affectees": perdues,  # paiement sans facture reconnue : à traiter par une personne
     }
 
@@ -287,7 +303,7 @@ def _ouvrir(facture, ecritures, jour, valide_par):
         if x.statut != "confirme" or x.date > jour
     ):
         raise Refus("une opération est déjà en attente sur cette facture")
-    _, du, paye = comptes[facture.reference]
+    _, du, paye, _ = comptes[facture.reference]
     if du < 0:
         raise Refus("avoir supérieur à la facture : à vérifier par une personne")
     return ecritures, du, paye

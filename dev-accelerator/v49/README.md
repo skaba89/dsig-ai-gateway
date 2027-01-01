@@ -106,6 +106,11 @@ il n'encaisse, ne rembourse, ne suspend et n'envoie rien. Aucune application ne 
   un autre jour depuis l'ancien état donnerait une autre facture.
 - Donner à `souscrire` le dernier abonnement du client (`precedent`), sinon des jours déjà payés seraient refacturés.
   `souscrire` ne vérifie pas les dettes.
+- Chaque jour, appeler `suspendre` **avant** `renouveler`, sinon un mois de suspension serait facturé. Pour rattraper un
+  mois oublié, donner à `renouveler` le jour réel d'émission (`emise`).
+  Un traitement quotidien manqué peut offrir quelques jours de service avant une suspension.
+- Garder dans les tarifs un forfait retiré de la vente tant qu'un client l'utilise.
+- Avant un remboursement, regarder `situation` : `rembourser` ne voit que sa facture, pas les autres dettes du client.
 - Traiter à la main `anomalies` (argent à récupérer) et `non_affectees` (paiement sans facture reconnue).
 - Un même paiement importé sous deux identifiants passe pour un double paiement : la personne qui valide un
   remboursement doit le vérifier sur le relevé. `skills.human` contrôle son nom, pas son identité.
@@ -116,11 +121,12 @@ il n'encaisse, ne rembourse, ne suspend et n'envoie rien. Aucune application ne 
 - le mois est le mois civil, et une souscription en cours de mois paie les jours restants ;
 - une facture est due le jour de son émission ;
 - une facture payée en partie reste impayée ;
+- un paiement rejeté par la banque relance le délai à partir du rejet, avec ses relances ;
 - plus cher ou moins cher se juge par rapport au prix payé ce mois-ci ; à prix égal, le changement attend le mois suivant.
 
-Un second agent a relu la première version et reproduit six défauts, dont deux graves : jours payés deux fois après une
-résiliation, suspension immédiate sur une facture émise en retard. Ils sont corrigés et testés. **Aucune personne n'a relu
-le code.**
+Deux relectures par des agents séparés ont reproduit onze défauts, dont trois graves : jours payés deux fois après une
+résiliation, suspension immédiate sur une facture émise en retard, mois de suspension facturé quand le seuil tombait un
+premier du mois. Ils sont corrigés et testés, ou décrits ci-dessus. **Aucune personne n'a relu le code.**
 
 ## Reste de V4.9
 

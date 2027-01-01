@@ -97,7 +97,7 @@ class Cycle(unittest.TestCase):
         depart, _ = souscrire("business")
         attente, _ = billing.changer(depart, "starter", j(3), TARIFS)
         fini = billing.resilier(attente, j(10))
-        self.assertEqual((fini.fin, fini.prochain), (j(30), ""))
+        self.assertEqual((fini.fin, fini.prochain), (j(30), "starter"))
         self.assertEqual(billing.resilier(fini, j(4, 9)), fini)
         for jour in (j(1, 7), j(1, 9)):
             self.assertEqual(billing.renouveler(fini, jour, TARIFS), (fini, None))
@@ -108,6 +108,10 @@ class Cycle(unittest.TestCase):
         depart, _ = souscrire()
         fini = billing.resilier(depart, j(10))
         self.assertEqual(billing.reprendre(fini, j(15)), replace(depart, jour=j(15)))
+        # La baisse demandée avant la résiliation tient toujours après la reprise.
+        baisse, _ = billing.changer(souscrire("business")[0], "starter", j(5), TARIFS)
+        repris = billing.reprendre(billing.resilier(baisse, j(10)), j(11))
+        self.assertEqual(billing.renouveler(repris, j(1, 7), TARIFS)[1].montant, 300_000)
         for ancien, jour in ((depart, j(15)), (depart, j(1, 9)), (fini, j(15)), (fini, j(30))):
             with self.assertRaisesRegex(Refus, "encore en service"):  # jours déjà payés
                 billing.souscrire("kora", "starter", jour, TARIFS, precedent=ancien)
@@ -200,7 +204,15 @@ class Paiements(unittest.TestCase):
         paiement = ecrit("p1", 300_000, self.facture, j(2))
         retour = ecrit("r1", -300_000, None, j(5), nature="annulation", annule="p1")
         self.assertEqual(self.etat([paiement, retour], j(4))["etat"], A_JOUR)
-        self.assertEqual(self.etat([paiement, retour], j(5))["etat"], RELANCE_1)
+        # Rejet tardif : le délai repart du rejet, avec ses relances.
+        for jour, etat in ((5, A_JOUR), (8, RELANCE_1), (12, RELANCE_2), (20, SUSPENDU)):
+            self.assertEqual(self.etat([paiement, retour], j(jour))["etat"], etat)
+        # Payé et rejeté le même jour : la facture n'a jamais été soldée, le délai continue.
+        meme_jour = [replace(paiement, date=j(16)), replace(retour, date=j(16))]
+        self.assertEqual(self.etat(meme_jour, j(16))["etat"], SUSPENDU)
+        # Facture payée avant son échéance puis rejetée : le délai part de l'échéance.
+        tot = [replace(paiement, date=date(2026, 5, 20)), replace(retour, date=date(2026, 5, 25))]
+        self.assertEqual(self.etat(tot, j(3))["etat"], A_JOUR)
         mauvais = (
             [retour],
             [paiement, replace(retour, montant=Decimal(-1))],
@@ -243,6 +255,12 @@ class Paiements(unittest.TestCase):
         _, tardive = billing.renouveler(souscrire()[0], j(20, 7), TARIFS)
         self.assertEqual(self.etat([], j(20, 7), [tardive])["etat"], A_JOUR)
         self.assertEqual(self.etat([], j(23, 7), [tardive])["etat"], RELANCE_1)
+        # Rattrapage de juillet en août : due le jour réel d'émission.
+        suite, tardive = billing.renouveler(souscrire()[0], j(1, 7), TARIFS, emise=j(16, 8))
+        self.assertEqual((tardive.debut, tardive.fin, tardive.echeance), (j(1, 7), j(31, 7), j(16, 8)))
+        self.assertEqual(billing.renouveler(suite, j(16, 8), TARIFS)[1].debut, j(1, 8))
+        with self.assertRaisesRegex(Refus, "émission"):
+            billing.renouveler(suite, j(1, 8), TARIFS, emise=j(31, 7))
 
     def test_iterators(self):
         vu = billing.situation("kora", iter([self.facture]), iter([]), j(20))
@@ -295,6 +313,8 @@ class Suspension(unittest.TestCase):
         for ecritures in ([], [ecrit("p1", 899_999, self.facture, j(16))]):
             with self.assertRaisesRegex(Refus, "dette"):
                 self.revenir(j(1, 9), ecritures)
+        with self.assertRaisesRegex(Refus, "factures"):
+            billing.reactiver(self.suspendu, iter([]), [], j(20), TARIFS)
         with self.assertRaisesRegex(Refus, "non suspendu"):
             self.revenir(j(20), abonnement=self.abonnement)
         with self.assertRaisesRegex(Refus, "antérieure"):
@@ -304,8 +324,28 @@ class Suspension(unittest.TestCase):
         for jour, ecritures in ((j(15), []), (j(16), self.regle)):
             with self.assertRaisesRegex(Refus, "insuffisant"):
                 billing.suspendre(self.abonnement, [self.facture], ecritures, jour)
-        with self.assertRaisesRegex(Refus, "mois"):
-            billing.suspendre(self.abonnement, [self.facture], [], j(1, 7))
+        for jour in (j(1, 8), date(2026, 5, 31)):
+            with self.assertRaisesRegex(Refus, "mois"):
+                billing.suspendre(self.abonnement, [self.facture], [], jour)
+
+    def test_threshold_reached_on_first_of_month(self):
+        """Le mois qui commence suspendu n'est jamais facturé."""
+        abonnement, facture = souscrire("business", j(17, 7))
+        with self.assertRaisesRegex(Refus, "insuffisant"):
+            billing.suspendre(abonnement, [facture], [], j(31, 7))
+        suspendu = billing.suspendre(abonnement, [facture], [], j(1, 8))
+        self.assertEqual((suspendu.suspendu, suspendu.jour), (j(1, 8), j(31, 7)))
+        self.assertEqual(billing.renouveler(suspendu, j(1, 8), TARIFS), (suspendu, None))
+        regle = [ecrit("p1", facture.montant, facture, j(1, 8))]
+        for jour, du in ((j(1, 8), 900_000), (j(20, 9), 330_000)):
+            self.assertEqual(billing.reactiver(suspendu, [facture], regle, jour, TARIFS)[1].montant, du)
+        for operation in (
+            lambda: billing.reactiver(suspendu, [facture], regle, j(31, 7), TARIFS),
+            lambda: billing.resilier(suspendu, j(31, 7)),
+        ):
+            with self.assertRaisesRegex(Refus, "antérieure"):
+                operation()
+        self.assertEqual(billing.resilier(suspendu, j(5, 8)).fin, j(31, 7))
 
     def test_cancel_while_suspended(self):
         fini = billing.resilier(self.suspendu, j(10, 8))
@@ -376,7 +416,7 @@ class Remboursements(unittest.TestCase):
         ecritures = [self.paiement, avoir]
         ecritures.append(billing.rembourser(self.facture, ecritures, j(3), AWA)["ecriture"])
         ecritures.append(ecrit("r1", -300_000, None, j(6), nature="annulation", annule="p1"))
-        vu = billing.situation("kora", [self.facture], ecritures, j(20))
+        vu = billing.situation("kora", [self.facture], ecritures, j(21))
         self.assertEqual((vu["etat"], vu["anomalies"]), (SUSPENDU, [self.facture.reference]))
 
     def test_billing_error(self):
