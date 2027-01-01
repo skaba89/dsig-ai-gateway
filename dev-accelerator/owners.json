@@ -7,6 +7,13 @@
     ],
     "needs": []
   },
+  "devsec-v49-breaking": {
+    "files": [
+      "dev-accelerator/devsec/breaking.py",
+      "dev-accelerator/test_devsec_breaking.py"
+    ],
+    "needs": []
+  },
   "skills": {
     "files": [
       "dev-accelerator/ASSISTANTS.md",

@@ -11,6 +11,7 @@ from pathlib import Path
 
 from . import advisories, configs, quarantine
 from .redact import redact, redact_obj
+from .skills import human
 from .versions import InvalidVersion, compare, in_range, is_prerelease
 
 UTC = timezone.utc  # noqa: UP017 (datetime.UTC n'existe qu'à partir de Python 3.11)
@@ -71,7 +72,7 @@ def validate(register, today=None):
         for entry in approved:
             try:
                 compare(entry["version"], entry["version"], _scheme(item.get("ecosystem")))
-                if _day(entry["qualified_at"]) > today or not entry["approved_by"].strip():
+                if _day(entry["qualified_at"]) > today or not human(entry["approved_by"]):
                     raise ValueError
                 if not entry["sha256"] or not all(re.fullmatch("[0-9a-f]{64}", x) for x in entry["sha256"]):
                     raise ValueError
@@ -88,7 +89,7 @@ def exceptions(register, today=None):
             start, end = _day(item["created"]), _day(item["expires"])
             good = (
                 len(item["reason"].strip()) >= 20
-                and item["approved_by"].strip()
+                and human(item["approved_by"])
                 and item["version"]
                 and item["rule"] not in NEVER_EXEMPT
                 and start <= today

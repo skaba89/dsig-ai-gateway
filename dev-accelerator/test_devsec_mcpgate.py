@@ -36,7 +36,7 @@ ENTRY = {
     "permissions": {"tools": READ},
     "forbidden": "<= 2026.12.18",
     "approved_versions": [
-        {"version": "2026.12.25", "sha256": [SHA], "qualified_at": "2026-12-28", "approved_by": "DSIG"}
+        {"version": "2026.12.25", "sha256": [SHA], "qualified_at": "2026-12-28", "approved_by": "Awa Bah"}
     ],
 }
 GHSA = {
@@ -280,6 +280,8 @@ class Rules(unittest.TestCase):
             {"approved_versions": [good | {"sha256": []}]},
             {"approved_versions": [good | {"sha256": ["x"]}]},
             {"approved_versions": [good | {"approved_by": " "}]},
+            {"approved_versions": [good | {"approved_by": "claude"}]},
+            {"approved_versions": [good | {"approved_by": "DSIG"}]},
             {"approved_versions": [good | {"qualified_at": "2027-01-01"}]},
             {"approved_versions": [{}]},
         ):
@@ -294,7 +296,7 @@ class Rules(unittest.TestCase):
             "package": "mcp-server-git",
             "version": "2026.12.18",
             "rule": "vulnerable",
-            "approved_by": "DSIG",
+            "approved_by": "Awa Bah",
             "reason": "Référence isolée du laboratoire GHSA",
             "created": "2026-12-20",
             "expires": "2027-01-10",
@@ -306,6 +308,7 @@ class Rules(unittest.TestCase):
         for change in (
             {"reason": "court"},
             {"approved_by": ""},
+            {"approved_by": "Codex"},
             {"expires": "2027-06-01"},
             {"created": "2027-01-01"},
             {"rule": "registre-invalide"},
@@ -365,7 +368,7 @@ class Gate(unittest.TestCase):
                 "package": "mcp-server-git",
                 "version": "2026.12.18",
                 "rule": "vulnerable",
-                "approved_by": "D",
+                "approved_by": "Awa Bah",
                 "reason": "Référence isolée du laboratoire",
                 "created": str(TODAY),
                 "expires": str(TODAY),

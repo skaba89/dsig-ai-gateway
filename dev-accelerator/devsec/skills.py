@@ -94,13 +94,17 @@ _DANGER = (
 _FILLER = set(
     "todo tbd xxx none null inconnu inconnue unknown anonyme anonymous personne nobody validé ok oui".split()
 )
+_OWN = {"dsig", "cli", "ci"}  # valeurs par défaut des commandes, sans personne derrière
 _LIMIT = 5 * 1024 * 1024
 
 
 def human(name):
-    """Vrai pour un nom de personne plausible. Un nom d'outil n'approuve rien."""
+    """Vrai pour un nom de personne plausible. Un nom d'outil ou « dsig » seul n'approuve rien.
+
+    Seule règle du module : toutes les approbations passent par elle. Elle ne prouve pas l'identité.
+    """
     text = re.sub(r"(?<=[a-zà-ÿ])(?=[A-ZÀ-Ý])", " ", str(name or ""))
-    words = {x for x in re.split(r"[\W\d_]+", text.lower()) if len(x) > 1}
+    words = {x for x in re.split(r"[\W\d_]+", text.lower()) if len(x) > 1} - _OWN
     return len("".join(words)) >= 3 and not words & _TOOL and not words <= _MODEL | _FILLER
 
 
